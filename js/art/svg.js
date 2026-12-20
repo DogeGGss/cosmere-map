@@ -77,6 +77,37 @@ export function trail(points, opts = {}) {
   return smooth(roughen(points, { depth: 2, amount: 0.12, ...opts, closed: false }), false);
 }
 
+/**
+ * Costa de grabado: tramos rectos y cortos con quiebres marcados, como en
+ * los mapas dibujados a pluma (el de Roshar de Isaac Stewart, por ejemplo).
+ * `detail` es el largo aproximado de cada tramo.
+ */
+export function jagged(points, { seed = 'jag', amount = 0.07, detail = 5, closed = true, bite = 0.32 } = {}) {
+  const r = rng(`${seed}:j`);
+  // primero, la forma general irregular
+  let pts = roughen(points, { seed, depth: 3, amount, closed });
+  // después, cortar en tramos cortos con quiebres
+  const out = [];
+  const n = closed ? pts.length : pts.length - 1;
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const steps = Math.max(1, Math.round(len / detail));
+    const nx = -(b[1] - a[1]) / (len || 1), ny = (b[0] - a[0]) / (len || 1);
+    let drift = 0;
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      // un vaivén que se acumula y vuelve: entrantes y salientes pequeños
+      drift = drift * 0.55 + (r() - 0.5) * detail * bite * 2;
+      const edge = s === 0 ? 0 : drift;
+      out.push([a[0] + (b[0] - a[0]) * t + nx * edge, a[1] + (b[1] - a[1]) * t + ny * edge]);
+    }
+  }
+  if (!closed) out.push(pts[pts.length - 1]);
+  const d = `M${out.map((p) => `${fmt(p[0])},${fmt(p[1])}`).join(' L')}`;
+  return closed ? `${d}Z` : d;
+}
+
 export function polyPath(points) {
   return `M${points.map((p) => `${fmt(p[0])},${fmt(p[1])}`).join(' L')}Z`;
 }

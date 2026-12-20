@@ -119,7 +119,18 @@ const ZONES = [
 ];
 ```
 
-- Texturas: `rock`, `grass`, `forest`, `sand`, `ice`, `mountain`, `plateau`.
+- Texturas: `rock`, `grass`, `forest`, `fields` (parcelas de cultivo), `sand`,
+  `ice`, `mountain`, `plateau`.
+- `lakes` son huecos en la tierra (lagos, una bahía, los abismos de las
+  Llanuras) e `islands`, tierra dentro de ellos (las mesetas).
+- Un mapa que muestra una parte de Roshar (como Alezkar) reutiliza las zonas
+  del mundo con `rosharGround(clave, T, [costa])`, donde `T` pasa un punto del
+  mapa de Roshar al otro mapa.
+- Costas: `jagged(puntos, { detail, bite })` las dibuja a pluma, en tramos
+  rectos y cortos con quiebres, como el mapa oficial. `detail` es el largo de
+  cada tramo y `bite`, cuánto se quiebra.
+- Fronteras: dos trazos con el mismo camino, `border-under` (sombra) y
+  `border` (punto y raya); con la clase `major` se marcan más.
 - Las zonas se funden en los bordes, así que alcanza con un polígono
   aproximado. Las últimas de la lista pisan a las primeras: las montañas van
   al final.

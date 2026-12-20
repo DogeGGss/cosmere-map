@@ -1,7 +1,7 @@
 import { THEMES } from '../themes.js';
-import { OUTLINE, AREA } from './roshar.js';
+import { OUTLINE, AREA, rosharGround } from './roshar.js';
 import {
-  coast, trail, crescent, landmass, regionLabel, seaLabel, label, townDot, mountainChain, mountains, hills,
+  coast, jagged, trail, crescent, landmass, regionLabel, seaLabel, label, townDot, mountainChain, mountains, hills,
   graticule, compass, cartouche, frame,
 } from '../../art/svg.js';
 
@@ -40,6 +40,11 @@ const PRINCEDOMS = [
 const SEA_OF_SPEARS = [[440, 930], [486, 924], [522, 958], [536, 1030], [506, 1092], [456, 1112], [428, 1060], [436, 990]];
 
 const path = (pts, opts) => trail(pts, opts);
+/** Frontera: punto y raya fino sobre un trazo oscuro, en tramos rectos. */
+const border = (pts, seed) => {
+  const d = jagged(pts, { seed, amount: 0.04, detail: 8, closed: false, bite: 0.18 });
+  return `<path class="border-under major" d="${d}"/><path class="border major" d="${d}"/>`;
+};
 
 function blades() {
   const [x, y] = KHOLINAR;
@@ -49,19 +54,21 @@ function blades() {
 }
 
 function art({ divided = false, occupied = false } = {}) {
-  const land = coast(OUTLINE.map(W), { seed: 'alez-costa', depth: 3, amount: 0.03 });
+  const land = jagged(OUTLINE.map(W), { seed: 'alez-costa', amount: 0.03, detail: 7, bite: 0.55 });
+  const spears = jagged(SEA_OF_SPEARS.map(O), { seed: 'lanzas', amount: 0.1, detail: 5, bite: 0.4 });
   const alezkar = coast(AREA.alezkar.map(W), { seed: 'alez-zona', depth: 2, amount: 0.04 });
   return [
+    rosharGround('alezkar', W, [land], { lakes: [{ d: spears, color: '#2b6878' }] }),
     graticule(1000, 640),
-    landmass(land),
-    `<path class="water" d="${coast(SEA_OF_SPEARS.map(O), { seed: 'lanzas', depth: 3, amount: 0.12 })}"/>`,
+    landmass(land, 'land-edge'),
+    `<path class="water-edge" d="${spears}"/>`,
     occupied ? `<path class="occupied-zone" d="${alezkar}"/>` : '',
 
     // fronteras
-    `<path class="border" d="${path([[678, 214], [678, 272], [672, 318], [674, 380], [684, 430]].map(W), { seed: 'f-jk' })}"/>`,
-    `<path class="border" d="${path([[690, 246], [742, 230], [790, 224]].map(W), { seed: 'f-hz' })}"/>`,
-    `<path class="border" d="${path([[560, 190], [600, 300], [600, 450], [640, 560], [600, 800], [560, 1000], [620, 1150]].map(O), { seed: 'f-irr' })}"/>`,
-    `<path class="border" d="${path([[640, 1160], [520, 1240], [400, 1300], [300, 1340]].map(O), { seed: 'f-th' })}"/>`,
+    border([[678, 214], [678, 272], [672, 318], [674, 380], [684, 430]].map(W), 'f-jk'),
+    border([[690, 246], [742, 230], [790, 224]].map(W), 'f-hz'),
+    border([[560, 190], [600, 300], [600, 450], [640, 560], [600, 800], [560, 1000], [620, 1150]].map(O), 'f-irr'),
+    border([[640, 1160], [520, 1240], [400, 1300], [300, 1340]].map(O), 'f-th'),
 
     // ríos y caminos
     `<path class="river-thin" d="${path([[220, 330], [330, 400], [470, 450], [620, 470]].map(O), { seed: 'r-viento' })}"/>`,
@@ -135,12 +142,12 @@ export default {
     'Piedralar, el pueblo de Kaladin, está en el principado de Sadeas',
   ],
   books: ['El Archivo de las Tormentas'],
-  map: { ...base, theme: THEMES.roshar, art: () => art() },
+  map: { ...base, theme: THEMES.rosharTerrain, art: () => art() },
   states: [
     {
       to: 'era-soledad',
       summary: 'Los altos príncipes gobiernan sus principados como reinos rivales. Pasarán siglos hasta que Gavilar Kholin y su hermano Dalinar los unan por la fuerza.',
-      map: { ...base, theme: THEMES.roshar, art: () => art({ divided: true }) },
+      map: { ...base, theme: THEMES.rosharTerrain, art: () => art({ divided: true }) },
     },
     {
       from: 'guerra-venganza',
@@ -153,7 +160,7 @@ export default {
       from: 'tormenta-eterna',
       summary: 'Alezkar cae ante los cantores y los Fusionados. Kholinar es ocupada y el gobierno alezi se traslada a Urithiru.',
       facts: ['Ocupada por los cantores', 'Gobierno en el exilio, en Urithiru'],
-      map: { ...base, theme: THEMES.rosharOccupied, art: () => art({ occupied: true }) },
+      map: { ...base, theme: THEMES.rosharTerrain, art: () => art({ occupied: true }) },
     },
   ],
 };

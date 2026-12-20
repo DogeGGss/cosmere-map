@@ -1,5 +1,6 @@
 import { THEMES } from '../themes.js';
-import { rng, coast, trail, landmass, label, scatter, mountainChain, mountains, seaLabel, compass, cartouche, frame, fmt } from '../../art/svg.js';
+import { ground } from '../../art/terrain.js';
+import { rng, jagged, trail, landmass, label, scatter, mountainChain, mountains, seaLabel, compass, cartouche, frame, fmt } from '../../art/svg.js';
 
 /*
  * De oeste a este: el Campo de Thaylen (fuera de la muralla, con los muelles),
@@ -9,6 +10,7 @@ import { rng, coast, trail, landmass, label, scatter, mountainChain, mountains, 
  * junto a los acantilados.
  */
 const LAND = [[150, 250], [190, 140], [330, 100], [520, 80], [700, 70], [1200, 40], [1200, 900], [-200, 900], [-200, 560], [100, 520], [170, 440], [130, 350]];
+const COAST = jagged(LAND, { seed: 'thaylen', amount: 0.08, detail: 7, bite: 0.55 });
 const WALL_X = 330;
 const ANCIENT = { x: 505, y: 320, r: 72 };
 const ROYAL = { x: 830, y: 320 };
@@ -69,11 +71,33 @@ function docks(ruined) {
   return out;
 }
 
+/*
+ * Geografía: Thaylenah es una isla de roca gris y montañosa. La ciudad sube
+ * por la ladera hacia el este; las montañas la cierran por el sur y el este.
+ * El Campo de Thaylen, junto al agua, es más llano.
+ */
+const TERRAIN = {
+  key: 'ciudad-thaylen',
+  seed: 'thaylen-terreno',
+  land: [COAST],
+  base: { color: '#5e5b52', tex: 'rock' },
+  zones: [
+    { pts: [[160, 160], [330, 150], [330, 510], [160, 520]], color: '#6c6754', tex: 'rock' },
+    { pts: [[620, 120], [760, 110], [770, 520], [620, 530]], color: '#6a655a', tex: 'rock' },
+    { pts: [[740, 180], [900, 180], [900, 470], [740, 470]], color: '#7d7668', tex: 'rock' },
+    { pts: [[880, 60], [1000, 60], [1000, 600], [890, 600]], color: '#706c66', tex: 'mountain' },
+    { pts: [[120, 540], [1000, 520], [1000, 640], [120, 640]], color: '#6e6a62', tex: 'mountain' },
+    { pts: [[700, 70], [880, 70], [880, 170], [700, 170]], color: '#7a7568', tex: 'mountain' },
+  ],
+  sea: { deep: '#0a2135', shelf: '#1b5a76' },
+};
+
 function art({ ruined = false } = {}) {
   const inField = (x, y) => x > 175 && x < WALL_X - 10 && y > 170 && y < 500;
   const inCity = (x, y) => x > WALL_X + 8 && x < 740 && y > 120 && y < 520 && Math.hypot(x - ANCIENT.x, y - ANCIENT.y) > ANCIENT.r + 6;
   return [
-    landmass(coast(LAND, { seed: 'thaylen', depth: 4, amount: 0.1 })),
+    ground(TERRAIN),
+    landmass(COAST, 'land-edge'),
     seaLabel(70, 200, 'Estrecho', { size: 15 }),
     seaLabel(250, 70, 'Mar', { size: 15 }),
     mountainChain([[200, 560], [400, 590], [600, 570], [800, 590], [960, 560]], { seed: 'th-s', size: 16, step: 24 }),
@@ -109,7 +133,7 @@ function art({ ruined = false } = {}) {
   ].join('');
 }
 
-const base = { width: 1000, height: 640, maxZoom: 8, theme: THEMES.roshar, hotspots: [] };
+const base = { width: 1000, height: 640, maxZoom: 8, theme: THEMES.rosharTerrain, hotspots: [] };
 
 export default {
   id: 'ciudad-thaylen',

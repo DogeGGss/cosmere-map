@@ -11,17 +11,19 @@
  *     base: { color, tex },      la tierra que no cae en ninguna zona
  *     zones: [{ pts | d, color, tex }],  zonas; las últimas pisan a las primeras
  *     sea: { deep, shelf, zones: [{ pts, color }] },  mar profundo, plataforma junto a la costa y mares especiales
- *     lakes: [{ d, color }],
+ *     lakes: [{ d, color }],      lagos (o abismos: cualquier hueco en la tierra)
+ *     islands: [d, …],           tierra dentro de los lagos
  *   })
  *
- * Texturas: 'rock' (manchas y grietas), 'grass' (pasto con matorrales),
+ * Texturas: 'rock' (manchas y grietas), 'grass' (pasto con matorrales), 'fields' (parcelas de cultivo),
  * 'forest' (pasto con bosques), 'sand' (seco, con ondas), 'ice' (escarcha
  * en vetas), 'mountain' (roca con relieve marcado), 'plateau' (mesetas
  * cortadas por abismos).
  */
 import { rng } from './random.js';
+import { roughen } from './svg.js';
 
-const TEX = ['rock', 'grass', 'forest', 'sand', 'ice', 'mountain', 'plateau'];
+const TEX = ['rock', 'grass', 'forest', 'sand', 'ice', 'mountain', 'plateau', 'fields'];
 const cache = new Map();
 
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -62,10 +64,12 @@ function canvas(w, h) {
   c.height = h;
   return c;
 }
+/** Contorno de una zona: los polígonos se vuelven irregulares para que no se vean rectas. */
 function shape(z) {
   if (z.d) return new Path2D(z.d);
+  if (!z._rough) z._rough = roughen(z.pts, { seed: `zona:${z.pts[0]}`, depth: 4, amount: 0.24 });
   const p = new Path2D();
-  z.pts.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+  z._rough.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
   p.closePath();
   return p;
 }
@@ -128,6 +132,14 @@ export function terrain(opts) {
   return `<image class="terrain${ready ? '' : ' painting'}" data-terrain="${key}"${ready ? ` href="${ready}"` : ''} x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/>`;
 }
 
+/** Tierra lisa (por si la textura todavía se está pintando) y, encima, el terreno. */
+export function ground(opts) {
+  const { width: W = 1000, height: H = 640 } = opts;
+  const flat = opts.land.map((d) => `<path class="land-plain" d="${d}"/>`).join('');
+  // la tierra lisa no pasa del cuadro: afuera no hay textura
+  return `<svg x="0" y="0" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" overflow="hidden">${flat}</svg>` + terrain(opts);
+}
+
 /** Empieza a pintar un terreno de antemano (por ejemplo al acercarse al planeta). */
 export function prepaint(opts) {
   if (done.has(opts.key)) return Promise.resolve(done.get(opts.key));
@@ -147,7 +159,7 @@ const done = new Map();
 
 const pause = () => new Promise((r) => setTimeout(r, 0));
 
-async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terreno', land = [], base, zones = [], sea, lakes = [] }) {
+async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terreno', land = [], base, zones = [], sea, lakes = [], islands = [] }) {
   await pause();
   const CW = Math.round(W * scale), CH = Math.round(H * scale);
   const out = canvas(CW, CH);
@@ -195,6 +207,15 @@ async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terr
     ctx.fillStyle = l.color;
     ctx.fill(new Path2D(l.d));
   }
+  // tierra dentro de los lagos (islas, mesetas en un abismo)
+  if (islands.length) {
+    ctx.save();
+    const isle = new Path2D();
+    for (const d of islands) isle.addPath(new Path2D(d));
+    ctx.clip(isle);
+    ctx.drawImage(colorLow, 0, 0, W, H);
+    ctx.restore();
+  }
   ctx.restore();
 
   // 3. Máscara de tierra (sin lagos) y peso de cada textura, también fundidos.
@@ -205,6 +226,8 @@ async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terr
   mc.fill(clip);
   mc.fillStyle = '#000';
   for (const l of lakes) mc.fill(new Path2D(l.d));
+  mc.fillStyle = '#fff';
+  for (const d of islands) mc.fill(new Path2D(d));
   const landA = mc.getImageData(0, 0, CW, CH).data;
 
   const LW = Math.round(W / 4), LH = Math.round(H / 4);
@@ -235,7 +258,12 @@ async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terr
   const img = ctx.getImageData(0, 0, CW, CH);
   const px = img.data;
   const nA = noise2(`${seed}:a`), nB = noise2(`${seed}:b`), nC = noise2(`${seed}:c`), nD = noise2(`${seed}:d`), nE = noise2(`${seed}:e`);
-  const [wRock, wGrass, wForest, wSand, wIce, wMount, wPlat] = weights;
+  const [wRock, wGrass, wForest, wSand, wIce, wMount, wPlat, wFields] = weights;
+  const cellValue = (a, b) => {
+    let h = Math.imul(a, 374761393) + Math.imul(b, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
   let t0 = performance.now();
   for (let j = 0; j < CH; j++) {
     if (performance.now() - t0 > 12) {
@@ -256,7 +284,8 @@ async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terr
         const mott = fbm2(nB, x / 9, y / 9, 3);
         const r = sample(wRock, x, y), g = sample(wGrass, x, y), fo = sample(wForest, x, y);
         const s = sample(wSand, x, y), ic = sample(wIce, x, y), m = sample(wMount, x, y), pl = sample(wPlat, x, y);
-        const tot = r + g + fo + s + ic + m + pl || 1;
+        const fi = sample(wFields, x, y);
+        const tot = r + g + fo + s + ic + m + pl + fi || 1;
         let sum = 0;
         // roca: manchas y grietas
         if (r > 0.01) {
@@ -279,12 +308,20 @@ async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terr
         if (m > 0.01) {
           const ridge = 1 - Math.abs(fbm2(nA, x / 10, y / 10, 4) * 2 - 1);
           sum += m * (0.72 + 0.5 * ridge + relief * 1.6 + grain * 0.12);
-          tint += m * smoothstep(0.78, 0.95, ridge) * 0.35;
+          tint += m * smoothstep(0.8, 0.96, ridge) * 0.22;
         }
         // mesetas: cortadas por abismos
         if (pl > 0.01) {
           const chasm = 1 - smoothstep(0.004, 0.03, Math.abs(fbm2(nC, x / 11, y / 11, 3) - 0.5));
           sum += pl * (0.86 + 0.28 * mott + relief * 0.5 + grain * 0.1) * (1 - chasm * 0.62);
+        }
+        // campos: parcelas de cultivo de distinto tono, separadas por surcos
+        if (fi > 0.01) {
+          const u = (x * 0.94 + y * 0.34) / 17, v = (-x * 0.34 + y * 0.94) / 11;
+          const cu = Math.floor(u), cv = Math.floor(v);
+          const edge = Math.min(u - cu, 1 - (u - cu), (v - cv) * 1.5, (1 - (v - cv)) * 1.5);
+          const furrow = 0.04 * Math.sin(v * 40 + cellValue(cu, cv) * 6);
+          sum += fi * ((0.78 + 0.36 * cellValue(cu, cv) + 0.12 * mott + relief * 0.3 + furrow) * (0.82 + 0.18 * smoothstep(0.02, 0.09, edge)));
         }
         f = sum / tot;
         tint /= tot;

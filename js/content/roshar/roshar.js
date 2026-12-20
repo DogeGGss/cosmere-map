@@ -1,9 +1,9 @@
 import { THEMES } from '../themes.js';
 import {
-  rng, coast, trail, circlePts, landmass, regionLabel, seaLabel, label, townDot,
+  rng, coast, jagged, trail, circlePts, landmass, regionLabel, seaLabel, label, townDot,
   mountainChain, mountains, hills, graticule, compass, cartouche, frame,
 } from '../../art/svg.js';
-import { terrain, prepaint } from '../../art/terrain.js';
+import { ground, prepaint } from '../../art/terrain.js';
 
 /*
  * Mapa de Roshar. La forma del continente y la ubicación de naciones y
@@ -54,9 +54,9 @@ const areaPath = (pts, seed) => coast(pts, { seed, depth: 2, amount: 0.06 });
 
 /* Costas ya trazadas (se usan para la textura del terreno y para las líneas de costa). */
 const COAST = {
-  roshar: coast(OUTLINE, { seed: 'roshar', depth: 3, amount: 0.07 }),
-  thaylenah: coast(THAYLENAH, { seed: 'thaylenah', depth: 3, amount: 0.12 }),
-  aimia: coast(AIMIA, { seed: 'aimia', depth: 3, amount: 0.18 }),
+  roshar: jagged(OUTLINE, { seed: 'roshar', amount: 0.06, detail: 5, bite: 0.6 }),
+  thaylenah: jagged(THAYLENAH, { seed: 'thaylenah', amount: 0.1, detail: 4, bite: 0.55 }),
+  aimia: jagged(AIMIA, { seed: 'aimia', amount: 0.14, detail: 4, bite: 0.55 }),
   lagopuro: coast(LAGOPURO, { seed: 'lagopuro', depth: 2, amount: 0.12 }),
   rathalas: coast(circlePts(748, 404, 12, 6, 8, 0.6), { seed: 'rathalas', depth: 2, amount: 0.2 }),
 };
@@ -84,7 +84,7 @@ const ISLANDS = (() => {
   ];
   return spots.map(([x, y], i) => {
     const s = 5 + r() * 9;
-    return coast(circlePts(x, y, s * 1.6, s * 0.7, 7, r() * 0.6), { seed: `isla${i}`, depth: 2, amount: 0.25 });
+    return jagged(circlePts(x, y, s * 1.6, s * 0.7, 7, r() * 0.6), { seed: `isla${i}`, amount: 0.2, detail: 3 });
   });
 })();
 
@@ -134,11 +134,22 @@ const SEA = {
   ],
 };
 
+const BASE = { color: '#5c5245', tex: 'rock' };
+
+/**
+ * Terreno de Roshar para un mapa que muestra una parte del mundo (Alezkar,
+ * por ejemplo): `T` pasa un punto del mapa de Roshar al otro mapa.
+ */
+export function rosharGround(key, T, land, { lakes = [], islands = [] } = {}) {
+  const move = (z) => ({ ...z, pts: z.pts.map(T) });
+  return ground({ key, seed: 'roshar-terreno', land, base: BASE, zones: ZONES.map(move), sea: { ...SEA, zones: SEA.zones.map(move) }, lakes, islands });
+}
+
 const TERRAIN = {
   key: 'roshar',
   seed: 'roshar-terreno',
   land: [COAST.roshar, COAST.thaylenah, COAST.aimia, ...ISLANDS],
-  base: { color: '#5c5245', tex: 'rock' },
+  base: BASE,
   zones: ZONES,
   sea: SEA,
   lakes: [
@@ -150,22 +161,45 @@ const TERRAIN = {
 (window.requestIdleCallback ?? ((fn) => setTimeout(fn, 1500)))(() => prepaint(TERRAIN), { timeout: 4000 });
 
 function terrainLayer() {
-  // la tierra lisa queda debajo, por si la textura todavía se está pintando
-  const flat = [COAST.roshar, COAST.thaylenah, COAST.aimia, ...ISLANDS].map((d) => `<path class="land-plain" d="${d}"/>`).join('');
-  return flat + terrain(TERRAIN);
+  return ground(TERRAIN);
 }
 
+/*
+ * Fronteras: una línea fina de puntos y rayas sobre un trazo oscuro suave,
+ * en tramos rectos, como en el mapa oficial. Las más importantes (entre
+ * reinos grandes) son un poco más marcadas.
+ */
+const BORDERS = [
+  // reinos grandes
+  { major: true, pts: [[548, 284], [556, 330], [566, 380], [584, 420]] }, // Tu Bayla / Jah Keved
+  { major: true, pts: [[678, 214], [678, 272], [672, 318], [674, 380], [684, 430]] }, // Jah Keved / Alezkar
+  { major: true, pts: [[680, 240], [742, 230], [790, 224], [800, 198]] }, // Herdaz / Alezkar
+  { major: true, pts: [[684, 430], [714, 446], [774, 434], [806, 410], [818, 368], [846, 336], [872, 300], [870, 262], [846, 236]] }, // Alezkar / Tierras Heladas y Colinas Irreclamadas
+  { major: true, pts: [[300, 192], [286, 230], [262, 268], [236, 278]] }, // Iri / Shinovar y Babatharnam
+  { major: true, pts: [[432, 362], [432, 398], [404, 424], [380, 452]] }, // Azir / Emul
+  { major: true, pts: [[300, 350], [346, 340], [396, 346], [430, 362]] }, // Azir / Babatharnam y Yulay
+  { major: true, pts: [[294, 390], [320, 414], [358, 428], [404, 424]] }, // Azir / Yezier y Tashikk
+  // reinos chicos
+  { pts: [[324, 148], [314, 176], [300, 192]] }, // Rira / Iri
+  { pts: [[392, 262], [396, 296]] }, // Babatharnam / Marabethia
+  { pts: [[484, 252], [474, 304]] }, // Marabethia / Tu Bayla
+  { pts: [[470, 318], [486, 340], [500, 372]] }, // Yulay / Tu Bayla
+  { pts: [[474, 404], [520, 412], [560, 404]] }, // Emul / Triax
+  { pts: [[452, 404], [456, 432], [464, 446]] }, // Emul / Tu Fallia
+  { pts: [[464, 446], [500, 440], [524, 452]] }, // Tu Fallia / Hexi
+  { pts: [[418, 456], [414, 480], [432, 498]] }, // Tukar / Marat
+  { pts: [[380, 452], [352, 470], [338, 482]] }, // Tashikk / Tukar
+  { pts: [[294, 390], [262, 396], [244, 392]] }, // Yezier / Alm
+  { pts: [[244, 420], [288, 424], [306, 446]] }, // Alm / Liafor y Tashikk
+  { pts: [[246, 448], [250, 424]] }, // Steen / Liafor
+  { pts: [[264, 330], [300, 350]] }, // Babatharnam / Desh
+];
+
 function borders() {
-  const lines = [
-    [[300, 192], [286, 230], [262, 268], [236, 278]], // Iri / Shinovar y Babatharnam
-    [[548, 284], [556, 330], [566, 380], [584, 420]], // Tu Bayla / Jah Keved
-    [[678, 214], [678, 272], [672, 318], [674, 380], [684, 430]], // Jah Keved / Alezkar
-    [[690, 246], [742, 230], [790, 224]], // Herdaz / Alezkar
-    [[432, 362], [432, 398], [404, 424], [380, 452]], // Azir / Emul
-    [[330, 414], [358, 428], [404, 424]], // Azir / Tashikk
-    [[474, 404], [520, 412], [560, 404]], // Emul / Triax
-  ];
-  return lines.map((pts, i) => `<path class="border" d="${trail(pts, { seed: `fr${i}`, depth: 2, amount: 0.05 })}"/>`).join('');
+  return BORDERS.map(({ pts, major }, i) => {
+    const d = jagged(pts, { seed: `fr${i}`, amount: 0.04, detail: 6, closed: false, bite: 0.18 });
+    return `<path class="border-under${major ? ' major' : ''}" d="${d}"/><path class="border${major ? ' major' : ''}" d="${d}"/>`;
+  }).join('');
 }
 
 function occupation(zones) {

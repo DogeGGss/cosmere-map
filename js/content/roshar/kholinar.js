@@ -1,6 +1,7 @@
 import { THEMES } from '../themes.js';
+import { ground } from '../../art/terrain.js';
 import {
-  rng, coast, trail, crescent, circlePts, label, scatter, speckle, hills,
+  rng, coast, trail, crescent, circlePts, label, scatter, hills,
   compass, cartouche, frame, fmt,
 } from '../../art/svg.js';
 
@@ -72,6 +73,25 @@ const BLADES = (() => {
   return out;
 })();
 
+/*
+ * Geografía: alrededor, campos de cultivo y colinas de piedra; adentro, la
+ * ciudad empedrada; la colina del palacio, de roca más clara; los parques,
+ * verdes.
+ */
+const TERRAIN = {
+  key: 'kholinar',
+  seed: 'kholinar-terreno',
+  land: ['M0,0 H1000 V640 H0Z'],
+  base: { color: '#5f6644', tex: 'fields' },
+  zones: [
+    { pts: [[0, 0], [260, 0], [200, 260], [0, 300]], color: '#665d4a', tex: 'rock' },
+    { pts: [[760, 420], [1000, 380], [1000, 640], [720, 640]], color: '#665d4a', tex: 'rock' },
+    { d: reuleaux(), color: '#59544c', tex: 'rock' },
+    { pts: circlePts(PALACE.x, PALACE.y, PALACE.r * 1.4, PALACE.r * 1.05, 12), color: '#7a7060', tex: 'rock' },
+  ],
+  sea: { deep: '#0a2135', shelf: '#1b5a76' },
+};
+
 function art({ occupied = false } = {}) {
   const inside = (x, y) =>
     inReuleaux(x, y) &&
@@ -88,13 +108,11 @@ function art({ occupied = false } = {}) {
   const sw = [C.x - 150, C.y + 110];
 
   return [
-    `<rect class="land-plain" width="1000" height="640"/>`,
+    ground(TERRAIN),
     hills(110, 120, { count: 14, spreadX: 80, spreadY: 70, seed: 'kh-h1' }),
     hills(890, 540, { count: 14, spreadX: 80, spreadY: 70, seed: 'kh-h2' }),
     `<path class="river" d="${trail([[1010, 70], [880, 110], [790, 90], [740, 40], [700, -10]], { seed: 'kh-rio' })}"/>`,
     label(860, 90, 'Río Corredor del Viento', { cls: 'lbl lbl-small', size: 12, rotate: -8 }),
-    speckle('kh-campos', 160, (x, y) => !inReuleaux(x, y, 1.05), { cls: 'ash-light', r: [0.8, 1.6] }),
-    `<path class="land-hi" d="${reuleaux()}"/>`,
     scatter('kh-casas', 1300, inside, { w: [4, 9], h: [4, 8], rot: 30, box: [C.x - R, C.y - R, C.x + R, C.y + R] }),
     avenues(),
     `<circle class="garden" cx="${fmt(PALACE.x - 78)}" cy="${fmt(PALACE.y + 6)}" r="24"/>`,
@@ -122,7 +140,8 @@ function art({ occupied = false } = {}) {
           `<circle class="void-glow" cx="${PALACE.x}" cy="${PALACE.y}" r="110"/>`,
           `<circle class="void-glow" cx="${LOBES[2][0]}" cy="${LOBES[2][1]}" r="80"/>`,
           `<circle class="void-glow" cx="${GATE.x}" cy="${GATE.y}" r="50"/>`,
-          label(C.x, 612, 'Ciudad ocupada por los cantores y los Fusionados', { cls: 'lbl lbl-alert', size: 13 }),
+          `<rect class="occupied-veil" width="1000" height="640"/>`,
+            label(C.x, 612, 'Ciudad ocupada por los cantores y los Fusionados', { cls: 'lbl lbl-alert', size: 13 }),
         ].join('')
       : '',
     compass(915, 560, 30),
@@ -153,7 +172,7 @@ export default {
     'Muralla de sesenta pies que incorpora las cuchillas de viento',
   ],
   books: ['El Archivo de las Tormentas'],
-  map: { ...base, theme: THEMES.roshar, art: () => art() },
+  map: { ...base, theme: THEMES.rosharTerrain, art: () => art() },
   states: [
     {
       to: 'era-soledad',

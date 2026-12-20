@@ -1,4 +1,5 @@
 import { THEMES } from '../themes.js';
+import { ground } from '../../art/terrain.js';
 import { rng, label, hills, compass, cartouche, frame, fmt } from '../../art/svg.js';
 
 /*
@@ -76,6 +77,22 @@ function palace() {
   );
 }
 
+/*
+ * Geografía: tierra seca y cálida de Azir; la ciudad, empedrada, de piedra
+ * más clara. Afuera, algo de matorral.
+ */
+const TERRAIN = {
+  key: 'azimir',
+  seed: 'azimir-terreno',
+  land: ['M0,0 H1000 V640 H0Z'],
+  base: { color: '#7e6642', tex: 'sand' },
+  zones: [
+    { pts: [[0, 0], [120, 0], [120, 640], [0, 640]], color: '#6e6b44', tex: 'grass' },
+    { pts: [[CITY.x0 - 10, CITY.y0 - 10], [CITY.x1 + 10, CITY.y0 - 10], [CITY.x1 + 10, CITY.y1 + 10], [CITY.x0 - 10, CITY.y1 + 10]], color: '#8c7756', tex: 'rock' },
+  ],
+  sea: { deep: '#0a2135', shelf: '#1b5a76' },
+};
+
 function art({ gateOpen = false } = {}) {
   const { x, y, r } = MARKET;
   const rays = RAYS.map((a) => {
@@ -83,7 +100,7 @@ function art({ gateOpen = false } = {}) {
     return `<path class="road-major" d="M${fmt(PALACE.x + Math.cos(a) * PALACE.r)},${fmt(PALACE.y + Math.sin(a) * PALACE.r)} L${fmt(ex)},${fmt(ey)}"/>`;
   }).join('');
   return [
-    `<rect class="land-plain" width="1000" height="640"/>`,
+    ground(TERRAIN),
     hills(60, 320, { count: 12, spreadX: 40, spreadY: 220, seed: 'azm-o' }),
     hills(940, 320, { count: 12, spreadX: 40, spreadY: 220, seed: 'azm-e' }),
     `<rect class="land-hi" x="${CITY.x0 - 8}" y="${CITY.y0 - 8}" width="${CITY.x1 - CITY.x0 + 16}" height="${CITY.y1 - CITY.y0 + 16}"/>`,
@@ -107,7 +124,7 @@ function art({ gateOpen = false } = {}) {
   ].join('');
 }
 
-const base = { width: 1000, height: 640, maxZoom: 8, theme: THEMES.azir, hotspots: [] };
+const base = { width: 1000, height: 640, maxZoom: 8, theme: THEMES.azirTerrain, hotspots: [] };
 
 export default {
   id: 'azimir',

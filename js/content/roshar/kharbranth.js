@@ -1,4 +1,5 @@
 import { THEMES } from '../themes.js';
+import { ground } from '../../art/terrain.js';
 import { rng, coast, label, scatter, mountainChain, seaLabel, compass, cartouche, frame, fmt } from '../../art/svg.js';
 
 /*
@@ -29,6 +30,27 @@ function ralinsa() {
   return `<path class="road-major" d="M500,395 L${pts.map(([x, yy]) => `${fmt(x)},${fmt(yy)}`).join(' L')}"/>`;
 }
 
+const BAY = coast(WATER, { seed: 'bahia', depth: 2, amount: 0.05 });
+
+/*
+ * Geografía: montañas de roca gris a los dos lados de la bahía, más frías que
+ * el centro de Roshar (Kharbranth está al borde de las Tierras Heladas). La
+ * ciudad ocupa las laderas; arriba, la roca clara del Cónclave.
+ */
+const TERRAIN = {
+  key: 'kharbranth',
+  seed: 'kharbranth-terreno',
+  land: ['M0,0 H1000 V640 H0Z'],
+  base: { color: '#615c52', tex: 'rock' },
+  zones: [
+    { pts: [[0, 0], [300, 0], [200, 300], [190, 640], [0, 640]], color: '#6f6c66', tex: 'mountain' },
+    { pts: [[700, 0], [1000, 0], [1000, 640], [810, 640], [800, 300]], color: '#6f6c66', tex: 'mountain' },
+    { pts: [[380, 60], [620, 60], [620, 170], [380, 170]], color: '#7d7668', tex: 'rock' },
+  ],
+  sea: { deep: '#0a2135', shelf: '#1b5a76' },
+  lakes: [{ d: BAY, color: '#1a5a6e' }],
+};
+
 function art() {
   const r = rng('kharbranth');
   const onSlope = (x, y) => y > 170 && y < 620 && Math.abs(x - 500) < 330 - (620 - y) * 0.12 && !insideWater(x, y + 6) && !insideWater(x + 6, y) && !insideWater(x - 6, y);
@@ -47,9 +69,8 @@ function art() {
     if (!insideWater(x, y)) bells += `<circle class="glow-ring" cx="${fmt(x)}" cy="${fmt(y)}" r="3"/>`;
   }
   return [
-    `<rect class="land-plain" width="1000" height="640"/>`,
-    `<path class="sea" d="${coast(WATER, { seed: 'bahia', depth: 2, amount: 0.05 })}"/>`,
-    `<path class="coast-h1" d="${coast(WATER, { seed: 'bahia', depth: 2, amount: 0.05 })}"/>`,
+    ground(TERRAIN),
+    `<path class="land-edge" d="${BAY}"/>`,
     mountainChain([[120, 600], [140, 420], [190, 260], [300, 130], [420, 70]], { seed: 'kh-o', size: 18, step: 22 }),
     mountainChain([[880, 600], [860, 420], [810, 260], [700, 130], [580, 70]], { seed: 'kh-e', size: 18, step: 22 }),
     houses,
@@ -84,7 +105,7 @@ export default {
     'Edificios pintados de colores según su función',
   ],
   books: ['El Archivo de las Tormentas'],
-  map: { width: 1000, height: 640, maxZoom: 8, theme: THEMES.roshar, art, hotspots: [] },
+  map: { width: 1000, height: 640, maxZoom: 8, theme: THEMES.rosharTerrain, art, hotspots: [] },
   states: [
     {
       from: 'guerra-venganza',
