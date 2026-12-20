@@ -24,7 +24,7 @@ const OCTANTS = ['1.º', '2.º', '3.º', '4.º', '5.º', '6.º', '7.º', '8.º']
 const SPOTS = [
   ['Mansión del Gobernador', 618, 343, 0, -9, 'middle'],
   ['Universidad', 622, 277, -7, 4, 'end'],
-  ['Mansión Tekiel', 746, 274, 7, 4, 'start'],
+  ['Mansión Tekiel', 746, 274, 7, -1, 'start'],
   ['Plaza Lestib', 687, 330, 7, 4, 'start'],
   ['Casa de los Procedimientos', 720, 360, 7, 12, 'start'],
   ['Paseo Hammond', 888, 347, 0, -9, 'middle'],
@@ -35,7 +35,7 @@ const SPOTS = [
   ['Breakouts', 378, 635, 0, 15, 'middle'],
   ['Paseo Demoux', 670, 705, 0, 15, 'middle'],
   ['Paseo Tindwyl', 823, 569, 7, 4, 'start'],
-  ['Madion Ways', 673, 159, 7, 4, 'start'],
+  ['Madion Ways', 673, 159, 7, 18, 'start'],
 ];
 
 const RAILS = [

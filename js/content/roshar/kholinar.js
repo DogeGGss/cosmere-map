@@ -113,7 +113,7 @@ function art({ occupied = false } = {}) {
     label(GATE.x + 28, GATE.y + 2, '(la Puerta Juramentada)', { cls: 'lbl lbl-small', size: 11, anchor: 'start' }),
     label((PALACE.x + GATE.x) / 2, PALACE.y - 12, 'Paseo del Sol', { cls: 'lbl lbl-small', size: 10 }),
     label(PALACE.x - 78, PALACE.y + 44, 'Parque del Hacedor de Soles', { cls: 'lbl lbl-small', size: 10 }),
-    label(sw[0] - 4, sw[1] + 36, 'Cataratas Imposibles', { cls: 'lbl lbl-small', size: 10 }),
+    label(sw[0] - 4, sw[1] + 30, 'Cataratas Imposibles', { cls: 'lbl lbl-small', size: 10 }),
     label(sw[0] + 40, sw[1] + 52, 'Monumento Lanacin', { cls: 'lbl lbl-small', size: 10 }),
     label(130, 300, 'Cuchillas de viento', { cls: 'lbl lbl-small', size: 13, rotate: -60 }),
     label(VERTS[2][0] + 40, VERTS[2][1] + 30, 'Muralla', { cls: 'lbl lbl-small', size: 12 }),

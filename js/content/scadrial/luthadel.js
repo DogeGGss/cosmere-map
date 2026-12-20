@@ -64,9 +64,9 @@ const SPOTS = [
   ['Cantón de la Ortodoxia', 690, 380, 8, 4, 'start'],
   ['Cantón de la Inquisición', 596, 470, -7, 4, 'end'],
   ['Cantón de los Recursos', 721, 486, 8, 4, 'start'],
-  ['Cantón de las Finanzas', 431, 455, -7, 4, 'end'],
+  ['Cantón de las Finanzas', 431, 455, 7, 4, 'start'],
   ['Mercado skaa', 431, 666, 0, -9, 'middle'],
-  ['Guarnición', 243, 219, 0, 14, 'middle'],
+  ['Guarnición', 243, 219, 0, -8, 'middle'],
   ['Plaza Ahlstrom', 784, 274, 0, -9, 'middle'],
 ];
 

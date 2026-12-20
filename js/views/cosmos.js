@@ -178,9 +178,18 @@ export class CosmosView {
 
     this.resize();
     new ResizeObserver(() => this.resize()).observe(this.canvas.parentElement);
-    new MutationObserver(() => this.resize()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(() => this.resize()).observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
+    // Cuando terminan de cargar las fuentes cambian los tamaños de las etiquetas.
+    document.fonts?.addEventListener('loadingdone', () => {
+      for (const el of this.labelsEl.children) el._size = null;
+    });
     this.bindEvents();
     requestAnimationFrame(this.loop);
+  }
+
+  /** En pantallas angostas (celular vertical) la cámara se aleja para que entre todo a lo ancho. */
+  fit(max = 2.8) {
+    return Math.min(max, Math.max(1, 1.35 / (this.camera.aspect || 1)));
   }
 
   setDistanceLimits(min, max) {
@@ -281,6 +290,7 @@ export class CosmosView {
       }
       sys.data = s;
       sys.label.innerHTML = `<span class="cl-name">${esc(s.name)}</span><span class="cl-sub">${esc(s.tagline ?? '')}</span>`;
+      sys.label._size = null;
     }
     for (const [id, sys] of this.systems) {
       if (sysSeen.has(id)) continue;
@@ -539,6 +549,7 @@ export class CosmosView {
     body.label.classList.toggle('ready', !!b.hasMap);
     const sub = b.tagline ?? (b.clickable ? (b.hasMap ? 'Explorar' : 'Próximamente') : '');
     body.label.innerHTML = `<span class="cl-name">${esc(b.name)}</span>${sub ? `<span class="cl-sub">${esc(sub)}</span>` : ''}`;
+    body.label._size = null;
   }
 
   createMoon(body, def) {
@@ -640,8 +651,10 @@ export class CosmosView {
     this.follow = null;
     this.controls.autoRotate = true;
     this.controls.autoRotateSpeed = 0.12;
-    this.setDistanceLimits(300, 3600);
-    return this.animateTo(this.homePos, this.homeTarget, dur);
+    const f = this.fit();
+    this.setDistanceLimits(300, 3600 * f);
+    const pos = this.homeTarget.clone().add(this.homePos.clone().sub(this.homeTarget).multiplyScalar(f));
+    return this.animateTo(pos, this.homeTarget, dur);
   }
 
   intro() {
@@ -658,10 +671,10 @@ export class CosmosView {
     this.focusId = null;
     this.follow = null;
     const target = sys.group.position.clone();
-    const pos = target.clone().add(this.viewDir(target, 0.5).multiplyScalar(sys.extent * 2.1));
+    const pos = target.clone().add(this.viewDir(target, 0.5).multiplyScalar(sys.extent * 2.1 * this.fit()));
     this.controls.autoRotate = true;
     this.controls.autoRotateSpeed = 0.18;
-    this.setDistanceLimits(sys.extent * 0.15, sys.extent * 5);
+    this.setDistanceLimits(sys.extent * 0.15, sys.extent * 5 * this.fit());
     return this.animateTo(pos, target, dur);
   }
 
@@ -673,7 +686,7 @@ export class CosmosView {
     this.focusId = id;
     this.follow = id;
     const r = body.radius;
-    const far = Math.max(r * 5.6, ...body.moons.map((m) => m.def.distance * 1.9));
+    const far = Math.max(r * 5.6, ...body.moons.map((m) => m.def.distance * 1.9)) * this.fit(2);
     const at = body.group.position;
     const offset = this.viewDir(at, 0.18).multiplyScalar(far);
     this.controls.autoRotate = false;
@@ -704,10 +717,14 @@ export class CosmosView {
     const w = parent.clientWidth, h = parent.clientHeight;
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
+    for (const el of this.labelsEl.children) el._size = null; // el tamaño de letra cambia entre celular y computadora
     this.camera.aspect = w / h;
-    // Corre el centro de la vista para que el panel de información no tape los planetas.
-    const inset = parseFloat(getComputedStyle(document.body).getPropertyValue('--inset-r')) || 0;
-    if (inset > 0 && inset < w * 0.6) this.camera.setViewOffset(w, h, inset / 2, 0, w, h);
+    // Corre el centro de la vista al espacio que dejan libre los paneles, para que no tapen los planetas.
+    const cs = getComputedStyle(document.body);
+    const px = (k) => parseFloat(cs.getPropertyValue(k)) || 0;
+    const r = Math.min(px('--inset-r'), w * 0.6), t = px('--inset-t'), b = px('--inset-b');
+    const dy = Math.max(-h * 0.25, Math.min(h * 0.25, (b - t) / 2));
+    if (r > 0 || Math.abs(dy) > 1) this.camera.setViewOffset(w, h, r / 2, dy, w, h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     for (const m of this.starMats ?? []) m.uniforms.uScale.value = this.renderer.getPixelRatio();
@@ -801,50 +818,117 @@ export class CosmosView {
     this.updateLabels();
   }
 
-  placeLabel(el, pos, w, h, show, below = false) {
-    if (!show) {
-      el.classList.add('off');
-      return false;
-    }
-    const v = pos.clone().project(this.camera);
-    const on = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
-    el.classList.toggle('off', !on);
-    if (!on) return false;
-    const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
-    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${below ? '0%' : '-100%'})`;
-    return true;
+  /* ---------- Etiquetas sin superposiciones ---------- */
+
+  /** Tamaño de una etiqueta (se mide una vez y se guarda hasta que cambie su texto). */
+  labelSize(el) {
+    if (!el._size) el._size = { w: el.offsetWidth, h: el.offsetHeight };
+    return el._size;
+  }
+
+  /** Zonas ocupadas por la interfaz (barra superior, panel, línea del tiempo). */
+  uiZones() {
+    const now = performance.now();
+    if (this._zones && now - this._zonesAt < 250) return this._zones;
+    const base = this.labelsEl.getBoundingClientRect();
+    this._zones = ['#breadcrumbs', '#info-panel', '#timeline', '#stub-badge']
+      .map((s) => document.querySelector(s))
+      .filter((el) => el && el.offsetParent !== null && document.body.classList.contains('ready'))
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        return { l: r.left - base.left - 6, r: r.right - base.left + 6, t: r.top - base.top - 6, b: r.bottom - base.top + 6 };
+      });
+    this._zonesAt = now;
+    return this._zones;
   }
 
   updateLabels() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-    const up = new THREE.Vector3();
     const lvl = this.level;
+    const items = [];
+    const v3 = (p, dy) => new THREE.Vector3(p.x, p.y + dy, p.z);
+    // Posiciones posibles de una etiqueta: arriba, abajo, a la derecha y a la izquierda del cuerpo.
+    const around = (p, r, up = r) => [
+      ['above', v3(p, up)],
+      ['below', v3(p, -up)],
+      ['right', p, r],
+      ['left', p, r],
+    ];
+    const add = (el, show, prio, anchors, hoverId) => {
+      if (hoverId && this.hovered === hoverId) prio += 1000;
+      items.push({ el, show, prio, anchors });
+    };
+
     for (const s of this.systems.values()) {
       const mine = s.id === this.focusSystemId;
-      up.copy(s.group.position).y += s.data.star.size * 3.2;
+      const p = s.group.position, size = s.data.star.size;
       const show = lvl === 'cosmos' || (lvl === 'system' && !mine);
-      if (this.placeLabel(s.label, up, w, h, show)) {
-        s.label.classList.toggle('hover', this.hovered === s.id);
-        s.label.classList.toggle('dim', lvl !== 'cosmos');
-      }
-      up.copy(s.group.position).y -= s.data.star.size * 1.4;
-      this.placeLabel(s.starLabel, up, w, h, lvl === 'system' && mine, true);
+      s.label.classList.toggle('hover', this.hovered === s.id);
+      s.label.classList.toggle('dim', lvl !== 'cosmos');
+      add(s.label, show, lvl === 'cosmos' ? 50 : 5, around(p, size * 1.4, size * 3.2), s.id);
+      const star = around(p, size * 1.3, size * 1.5);
+      add(s.starLabel, lvl === 'system' && mine, 60, [star[1], star[0], star[2], star[3]]);
     }
     for (const b of this.bodies.values()) {
       const mine = b.data.system === this.focusSystemId && lvl !== 'cosmos';
-      up.copy(b.group.position).y += b.radius * 1.3 + 0.4;
-      if (this.placeLabel(b.label, up, w, h, mine && (lvl === 'system' || b.data.clickable || this.focusId === b.id))) {
-        b.label.classList.toggle('hover', this.hovered === b.id);
-        b.label.classList.toggle('dim', !!this.focusId && this.focusId !== b.id);
-      }
-      const showMoons = this.focusId === b.id;
+      const p = b.group.position;
+      const focused = this.focusId === b.id;
+      const show = mine && (lvl === 'system' || b.data.clickable || focused);
+      b.label.classList.toggle('hover', this.hovered === b.id);
+      b.label.classList.toggle('dim', !!this.focusId && !focused);
+      // Primero el planeta elegido, después los que tienen mapa, los demás lugares y al final los cuerpos menores.
+      const prio = focused ? 90 : this.focusId ? (b.data.clickable ? 30 : 0) : b.data.hasMap ? 80 : b.data.clickable ? 70 : 40 + b.radius;
+      add(b.label, show, prio, around(p, b.radius * 1.15, b.radius * 1.3 + 0.4), b.id);
       for (const m of b.moons) {
         if (!m.label) continue;
-        m.mesh.getWorldPosition(up);
-        up.y += m.def.radius * 1.4 + 0.15;
-        this.placeLabel(m.label, up, w, h, showMoons);
+        const mp = m.mesh.getWorldPosition(new THREE.Vector3());
+        add(m.label, focused, 50, around(mp, m.def.radius * 1.2, m.def.radius * 1.4 + 0.15));
       }
     }
-    for (const d of this.decor) this.placeLabel(d.label, d.group.position, w, h, lvl === 'cosmos');
+    for (const d of this.decor) add(d.label, lvl === 'cosmos', 10, [['above', d.group.position]]);
+
+    const placed = [...this.uiZones()];
+    items.sort((a, b) => b.prio - a.prio);
+    for (const it of items) this.placeLabel(it, w, h, placed);
+  }
+
+  /** Prueba cada posición posible de la etiqueta; si todas chocan con otra, la oculta. */
+  placeLabel({ el, show, anchors }, w, h, placed) {
+    if (show) {
+      const { w: lw, h: lh } = this.labelSize(el);
+      const toScreen = (pos) => {
+        const v = pos.clone().project(this.camera);
+        return v.z < 1 ? [(v.x * 0.5 + 0.5) * w, (-v.y * 0.5 + 0.5) * h] : null;
+      };
+      for (const [mode, pos, radius] of anchors) {
+        const c = toScreen(pos);
+        if (!c) continue;
+        let [x, y] = c;
+        let r, shift;
+        if (mode === 'right' || mode === 'left') {
+          // Radio del cuerpo en la pantalla, para poner la etiqueta justo al costado.
+          const edge = toScreen(pos.clone().addScaledVector(this.camera.up, radius));
+          const rpx = edge ? Math.hypot(edge[0] - x, edge[1] - y) : 0;
+          x += mode === 'right' ? rpx + 4 : -rpx - 4;
+          r = mode === 'right' ? { l: x, r: x + lw } : { l: x - lw, r: x };
+          r.t = y - lh / 2;
+          r.b = y + lh / 2;
+          shift = mode === 'right' ? '0%, -50%' : '-100%, -50%';
+        } else {
+          const below = mode === 'below';
+          r = { l: x - lw / 2, r: x + lw / 2, t: below ? y : y - lh, b: below ? y + lh : y };
+          shift = below ? '-50%, 0%' : '-50%, -100%';
+        }
+        if (r.l < 2 || r.r > w - 2 || r.t < 2 || r.b > h - 2) continue;
+        if (placed.some((o) => r.l < o.r && o.l < r.r && r.t < o.b && o.t < r.b)) continue;
+        placed.push(r);
+        el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${shift})`;
+        const align = mode === 'right' ? 'left' : mode === 'left' ? 'right' : '';
+        if (el.style.textAlign !== align) el.style.textAlign = align;
+        el.classList.remove('off');
+        return;
+      }
+    }
+    el.classList.add('off');
   }
 }

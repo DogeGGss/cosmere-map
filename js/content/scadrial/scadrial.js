@@ -99,7 +99,7 @@ function empireArt() {
     ASHMOUNTS.map(([, x, y]) => volcano(...FE(x, y), 14)).join(''),
     volcano(tx, ty + 6, 12),
     ASHMOUNTS.map(([n, x, y]) => { const [px, py] = FE(x, y); return label(px, py + 14, n, { cls: 'lbl lbl-small', size: 10 }); }).join(''),
-    label(tx, ty + 22, 'Tyrian', { cls: 'lbl lbl-small', size: 10 }),
+    label(tx - 6, ty + 20, 'Tyrian', { cls: 'lbl lbl-small', size: 10 }),
     regionLabel(...FE(560, 72), 'Dominio de Terris', { size: 12 }),
     regionLabel(...FE(790, 225), 'Dominio Norte', { size: 12 }),
     regionLabel(...FE(330, 235), 'Dominio Oeste', { size: 12 }),
@@ -154,7 +154,7 @@ const IRONGATE = [[1000, 700], [738, 737], [650, 752], [581, 759], [500, 765], [
 const TOWNS_E2 = [
   ['Dryport', 303, 768, { dx: 7, dy: -5, anchor: 'start' }],
   ['Steine', 459, 796, { dy: 15 }],
-  ['Vindiel-Cameux', 305, 842, { dx: 7, dy: 4, anchor: 'start' }],
+  ['Vindiel-Cameux', 305, 842, { dy: 15 }],
   ['Doxonar', 274, 893, { dx: -7, dy: 4, anchor: 'end' }],
   ['Doriel', 386, 899, { dx: 7, dy: 4, anchor: 'start' }],
   ['Tarier', 335, 945, { dy: 15 }],
@@ -252,7 +252,7 @@ export default {
         radius: 6.4, seed: 'scadrial', sea: ['#1b1410', '#3a2b20'], land: ['#3b2f28', '#6b5848'],
         seaLevel: 0.44, ash: 0.6, ashColor: '#17110e', clouds: { color: '#5a4a40', amount: 0.5 }, atmosphere: '#d0602e',
       },
-      map: { width: 1000, height: 640, maxZoom: 6, theme: THEMES.scadrialAsh, art: empireArt, hotspots: [{ place: 'luthadel', x: LUTHADEL[0], y: LUTHADEL[1], labelPos: 'above' }] },
+      map: { width: 1000, height: 640, maxZoom: 6, theme: THEMES.scadrialAsh, art: empireArt, hotspots: [{ place: 'luthadel', x: LUTHADEL[0], y: LUTHADEL[1], labelPos: 'right' }] },
     },
     {
       from: 'era-2',

@@ -85,6 +85,8 @@ hotspots: [
 
 Las coordenadas son las del dibujo (normalmente 1000 × 640). Un punto puede tener su propio rango `from`/`to`. Si el lugar de destino todavía no tiene mapa, el punto se ve gris ("próximamente").
 
+El nombre va debajo del punto; con `labelPos` puede ir arriba (`'above'`), a la derecha (`'right'`) o a la izquierda (`'left'`). Si dos nombres de puntos chocan, uno pasa arriba solo.
+
 ## 3. Dibujar un mapa
 
 `art` es una función que devuelve texto SVG. En `js/art/svg.js` hay herramientas listas:
@@ -102,6 +104,12 @@ Las coordenadas son las del dibujo (normalmente 1000 × 640). Un punto puede ten
 Todo lo aleatorio usa semillas: el mismo código produce siempre el mismo mapa.
 
 Los colores salen del tema (`js/content/themes.js`): cada elemento lleva una clase (`land`, `mtn`, `road`…) y `css/styles.css` lo pinta con los colores del tema.
+
+### Textos que no se pisan
+
+Cuando dos textos del mapa se tocan, el menos importante se oculta y vuelve a aparecer al acercar. El orden de importancia es: título, nombres de los puntos clicables, avisos (`lbl-alert`), regiones, mares, pueblos, textos chicos (`lbl-small`) y notas (`lbl-note`).
+
+Ocultar sólo sirve cuando un texto choca con el nombre de un punto clicable, porque esos achican al acercar. Si chocan dos textos del dibujo, chocan con cualquier zoom: hay que moverlos a mano (con `dx`/`dy`/`anchor` en `townDot`, o cambiando la posición). Para revisarlo, abrí el mapa y fijate qué textos quedan ocultos sin acercar.
 
 ## 4. El espacio: sistemas, planetas y lunas
 

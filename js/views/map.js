@@ -18,6 +18,46 @@ function renderArt(map) {
   return artCache.get(map);
 }
 
+// Qué etiqueta gana cuando dos se pisan (las de mayor número se quedan).
+const LABEL_PRIORITY = [
+  ['.ct-title, .ct-sub', 100],
+  ['.hs-label', 90],
+  ['.lbl-alert', 80],
+  ['.lbl-region', 70],
+  ['.lbl-sea', 60],
+  ['.lbl-town', 40],
+  ['.lbl-small', 30],
+  ['.lbl-note', 20],
+];
+const KEEP = 90; // desde esta prioridad la etiqueta nunca se oculta
+
+/** Las cuatro esquinas de un texto en la pantalla (sirve también para textos girados). */
+function corners(el) {
+  const b = el.getBBox();
+  const m = el.getScreenCTM();
+  if (!m || !b.width) return null;
+  return [[b.x, b.y], [b.x + b.width, b.y], [b.x + b.width, b.y + b.height], [b.x, b.y + b.height]].map(([x, y]) => {
+    const p = new DOMPoint(x, y).matrixTransform(m);
+    return [p.x, p.y];
+  });
+}
+
+/** ¿Se tocan dos rectángulos (girados o no)? Prueba de ejes separadores. */
+function touching(a, b, pad = 1) {
+  for (const q of [a, b]) {
+    for (let i = 0; i < 4; i++) {
+      const [x1, y1] = q[i], [x2, y2] = q[(i + 1) % 4];
+      const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+      const nx = (y2 - y1) / len, ny = (x1 - x2) / len;
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (const [x, y] of a) { const d = x * nx + y * ny; a0 = Math.min(a0, d); a1 = Math.max(a1, d); }
+      for (const [x, y] of b) { const d = x * nx + y * ny; b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
+      if (a1 - pad <= b0 || b1 - pad <= a0) return false;
+    }
+  }
+  return true;
+}
+
 const KIND_ARTICLE = { ciudad: 'Esta ciudad', edificio: 'Este edificio', region: 'Esta región', planeta: 'Este planeta' };
 
 export class MapView {
@@ -39,6 +79,7 @@ export class MapView {
     const el = document.createElement('div');
     el.className = 'map-frame';
     const f = { el, placeId: place.id, view: { k: 1, x: 0, y: 0 }, hotspots: new Map(), W: 1000, H: 640 };
+    el._frame = f;
     if (!place.exists) this.buildMissing(f, place);
     else if (!place.map) this.buildStub(f, place);
     else this.buildMap(f, place);
@@ -66,12 +107,17 @@ export class MapView {
     f.scalers = [...f.el.querySelectorAll('.hs-scale')];
     this.bindMap(f);
     this.apply(f);
+    f.ro = new ResizeObserver(() => this.scheduleDeclutter(f));
+    f.ro.observe(f.svg);
   }
 
   hotspotSvg({ h, target }) {
     const ready = hasMap(target);
     const name = h.label ?? target.name;
-    const ly = h.labelPos === 'above' ? -17 : 27;
+    const side = h.labelPos === 'left' || h.labelPos === 'right';
+    const lx = h.labelPos === 'right' ? 13 : h.labelPos === 'left' ? -13 : 0;
+    const ly = side ? 6 : h.labelPos === 'above' ? -17 : 27;
+    const anchor = h.labelPos === 'right' ? ' style="text-anchor:start"' : h.labelPos === 'left' ? ' style="text-anchor:end"' : '';
     return (
       `<g class="hs${ready ? '' : ' hs-soon'}" data-place="${esc(target.id)}" tabindex="0" role="link" aria-label="${esc(name)}">` +
       (h.area ? `<path class="hs-region" d="${h.area}"/>` : '') +
@@ -79,7 +125,7 @@ export class MapView {
       `<circle class="hs-hit" r="24"/>` +
       (ready ? `<circle class="hs-pulse" r="9"/>` : '') +
       `<circle class="hs-halo" r="10"/><circle class="hs-dot" r="4.5"/>` +
-      `<text class="hs-label" y="${ly}">${esc(name)}</text>` +
+      `<text class="hs-label" x="${lx}" y="${ly}"${anchor}${side ? ' data-side="1"' : ''}>${esc(name)}</text>` +
       `</g></g></g>`
     );
   }
@@ -282,6 +328,7 @@ export class MapView {
     f.viewport.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${k.toFixed(4)})`);
     const s = (1 / Math.sqrt(k)).toFixed(4);
     for (const el of f.scalers) el.setAttribute('transform', `scale(${s})`);
+    this.scheduleDeclutter(f);
   }
 
   /** Zoom animado, interpolando el centro y el zoom en escala logarítmica. */
@@ -362,6 +409,7 @@ export class MapView {
     } finally {
       this.cleanup();
       this.busy = false;
+      if (this.frame?.svg) this.declutter(this.frame);
     }
   }
 
@@ -379,6 +427,7 @@ export class MapView {
     this.enter(next, 'enter-fade');
     await wait(700);
     this.cleanup();
+    if (this.frame?.svg) this.declutter(this.frame);
   }
 
   async hide() {
@@ -391,9 +440,59 @@ export class MapView {
     f.el.remove();
   }
 
+  /* ---------- etiquetas que no se pisan ---------- */
+
+  scheduleDeclutter(f, delay = 140) {
+    clearTimeout(f.dcTimer);
+    f.dcTimer = setTimeout(() => this.declutter(f), delay);
+  }
+
+  /**
+   * Recorre los textos del mapa de más a menos importante. Si uno pisa a otro
+   * ya ubicado, se oculta (al acercar vuelve a aparecer). Los nombres de los
+   * puntos clicables nunca se ocultan: si chocan entre sí, uno pasa arriba.
+   */
+  declutter(f) {
+    if (!f.el.isConnected || !f.svg) return;
+    if (!f.texts) {
+      f.texts = [...f.svg.querySelectorAll('.viewport text')]
+        .map((el, i) => {
+          const p = LABEL_PRIORITY.find(([sel]) => el.matches(sel));
+          return { el, i, prio: p ? p[1] : 50, size: parseFloat(el.getAttribute('font-size')) || 14 };
+        })
+        .sort((a, b) => b.prio - a.prio || b.size - a.size || a.i - b.i);
+    }
+    const placed = [];
+    const hits = (q) => q && placed.some((o) => touching(q, o));
+    for (const t of f.texts) {
+      const { el } = t;
+      if (el.classList.contains('hs-label')) {
+        if (el.dataset.y0 === undefined) el.dataset.y0 = el.getAttribute('y');
+        el.setAttribute('y', el.dataset.y0);
+        let r = corners(el);
+        if (hits(r) && !el.dataset.side) {
+          el.setAttribute('y', Number(el.dataset.y0) < 0 ? 27 : -17);
+          const r2 = corners(el);
+          if (hits(r2)) el.setAttribute('y', el.dataset.y0);
+          else r = r2;
+        }
+        if (r) placed.push(r);
+        continue;
+      }
+      const r = corners(el);
+      if (!r) continue;
+      const hide = t.prio < KEEP && hits(r);
+      el.classList.toggle('lbl-hidden', hide);
+      if (!hide) placed.push(r);
+    }
+  }
+
   cleanup() {
     for (const el of [...this.layer.children]) {
-      if (el !== this.frame?.el) el.remove();
+      if (el !== this.frame?.el) {
+        el._frame?.ro?.disconnect();
+        el.remove();
+      }
     }
   }
 }

@@ -11,6 +11,7 @@ import { createTooltip } from './ui/tooltip.js';
 import { createBreadcrumbs } from './ui/breadcrumbs.js';
 import { createInfoPanel } from './ui/info-panel.js';
 import { createTimelineBar } from './ui/timeline-bar.js';
+import { watchLayout } from './ui/layout.js';
 
 const $ = (s) => document.querySelector(s);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -33,6 +34,7 @@ const breadcrumbs = createBreadcrumbs($('#breadcrumbs'), { onNavigate: go });
 const info = createInfoPanel($('#info-panel'), { onNavigate: go, onSetMoment: setMoment });
 const timeline = createTimelineBar($('#timeline'), { onChange: setMoment });
 const stubBadge = $('#stub-badge');
+watchLayout();
 
 /** mode: 'cosmos' (vista espacial) o 'map'. */
 const state = { id: null, mode: null };

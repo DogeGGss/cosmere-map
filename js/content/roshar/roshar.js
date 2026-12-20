@@ -130,7 +130,7 @@ function art({ occupied = [] } = {}) {
     seaLabel(456, 236, 'Mar Reshi', { size: 11 }),
     seaLabel(436, 310, 'Lagopuro', { size: 9 }),
     seaLabel(612, 447, 'Mar de Tarat', { size: 9 }),
-    seaLabel(640, 500, 'Estrecho de Longbrow', { size: 8 }),
+    seaLabel(705, 512, 'Estrecho de Longbrow', { size: 8 }),
 
     // naciones y regiones
     regionLabel(100, 384, 'Aimia', { size: 11 }),
@@ -147,12 +147,12 @@ function art({ occupied = [] } = {}) {
     regionLabel(266, 438, 'Liafor', { size: 7 }),
     regionLabel(232, 449, 'Steen', { size: 7 }),
     regionLabel(332, 442, 'Tashikk', { size: 8 }),
-    regionLabel(372, 470, 'Tukar', { size: 9 }),
+    regionLabel(380, 481, 'Tukar', { size: 9 }),
     regionLabel(418, 424, 'Emul', { size: 9 }),
     regionLabel(456, 474, 'Marat', { size: 9 }),
     regionLabel(488, 440, 'Hexi Mayor', { size: 7, spacing: 2 }),
     regionLabel(480, 424, 'Tu Fallia', { size: 7, spacing: 2 }),
-    regionLabel(546, 414, 'Triax', { size: 8 }),
+    regionLabel(548, 421, 'Triax', { size: 8 }),
     regionLabel(520, 312, 'Tu Bayla', { size: 9 }),
     regionLabel(592, 352, 'Bavland', { size: 7 }),
     regionLabel(620, 296, 'Jah Keved', { size: 12 }),
@@ -174,7 +174,7 @@ function art({ occupied = [] } = {}) {
     townDot(340, 430, 'Yeddaw', { size: 7, dy: -6 }),
     townDot(361, 454, 'Sesemalex Dar', { size: 7, dy: 10 }),
     townDot(524, 279, 'Ru Parat', { size: 8, dy: 11 }),
-    townDot(592, 302, 'Elanar', { size: 8, dy: -6 }),
+    townDot(592, 302, 'Elanar', { size: 8, dy: 11 }),
     townDot(643, 334, 'Valath', { size: 8, dy: 11 }),
     townDot(592, 392, 'Silnasen', { size: 8, dy: 11 }),
     townDot(626, 418, 'Vedenar', { size: 8, dy: -6 }),
@@ -185,10 +185,10 @@ function art({ occupied = [] } = {}) {
     townDot(788, 314, 'Kholinar', { size: 9, dy: -6 }),
     townDot(831, 321, 'Shulin', { size: 7, dy: 10 }),
     townDot(862, 266, 'Varikev', { size: 7, dy: 10 }),
-    townDot(774, 380, 'Rathalas', { size: 8, dy: -6 }),
+    townDot(774, 380, 'Rathalas', { size: 8, dy: 11 }),
     townDot(899, 390, 'Sombra del Alba', { size: 7, dy: -6, anchor: 'end' }),
-    townDot(898, 466, 'Nueva Natanan', { size: 7, dy: 10, anchor: 'end' }),
-    townDot(627, 518, 'Klna', { size: 7, dy: 10 }),
+    townDot(898, 466, 'Nueva Natanan', { size: 7, dy: 23, anchor: 'end' }),
+    townDot(627, 518, 'Klna', { size: 7, dy: -6 }),
 
     compass(70, 120, 30),
     cartouche(140, 560, 'Roshar', 'Guiado por el mapa de Juramentada'),
@@ -200,9 +200,9 @@ const HOTSPOTS = [
   { place: 'alezkar', x: 744, y: 346, area: areaPath(AREA.alezkar, 'a-alezkar') },
   { place: 'llanuras-quebradas', x: 826, y: 444, area: areaPath(AREA.llanuras, 'a-llanuras') },
   { place: 'azir', x: 392, y: 380, area: areaPath(AREA.azir, 'a-azir'), labelPos: 'above' },
-  { place: 'urithiru', x: 462, y: 395 },
+  { place: 'urithiru', x: 462, y: 395, labelPos: 'right' },
   { place: 'kharbranth', x: 582, y: 468 },
-  { place: 'ciudad-thaylen', x: 579, y: 518 },
+  { place: 'ciudad-thaylen', x: 579, y: 518, labelPos: 'left' },
 ];
 
 const base = { width: 1000, height: 640, maxZoom: 6, theme: THEMES.roshar, hotspots: HOTSPOTS };

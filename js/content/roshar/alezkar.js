@@ -25,9 +25,9 @@ const KHOLINAR = O([427, 577]);
 const LLANURAS = O([891, 1030]);
 
 const TOWNS = [
-  ['Varikev', [650, 233]], ['Relanas', [514, 282]], ['Dalilak', [266, 188]], ['Mourn\'s Vault', [167, 303]],
+  ['Varikev', [650, 233]], ['Relanas', [514, 282]], ['Dalilak', [266, 188], { dy: 15 }], ['Mourn\'s Vault', [167, 303]],
   ['Revolar', [254, 510]], ['Farcoast', [111, 558]], ['Shulin', [650, 521]], ['Kelathar', [248, 684]],
-  ['Savalashi', [355, 830]], ['Davinar', [421, 958]], ['Shamel', [316, 987]], ['Darkhill', [260, 1107]],
+  ['Savalashi', [355, 830], { anchor: 'start', dx: 7, dy: 4 }], ['Davinar', [421, 958]], ['Shamel', [316, 987]], ['Darkhill', [260, 1107]],
   ['Rashir', [359, 1151]], ['Karanak', [264, 1297]], ['Dumadari', [124, 1281]],
 ];
 
@@ -86,24 +86,24 @@ function art({ divided = false, occupied = false } = {}) {
     label(...W([960, 330]), 'Océano de los Orígenes', { cls: 'lbl lbl-alert', size: 13, rotate: 90 }),
 
     // regiones
-    regionLabel(...W([735, 352]), 'Alezkar', { size: 30, spacing: 14 }),
+    regionLabel(340, 372, 'Alezkar', { size: 20, spacing: 8 }), // entre los Picos Comecuernos y Savalashi
     regionLabel(...W([720, 214]), 'Herdaz', { size: 13 }),
     regionLabel(...W([610, 300]), 'Jah Keved', { size: 15 }),
     regionLabel(...W([780, 482]), 'Tierras Heladas', { size: 14 }),
     regionLabel(...O([820, 560]), 'Colinas Irreclamadas', { size: 11, spacing: 3, rotate: -62 }),
     label(...W([652, 340]), 'Picos Comecuernos', { cls: 'lbl lbl-small', size: 11, rotate: -86 }),
-    label(...O([290, 800]), 'Montañas del Hacedor de Soles', { cls: 'lbl lbl-small', size: 10, rotate: -28 }),
+    label(430, 300, 'Montañas del Hacedor de Soles', { cls: 'lbl lbl-small', size: 10 }),
     label(...O([470, 1020]), 'Mar de Lanzas', { cls: 'lbl lbl-small', size: 10 }),
     label(...O([420, 470]), 'Río Corredor del Viento', { cls: 'lbl lbl-small', size: 10, rotate: 22 }),
     PRINCEDOMS.map(([n, p]) => label(...O(p), n, { cls: 'lbl lbl-note', size: 12 })).join(''),
 
     // ciudades
-    TOWNS.map(([n, p]) => townDot(...O(p), n, { size: 10, dy: -7 })).join(''),
+    TOWNS.map(([n, p, o]) => townDot(...O(p), n, { size: 10, dy: -7, ...o })).join(''),
     townDot(...O([260, 324]), 'Piedralar', { size: 11, dy: 15 }),
     townDot(...O([510, 905]), 'Rathalas', { size: 11, dy: -7 }),
 
-    divided ? label(...W([735, 380]), 'Principados rivales, sin un rey en común', { cls: 'lbl lbl-note', size: 13 }) : '',
-    occupied ? label(...W([735, 380]), 'Ocupada por los cantores y los Fusionados', { cls: 'lbl lbl-alert', size: 13 }) : '',
+    divided ? label(540, 462, 'Principados rivales, sin un rey en común', { cls: 'lbl lbl-note', size: 13 }) : '',
+    occupied ? label(540, 462, 'Ocupada por los cantores y los Fusionados', { cls: 'lbl lbl-alert', size: 13 }) : '',
 
     compass(935, 80, 30),
     cartouche(150, 38, 'Alezkar', 'Con el norte arriba'),
