@@ -159,8 +159,8 @@ const ZONES = [
 
 ### Estructuras en 3D
 
-Algunas estructuras importantes (Urithiru, el palacio de Kholinar, Luthadel y
-Kredik Shaw) se entienden mejor en volumen que desde arriba. Para esas, el mapa lleva un
+Algunas estructuras importantes (Urithiru, el palacio de Kholinar, Luthadel,
+Kredik Shaw y Elendel) se entienden mejor en volumen que desde arriba. Para esas, el mapa lleva un
 modelo 3D que se abre primero; el botón **2D / 3D** pasa al plano y vuelve.
 
 ```js

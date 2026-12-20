@@ -155,7 +155,8 @@ export class Scene3D {
       }
       l.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
       const w = l.el.offsetWidth, h = l.el.offsetHeight;
-      const off = behind || x < -40 || x > W + 40 || y < -20 || y > H + 20;
+      // un nombre que no entra entero en la pantalla no se muestra (quedaría cortado)
+      const off = behind || x - w / 2 < 2 || x + w / 2 > W - 2 || y - h / 2 < 2 || y + h / 2 > H - 2;
       const boxAt = (dy) => [x - w / 2 - 3, y + dy - h / 2 - 2, x + w / 2 + 3, y + dy + h / 2 + 2];
       const clash = (b) => placed.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
       // si choca con otro nombre, prueba un poco más arriba o más abajo

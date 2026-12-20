@@ -9,19 +9,19 @@ import { coast, trail, label, regionLabel, seaLabel, scatter, compass, cartouche
  * centro, el Campo del Renacimiento. Las coordenadas se escriben en el marco
  * del plano oficial y se convierten con E(); el dibujo es propio.
  */
-const E = (x, y) => [500 + (x - 604) * 0.82, 320 + (y - 382) * 0.82];
-const es = (pts) => pts.map(([x, y]) => E(x, y));
-const [CX, CY] = E(604, 382);
-const R = 246;
-const HUB = 40;
+export const E = (x, y) => [500 + (x - 604) * 0.82, 320 + (y - 382) * 0.82];
+export const es = (pts) => pts.map(([x, y]) => E(x, y));
+export const [CX, CY] = E(604, 382);
+export const R = 246;
+export const HUB = 40;
 
-const BAY = es([[-40, 250], [120, 262], [230, 292], [292, 330], [300, 372], [270, 410], [292, 460], [250, 520], [180, 560], [120, 640], [80, 800], [-40, 800]]);
-const RIVER = es([[1100, 395], [918, 391], [800, 385], [604, 382], [420, 376], [300, 372]]);
-const CANALS = [-90, -45, 45, 90, 135, -135].map((d) => (d * Math.PI) / 180);
+export const BAY = es([[-40, 250], [120, 262], [230, 292], [292, 330], [300, 372], [270, 410], [292, 460], [250, 520], [180, 560], [120, 640], [80, 800], [-40, 800]]);
+export const RIVER = es([[1100, 395], [918, 391], [800, 385], [604, 382], [420, 376], [300, 372]]);
+export const CANALS = [-90, -45, 45, 90, 135, -135].map((d) => (d * Math.PI) / 180);
 const OCTANTS = ['1.º', '2.º', '3.º', '4.º', '5.º', '6.º', '7.º', '8.º'];
 
 /* [nombre, x, y, dx, dy, ancla] lugares de los libros, en el marco del plano oficial */
-const SPOTS = [
+export const SPOTS = [
   ['Mansión del Gobernador', 618, 343, 0, -9, 'middle'],
   ['Universidad', 622, 277, -7, 4, 'end'],
   ['Mansión Tekiel', 746, 274, 7, -1, 'start'],
@@ -38,7 +38,7 @@ const SPOTS = [
   ['Madion Ways', 673, 159, 7, 18, 'start'],
 ];
 
-const RAILS = [
+export const RAILS = [
   [[1100, 250], [880, 180], [700, 120], [560, 110], [420, 150], [300, 250], [250, 330]],
   [[1100, 560], [900, 600], [760, 660], [604, 700], [500, 760]],
   [[604, 382], [470, 470], [380, 560], [300, 640]],
@@ -48,7 +48,7 @@ function along(a, d) {
   return [CX + Math.cos(a) * d, CY + Math.sin(a) * d];
 }
 
-function nearWater(x, y) {
+export function nearWater(x, y) {
   const a = Math.atan2(y - CY, x - CX);
   const d = Math.hypot(x - CX, y - CY);
   if (Math.abs(y - CY) < 12) return true; // el río
@@ -59,7 +59,7 @@ function nearWater(x, y) {
   });
 }
 
-function inBay(x, y) {
+export function inBay(x, y) {
   let ok = false;
   for (let i = 0, j = BAY.length - 1; i < BAY.length; j = i++) {
     const [xi, yi] = BAY[i], [xj, yj] = BAY[j];
@@ -139,5 +139,14 @@ export default {
     'Centro político y comercial de la Cuenca',
   ],
   books: ['Aleación de ley', 'Sombras de identidad', 'Brazales de duelo', 'El metal perdido'],
-  map: { width: 1000, height: 640, maxZoom: 8, theme: THEMES.scadrialHarmony, art, hotspots: [] },
+  map: {
+    width: 1000,
+    height: 640,
+    maxZoom: 8,
+    theme: THEMES.scadrialHarmony,
+    art,
+    hotspots: [],
+    // modelo 3D (js/content/scadrial/3d/elendel.js): la vista que se abre primero
+    scene: { load: () => import('./3d/elendel.js'), options: {} },
+  },
 };
