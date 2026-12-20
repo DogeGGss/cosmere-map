@@ -1,5 +1,6 @@
 import { PLACES } from '../content/index.js';
-import { getMoment, inRange, moments, isMoment } from './timeline.js';
+import { DEFAULT_TIMELINE } from '../content/timeline.js';
+import { getMoment, inRange, momentsOf, isMoment, hasTimeline } from './timeline.js';
 
 const byId = new Map();
 for (const place of PLACES) {
@@ -11,25 +12,6 @@ validate();
 
 export function getPlace(id) {
   return byId.get(id) ?? null;
-}
-
-/**
- * Devuelve el lugar tal como es en un momento dado: los campos base del lugar
- * más los de cada estado (`states`) cuyo rango incluye ese momento, aplicados
- * en orden. `exists` indica si el lugar existe en ese momento (`lifespan`).
- */
-export function resolve(id, moment = getMoment()) {
-  const place = byId.get(id);
-  if (!place) return null;
-  const { states = [], lifespan, ...base } = place;
-  let out = { ...base };
-  for (const state of states) {
-    if (!inRange(state, moment)) continue;
-    const { from, to, ...fields } = state;
-    out = { ...out, ...fields };
-  }
-  out.exists = inRange(lifespan, moment);
-  return out;
 }
 
 /** Cadena desde la raíz hasta el lugar (incluido). */
@@ -47,6 +29,35 @@ export function planetOf(id) {
   return ancestry(id).find((p) => p.kind === 'planeta') ?? null;
 }
 
+/** Línea del tiempo que rige a un lugar: la de su mundo, o la general. */
+export function timelineOf(id) {
+  const planet = planetOf(id);
+  return planet && hasTimeline(planet.id) ? planet.id : DEFAULT_TIMELINE;
+}
+
+/**
+ * Devuelve el lugar tal como es en un momento dado de SU línea del tiempo
+ * (por defecto, el momento actual de su mundo): los campos base más los de
+ * cada estado (`states`) cuyo rango incluye ese momento, aplicados en orden.
+ * `exists` indica si el lugar existe en ese momento (`lifespan`).
+ */
+export function resolve(id, moment) {
+  const place = byId.get(id);
+  if (!place) return null;
+  const tl = timelineOf(id);
+  moment ??= getMoment(tl);
+  const { states = [], lifespan, ...base } = place;
+  let out = { ...base };
+  for (const state of states) {
+    if (!inRange(state, moment, tl)) continue;
+    const { from, to, ...fields } = state;
+    out = { ...out, ...fields };
+  }
+  out.exists = inRange(lifespan, moment, tl);
+  out.timeline = tl;
+  return out;
+}
+
 /** ¿Tiene una vista propia (mapa dibujado o vista espacial)? */
 export function hasMap(place) {
   return !!place && (place.view === 'cosmos' || !!place.map);
@@ -55,29 +66,33 @@ export function hasMap(place) {
 export function momentsWhereExists(id) {
   const place = byId.get(id);
   if (!place) return [];
-  return moments.filter((m) => inRange(place.lifespan, m.id)).map((m) => m.id);
+  const tl = timelineOf(id);
+  return momentsOf(tl).filter((m) => inRange(place.lifespan, m.id, tl)).map((m) => m.id);
 }
 
 /** Puntos clicables del mapa del lugar que se ven en el momento actual. */
 export function visibleHotspots(place) {
-  return (place?.map?.hotspots ?? []).filter((h) => inRange(h) && resolve(h.place)?.exists);
+  if (!place) return [];
+  const tl = timelineOf(place.id);
+  return (place.map?.hotspots ?? []).filter((h) => inRange(h, undefined, tl) && resolve(h.place)?.exists);
 }
 
 function validate() {
-  const checkRange = (range, where) => {
+  const checkRange = (range, where, tl) => {
     for (const key of ['from', 'to']) {
-      if (range?.[key] && !isMoment(range[key])) console.warn(`[cosmere] ${where}: momento desconocido "${range[key]}"`);
+      if (range?.[key] && !isMoment(range[key], tl)) console.warn(`[cosmere] ${where}: momento desconocido "${range[key]}" en la línea "${tl}"`);
     }
   };
   for (const place of byId.values()) {
     if (place.parent && !byId.has(place.parent)) console.warn(`[cosmere] "${place.id}": padre desconocido "${place.parent}"`);
-    checkRange(place.lifespan, place.id);
+    const tl = timelineOf(place.id);
+    checkRange(place.lifespan, place.id, tl);
     const maps = [place.map, ...(place.states ?? []).map((s) => s.map)].filter(Boolean);
-    (place.states ?? []).forEach((s) => checkRange(s, place.id));
+    (place.states ?? []).forEach((s) => checkRange(s, place.id, tl));
     for (const map of maps) {
       for (const h of map.hotspots ?? []) {
         if (!byId.has(h.place)) console.warn(`[cosmere] "${place.id}": punto hacia lugar desconocido "${h.place}"`);
-        checkRange(h, `${place.id} → ${h.place}`);
+        checkRange(h, `${place.id} → ${h.place}`, tl);
       }
     }
     for (const b of place.bodies ?? []) {

@@ -2,15 +2,31 @@
 
 Todo el contenido vive en `js/content/`. El motor no sabe nada del Cosmere: lee estos archivos.
 
-## 1. Las épocas (`js/content/timeline.js`)
+## 1. Las líneas del tiempo (`js/content/timeline.js`)
 
-Una lista ordenada de la más antigua a la más reciente. Cada época tiene:
+Cada mundo tiene **su propia** línea del tiempo: lo que pasa en Scadrial no mueve el reloj de Roshar. Hay tres:
+
+- `cosmere`: la línea global, la que se ve en el espacio.
+- `roshar`: Era de la Soledad, Guerra de la Venganza, Tormenta Eterna, Ritmo de la guerra.
+- `scadrial`: Imperio Final, Era 2, El metal perdido.
+
+Cada momento de una línea es:
 
 ```js
-{ id: 'era-2', label: 'Guerra de la Venganza', short: 'Era 2', description: '…' }
+{ id: 'guerra-venganza', label: 'Guerra de la Venganza', short: 'Guerra', description: '…' }
 ```
 
-Para agregar una época, insertala en su lugar cronológico. Los lugares se refieren a las épocas por su `id`.
+Los momentos de la línea global llevan además `worlds`, que dice en qué momento queda cada mundo cuando se elige ese momento desde el espacio:
+
+```js
+{ id: 'era-1', label: 'Era del Imperio Final', worlds: { scadrial: 'imperio-final', roshar: 'era-soledad' } }
+```
+
+Un lugar usa la línea de su planeta (o la global, si el planeta no tiene una). Por eso los `from`/`to` de un lugar se escriben con los momentos de **su** mundo: en Roshar, `'tormenta-eterna'`; en Scadrial, `'era-2'`. Para agregar un mundo con línea propia, sumá una entrada a `TIMELINES` con el `id` del planeta.
+
+## Mapas oficiales como guía
+
+Los mapas se orientan con los oficiales (formas, nombres y ubicaciones), pero el dibujo es propio. En los archivos, las coordenadas se suelen escribir en el marco del mapa oficial y se convierten con una función corta (`FE()`, `BA()`, `L()`, `E()`, `O()`), así es fácil corregir un lugar.
 
 ## 2. Un lugar
 
@@ -38,8 +54,8 @@ Un lugar puede cambiar según la época. Cada estado tiene un rango (`from` y/o 
 
 ```js
 states: [
-  { to: 'imperio-final', summary: 'Antes…' },
-  { from: 'era-2', to: 'era-2', summary: 'Durante la guerra…' },
+  { to: 'era-soledad', summary: 'Antes…' },
+  { from: 'guerra-venganza', to: 'guerra-venganza', summary: 'Durante la guerra…' },
   { from: 'tormenta-eterna', summary: 'Ocupada…', map: mapaOcupado },
 ],
 ```
@@ -63,7 +79,7 @@ En el mapa de un lugar, cada punto lleva a otro lugar:
 hotspots: [
   { place: 'kholinar', x: 380, y: 250 },
   { place: 'llanuras-quebradas', x: 822, y: 266, area: 'M…Z' },   // area: zona que se ilumina
-  { place: 'x', x: 10, y: 10, label: 'Otro texto', labelPos: 'above', from: 'era-2' },
+  { place: 'x', x: 10, y: 10, label: 'Otro texto', labelPos: 'above', from: 'tormenta-eterna' },
 ]
 ```
 

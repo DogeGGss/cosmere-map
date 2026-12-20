@@ -1,6 +1,6 @@
 # Mapa del Cosmere
 
-Atlas interactivo del Cosmere de Brandon Sanderson. Empezás en el espacio, con todos los planetas, y podés ir entrando: planeta → región → ciudad → edificio. Una **línea del tiempo** cambia todo según la época: Scadrial no es el mismo en la Era del Imperio Final que en la Era 2, y Kholinar cambia cuando cae ante los cantores.
+Atlas interactivo del Cosmere de Brandon Sanderson. Empezás en el espacio, con todos los planetas, y podés ir entrando: planeta → región → ciudad → edificio. Cada mundo tiene su propia **línea del tiempo**, que cambia todo según la época: Scadrial no es el mismo en la Era del Imperio Final que en la Era 2, y Kholinar cambia cuando cae ante los cantores. Los mapas se orientan con los mapas oficiales, pero están dibujados de nuevo.
 
 > Proyecto de fans, no oficial. El Cosmere y sus obras pertenecen a Brandon Sanderson y Dragonsteel. Los mapas son ilustraciones propias y estilizadas: no copian los mapas oficiales.
 

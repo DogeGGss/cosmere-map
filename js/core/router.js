@@ -1,6 +1,11 @@
 import { getMoment } from './timeline.js';
+import { getPlace, timelineOf } from './registry.js';
 
-/** La dirección tiene la forma `#/<lugar>?t=<momento>`, p. ej. `#/kholinar?t=era-2`. */
+/**
+ * La dirección tiene la forma `#/<lugar>?t=<momento>`, p. ej.
+ * `#/kholinar?t=guerra-venganza`. El momento es de la línea del tiempo del
+ * mundo de ese lugar (o de la general, en el espacio).
+ */
 export function parseHash() {
   const raw = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
   const [path, query = ''] = raw.split('?');
@@ -9,7 +14,8 @@ export function parseHash() {
 }
 
 export function hashFor(id) {
-  return `#/${id}?t=${getMoment()}`;
+  const tl = timelineOf(getPlace(id) ? id : 'cosmere');
+  return `#/${id}?t=${getMoment(tl)}`;
 }
 
 export function setHash(id, replace = false) {

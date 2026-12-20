@@ -2,68 +2,107 @@ import { THEMES } from '../themes.js';
 import { rng, label, hills, compass, cartouche, frame, fmt } from '../../art/svg.js';
 
 /*
- * Azimir: una grilla ordenada y simétrica, con techos de bronce (obra de un
- * Moldeador de Almas). El Palacio de Bronce al norte; el Gran Mercado, bajo
- * una cúpula, está construido sobre la plataforma de la Puerta Juramentada.
+ * Azimir, guiado por el plano oficial de la ciudad: una grilla densa de
+ * manzanas cuadradas, cruzada por grandes avenidas diagonales que convergen
+ * en el Palacio de Bronce, en el centro. El Gran Mercado, bajo una cúpula de
+ * bronce, queda justo al sur del palacio y está construido sobre la
+ * plataforma de la Puerta Juramentada. Muchos techos son de bronce, obra de
+ * un Moldeador de Almas.
  */
-const CITY = { x0: 150, y0: 90, x1: 850, y1: 560 };
-const PALACE = { x: 500, y: 165 };
-const MARKET = { x: 500, y: 390, r: 70 };
-const STEP = 50;
+const CITY = { x0: 140, y0: 70, x1: 860, y1: 580 };
+const PALACE = { x: 500, y: 290, r: 62 };
+const MARKET = { x: 478, y: 420, r: 44 };
+const STEP = 30;
+const RAYS = [22, 45, 68, 112, 135, 158, 202, 225, 248, 292, 315, 338].map((d) => (d * Math.PI) / 180);
+
+/** Punto donde un rayo desde el palacio sale de la ciudad. */
+function rayEnd(a) {
+  const dx = Math.cos(a), dy = Math.sin(a);
+  const tx = dx > 0 ? (CITY.x1 - PALACE.x) / dx : (CITY.x0 - PALACE.x) / dx;
+  const ty = dy > 0 ? (CITY.y1 - PALACE.y) / dy : (CITY.y0 - PALACE.y) / dy;
+  const t = Math.min(tx, ty);
+  return [PALACE.x + dx * t, PALACE.y + dy * t];
+}
+
+function nearRay(x, y) {
+  return RAYS.some((a) => {
+    const dx = x - PALACE.x, dy = y - PALACE.y;
+    const along = dx * Math.cos(a) + dy * Math.sin(a);
+    const across = -dx * Math.sin(a) + dy * Math.cos(a);
+    return along > 0 && Math.abs(across) < 9;
+  });
+}
 
 function blocks() {
   const r = rng('azimir-manzanas');
   let out = '';
   for (let x = CITY.x0; x < CITY.x1; x += STEP) {
     for (let y = CITY.y0; y < CITY.y1; y += STEP) {
+      const pad = 4, w = STEP - pad * 2;
       const cx = x + STEP / 2, cy = y + STEP / 2;
-      if (Math.abs(cx - 500) < 30) continue; // gran avenida
-      if (Math.hypot(cx - PALACE.x, cy - PALACE.y) < 95) continue;
-      if (Math.hypot(cx - MARKET.x, cy - MARKET.y) < MARKET.r + 30) continue;
-      const cls = r() < 0.22 ? 'bronze' : 'bldg';
-      // cada manzana se divide en dos o cuatro edificios, en espejo
-      const pad = 6, w = STEP - pad * 2;
+      if (Math.abs(cx - PALACE.x) < 14 || Math.abs(cy - PALACE.y) < 14) continue; // avenidas en cruz
+      if (Math.hypot(cx - PALACE.x, cy - PALACE.y) < PALACE.r + 26) continue;
+      if (Math.hypot(cx - MARKET.x, cy - MARKET.y) < MARKET.r + 18) continue;
+      if (nearRay(cx, cy)) continue;
+      const cls = r() < 0.2 ? 'bronze' : 'bldg';
       if (r() < 0.5) {
-        out += `<rect class="${cls}" x="${x + pad}" y="${y + pad}" width="${w}" height="${fmt(w / 2 - 2)}"/><rect class="${cls}" x="${x + pad}" y="${fmt(y + pad + w / 2 + 2)}" width="${w}" height="${fmt(w / 2 - 2)}"/>`;
+        out += `<rect class="${cls}" x="${x + pad}" y="${y + pad}" width="${w}" height="${fmt(w / 2 - 1)}"/><rect class="${cls}" x="${x + pad}" y="${fmt(y + pad + w / 2 + 1)}" width="${w}" height="${fmt(w / 2 - 1)}"/>`;
       } else {
-        const h = w / 2 - 2;
-        out += [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => `<rect class="${cls}" x="${fmt(x + pad + i * (h + 4))}" y="${fmt(y + pad + j * (h + 4))}" width="${fmt(h)}" height="${fmt(h)}"/>`).join('');
+        out += `<rect class="${cls}" x="${x + pad}" y="${y + pad}" width="${w}" height="${w}"/>`;
       }
     }
   }
   return out;
 }
 
+/** Calles de la grilla, una cada manzana. */
+function streetGrid() {
+  let d = '';
+  for (let x = CITY.x0; x <= CITY.x1; x += STEP) d += `M${x},${CITY.y0} L${x},${CITY.y1} `;
+  for (let y = CITY.y0; y <= CITY.y1; y += STEP) d += `M${CITY.x0},${y} L${CITY.x1},${y} `;
+  return d;
+}
+
 function palace() {
-  const { x, y } = PALACE;
+  const { x, y, r } = PALACE;
   return (
-    `<rect class="bronze" x="${x - 80}" y="${y - 50}" width="160" height="100"/>` +
-    `<rect class="court" x="${x - 45}" y="${y - 25}" width="90" height="50"/>` +
-    [[-80, -50], [80, -50], [-80, 50], [80, 50]].map(([dx, dy]) => `<circle class="bronze" cx="${x + dx}" cy="${y + dy}" r="12"/>`).join('') +
-    `<circle class="garden" cx="${x - 25}" cy="${y}" r="7"/><circle class="garden" cx="${x + 25}" cy="${y}" r="7"/>`
+    `<circle class="court" cx="${x}" cy="${y}" r="${r}"/>` +
+    `<rect class="bronze" x="${x - 34}" y="${y - 22}" width="68" height="44"/>` +
+    [[-34, -22], [34, -22], [-34, 22], [34, 22]].map(([dx, dy]) => `<circle class="bronze" cx="${x + dx}" cy="${y + dy}" r="7"/>`).join('') +
+    [0, 1, 2, 3].map((i) => {
+      const a = Math.PI / 4 + (i * Math.PI) / 2;
+      return `<circle class="garden" cx="${fmt(x + Math.cos(a) * r * 0.72)}" cy="${fmt(y + Math.sin(a) * r * 0.72)}" r="7"/>`;
+    }).join('')
   );
 }
 
 function art({ gateOpen = false } = {}) {
   const { x, y, r } = MARKET;
+  const rays = RAYS.map((a) => {
+    const [ex, ey] = rayEnd(a);
+    return `<path class="road-major" d="M${fmt(PALACE.x + Math.cos(a) * PALACE.r)},${fmt(PALACE.y + Math.sin(a) * PALACE.r)} L${fmt(ex)},${fmt(ey)}"/>`;
+  }).join('');
   return [
     `<rect class="land-plain" width="1000" height="640"/>`,
-    hills(70, 320, { count: 12, spreadX: 50, spreadY: 220, seed: 'azm-o' }),
-    hills(930, 320, { count: 12, spreadX: 50, spreadY: 220, seed: 'azm-e' }),
-    `<rect class="land-hi" x="${CITY.x0 - 10}" y="${CITY.y0 - 10}" width="${CITY.x1 - CITY.x0 + 20}" height="${CITY.y1 - CITY.y0 + 20}"/>`,
+    hills(60, 320, { count: 12, spreadX: 40, spreadY: 220, seed: 'azm-o' }),
+    hills(940, 320, { count: 12, spreadX: 40, spreadY: 220, seed: 'azm-e' }),
+    `<rect class="land-hi" x="${CITY.x0 - 8}" y="${CITY.y0 - 8}" width="${CITY.x1 - CITY.x0 + 16}" height="${CITY.y1 - CITY.y0 + 16}"/>`,
+    `<path class="road" d="${streetGrid()}"/>`,
     blocks(),
-    `<path class="road-major" d="M500,${CITY.y0 - 10} L500,${CITY.y1 + 10}"/>`,
-    `<path class="road-major" d="M${CITY.x0 - 10},${y} L${CITY.x1 + 10},${y}"/>`,
+    `<path class="road-major" d="M${PALACE.x},${CITY.y0 - 8} L${PALACE.x},${CITY.y1 + 8} M${CITY.x0 - 8},${PALACE.y} L${CITY.x1 + 8},${PALACE.y}"/>`,
+    rays,
     palace(),
-    `<circle class="court" cx="${x}" cy="${y}" r="${r + 18}"/>`,
+    `<circle class="court" cx="${x}" cy="${y}" r="${r + 12}"/>`,
     `<circle class="dome" cx="${x}" cy="${y}" r="${r}"/>`,
     `<path class="oathgate-glyph" d="M${x - r},${y} A${r},${r} 0 0 1 ${x + r},${y} M${x},${y - r} L${x},${y + r}"/>`,
     gateOpen ? `<circle class="glow-ring" cx="${x}" cy="${y}" r="${r + 10}"/>` : '',
-    label(PALACE.x, PALACE.y + 76, 'Palacio de Bronce', { cls: 'lbl lbl-town', size: 15 }),
-    label(x, y + r + 40, gateOpen ? 'Gran Mercado · Puerta Juramentada abierta' : 'Gran Mercado (bajo una cúpula de bronce)', { cls: 'lbl lbl-town', size: 14 }),
-    label(500, 612, 'Calles en grilla, simétricas: el orden azishano', { cls: 'lbl lbl-note', size: 13 }),
-    compass(915, 560, 28),
-    cartouche(170, 50, 'Azimir', 'Capital de Azir'),
+    label(PALACE.x + PALACE.r + 8, PALACE.y - PALACE.r + 4, 'Palacio de Bronce', { cls: 'lbl lbl-town', size: 14, anchor: 'start' }),
+    gateOpen
+      ? label(x, y + r + 44, 'Gran Mercado · Puerta abierta', { cls: 'lbl lbl-town', size: 12 })
+      : label(x - r - 12, y + 5, 'Gran Mercado', { cls: 'lbl lbl-town', size: 13, anchor: 'end' }),
+    label(500, 618, 'Grilla de manzanas y avenidas diagonales hacia el palacio', { cls: 'lbl lbl-note', size: 13 }),
+    compass(935, 585, 26),
+    cartouche(170, 38, 'Azimir', 'Capital de Azir'),
     frame(1000, 640),
   ].join('');
 }
@@ -79,7 +118,7 @@ export default {
   summary:
     'La capital de Azir, una de las ciudades más grandes y antiguas de Roshar. Sus calles forman una grilla perfecta y muchos techos son de bronce, creados por un Moldeador de Almas.',
   facts: [
-    'Palacio de Bronce: sede del gobierno y hogar del Primer Aqasix',
+    'Palacio de Bronce: en el centro, donde convergen las avenidas',
     'El Gran Mercado está construido sobre una Puerta Juramentada',
     'Más poblada que Kholinar',
   ],
@@ -87,12 +126,12 @@ export default {
   map: { ...base, art: () => art() },
   states: [
     {
-      to: 'imperio-final',
+      to: 'era-soledad',
       summary: 'Una de las ciudades más antiguas de Roshar. Nadie recuerda que la cúpula del Gran Mercado cubre una Puerta Juramentada.',
     },
     {
-      from: 'era-2',
-      to: 'era-2',
+      from: 'guerra-venganza',
+      to: 'guerra-venganza',
       summary: 'Una ola de asesinatos deja vacío el trono del Primer Aqasix una y otra vez: cada nuevo elegido muere a manos de Szeth.',
     },
     {

@@ -1,51 +1,124 @@
 import { THEMES } from '../themes.js';
-import { trail, label, scatter, compass, cartouche, frame, fmt } from '../../art/svg.js';
+import { coast, trail, label, regionLabel, seaLabel, scatter, compass, cartouche, frame, fmt } from '../../art/svg.js';
 
-const C = { x: 500, y: 320 };
-const R = 262;
-const AVENUES = Array.from({ length: 8 }, (_, i) => ((i + 0.5) * Math.PI) / 4);
+/*
+ * Elendel, orientada con el plano oficial de la ciudad (El metal perdido):
+ * un gran círculo partido en ocho octantes, numerados en el sentido de las
+ * agujas del reloj desde el norte. Los separan canales radiales y el río
+ * Irongate, que la cruza de este a oeste hasta la bahía Hammondar. En el
+ * centro, el Campo del Renacimiento. Las coordenadas se escriben en el marco
+ * del plano oficial y se convierten con E(); el dibujo es propio.
+ */
+const E = (x, y) => [500 + (x - 604) * 0.82, 320 + (y - 382) * 0.82];
+const es = (pts) => pts.map(([x, y]) => E(x, y));
+const [CX, CY] = E(604, 382);
+const R = 246;
+const HUB = 40;
 
-function nearAvenue(x, y) {
-  const a = Math.atan2(y - C.y, x - C.x);
-  const d = Math.hypot(x - C.x, y - C.y);
-  return AVENUES.some((b) => {
+const BAY = es([[-40, 250], [120, 262], [230, 292], [292, 330], [300, 372], [270, 410], [292, 460], [250, 520], [180, 560], [120, 640], [80, 800], [-40, 800]]);
+const RIVER = es([[1100, 395], [918, 391], [800, 385], [604, 382], [420, 376], [300, 372]]);
+const CANALS = [-90, -45, 45, 90, 135, -135].map((d) => (d * Math.PI) / 180);
+const OCTANTS = ['1.º', '2.º', '3.º', '4.º', '5.º', '6.º', '7.º', '8.º'];
+
+/* [nombre, x, y, dx, dy, ancla] lugares de los libros, en el marco del plano oficial */
+const SPOTS = [
+  ['Mansión del Gobernador', 618, 343, 0, -9, 'middle'],
+  ['Universidad', 622, 277, -7, 4, 'end'],
+  ['Mansión Tekiel', 746, 274, 7, 4, 'start'],
+  ['Plaza Lestib', 687, 330, 7, 4, 'start'],
+  ['Casa de los Procedimientos', 720, 360, 7, 12, 'start'],
+  ['Paseo Hammond', 888, 347, 0, -9, 'middle'],
+  ['Eastbridge', 918, 391, 0, 15, 'middle'],
+  ['Muelles Mercantes', 312, 358, -8, -6, 'end'],
+  ['Mansión Ladrian', 685, 540, 7, 4, 'start'],
+  ['La Aldea', 531, 562, -7, 4, 'end'],
+  ['Breakouts', 378, 635, 0, 15, 'middle'],
+  ['Paseo Demoux', 670, 705, 0, 15, 'middle'],
+  ['Paseo Tindwyl', 823, 569, 7, 4, 'start'],
+  ['Madion Ways', 673, 159, 7, 4, 'start'],
+];
+
+const RAILS = [
+  [[1100, 250], [880, 180], [700, 120], [560, 110], [420, 150], [300, 250], [250, 330]],
+  [[1100, 560], [900, 600], [760, 660], [604, 700], [500, 760]],
+  [[604, 382], [470, 470], [380, 560], [300, 640]],
+];
+
+function along(a, d) {
+  return [CX + Math.cos(a) * d, CY + Math.sin(a) * d];
+}
+
+function nearWater(x, y) {
+  const a = Math.atan2(y - CY, x - CX);
+  const d = Math.hypot(x - CX, y - CY);
+  if (Math.abs(y - CY) < 12) return true; // el río
+  return CANALS.some((b) => {
     let diff = Math.abs(a - b) % (Math.PI * 2);
     if (diff > Math.PI) diff = Math.PI * 2 - diff;
-    return diff * d < 9;
+    return diff < Math.PI / 2 && diff * d < 9;
   });
 }
 
+function inBay(x, y) {
+  let ok = false;
+  for (let i = 0, j = BAY.length - 1; i < BAY.length; j = i++) {
+    const [xi, yi] = BAY[i], [xj, yj] = BAY[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) ok = !ok;
+  }
+  return ok;
+}
+
 function art() {
-  const avenues = AVENUES.map((a) => `<path class="road-major" d="M${fmt(C.x + Math.cos(a) * 58)},${fmt(C.y + Math.sin(a) * 58)} L${fmt(C.x + Math.cos(a) * (R + 30))},${fmt(C.y + Math.sin(a) * (R + 30))}"/>`).join('');
-  const rings = [R, 175, 110].map((r) => `<circle class="${r === R ? 'road-major' : 'road'}" cx="${C.x}" cy="${C.y}" r="${r}"/>`).join('');
-  const rails = [[[C.x + R, C.y + 40], [820, 390], [1010, 430]], [[C.x - R, C.y - 30], [150, 250], [-10, 210]], [[C.x - 40, C.y + R], [430, 630]]]
-    .map((pts, i) => {
-      const d = trail(pts, { seed: `el-riel${i}`, depth: 1, amount: 0.05 });
-      return `<path class="rail-bed" d="${d}"/><path class="rail" d="${d}"/>`;
-    })
-    .join('');
   const buildings = scatter(
     'el-casas',
-    1300,
+    2200,
     (x, y) => {
-      const d = Math.hypot(x - C.x, y - C.y);
-      return d > 66 && d < R - 8 && Math.abs(d - 175) > 8 && Math.abs(d - 110) > 7 && !nearAvenue(x, y);
+      const d = Math.hypot(x - CX, y - CY);
+      return d > HUB + 10 && !inBay(x, y) && !nearWater(x, y) && Math.abs(d - R) > 6 && Math.abs(d - 150) > 5;
     },
-    { w: [5, 10], h: [4, 9], rot: 30, box: [C.x - R, C.y - R, C.x + R, C.y + R] },
+    { w: [4, 8], h: [3, 7], rot: 35, box: [0, 0, 1000, 640] },
   );
+  const canals = CANALS.map((a) => {
+    const [x0, y0] = along(a, HUB), [x1, y1] = along(a, R + 70);
+    return `<path class="river-thin" d="M${fmt(x0)},${fmt(y0)} L${fmt(x1)},${fmt(y1)}"/>`;
+  }).join('');
+  const avenues = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+    const a = -Math.PI / 2 + Math.PI / 8 + (i * Math.PI) / 4;
+    const [x0, y0] = along(a, HUB), [x1, y1] = along(a, R + 40);
+    return `<path class="road" d="M${fmt(x0)},${fmt(y0)} L${fmt(x1)},${fmt(y1)}"/>`;
+  }).join('');
+  const octants = OCTANTS.map((n, i) => {
+    const a = -Math.PI / 2 + Math.PI / 8 + (i * Math.PI) / 4;
+    const [x, y] = along(a, 200);
+    return regionLabel(x, y + 4, `${n} octante`, { size: 11, spacing: 2 });
+  }).join('');
   return [
     `<rect class="land-plain" width="1000" height="640"/>`,
-    `<circle class="land-hi" cx="${C.x}" cy="${C.y}" r="${R + 8}"/>`,
-    rails,
+    `<path class="land-hi" d="M${CX + R + 18},${CY} a${R + 18},${R + 18} 0 1 0 ${-2 * (R + 18)},0 a${R + 18},${R + 18} 0 1 0 ${2 * (R + 18)},0"/>`,
     buildings,
-    rings,
+    `<path class="water" d="${coast(BAY, { seed: 'bahia', depth: 3, amount: 0.1 })}"/>`,
+    `<path class="river" d="${trail(RIVER, { seed: 'irongate', depth: 2, amount: 0.03 })}"/>`,
+    canals,
     avenues,
-    `<circle class="garden" cx="${C.x}" cy="${C.y}" r="50"/>`,
-    `<circle class="statue" cx="${C.x - 12}" cy="${C.y}" r="5"/><circle class="statue" cx="${C.x + 12}" cy="${C.y}" r="5"/>`,
-    label(C.x, C.y + 74, 'Campo del Renacimiento', { cls: 'lbl lbl-town', size: 14 }),
-    label(C.x, 640 - 26, 'La ciudad se divide en ocho octantes', { cls: 'lbl lbl-note', size: 14 }),
-    compass(915, 560, 28),
-    cartouche(150, 58, 'Elendel', 'Capital de la Cuenca'),
+    `<circle class="road-major" cx="${fmt(CX)}" cy="${fmt(CY)}" r="${R}"/>`,
+    `<circle class="road" cx="${fmt(CX)}" cy="${fmt(CY)}" r="150"/>`,
+    RAILS.map((pts, i) => {
+      const d = trail(es(pts), { seed: `el-riel${i}`, depth: 1, amount: 0.04 });
+      return `<path class="rail-bed" d="${d}"/><path class="rail" d="${d}"/>`;
+    }).join(''),
+    `<circle class="court" cx="${fmt(CX)}" cy="${fmt(CY)}" r="${HUB}"/>`,
+    `<circle class="garden" cx="${fmt(CX)}" cy="${fmt(CY)}" r="${HUB - 10}"/>`,
+    `<circle class="statue" cx="${fmt(CX - 9)}" cy="${fmt(CY)}" r="4"/><circle class="statue" cx="${fmt(CX + 9)}" cy="${fmt(CY)}" r="4"/>`,
+    SPOTS.map(([n, x, y, dx, dy, a]) => {
+      const [px, py] = E(x, y);
+      return `<g class="town"><circle class="town-dot" cx="${fmt(px)}" cy="${fmt(py)}" r="2.6"/>${label(px + dx, py + dy, n, { cls: 'lbl lbl-small', size: 9.5, anchor: a })}</g>`;
+    }).join(''),
+    octants,
+    label(CX, CY + HUB + 14, 'Campo del Renacimiento', { cls: 'lbl lbl-town', size: 12 }),
+    label(...E(850, 410), 'Río Irongate', { cls: 'lbl lbl-sea', size: 11 }),
+    seaLabel(...E(120, 470), 'Bahía Hammondar', { size: 13 }),
+    compass(945, 585, 26),
+    cartouche(150, 40, 'Elendel', 'Capital de la Cuenca'),
     frame(1000, 640),
   ].join('');
 }
@@ -57,8 +130,14 @@ export default {
   view: 'map',
   name: 'Elendel',
   lifespan: { from: 'era-2' },
-  summary: 'La gran ciudad de la Cuenca, fundada tras la Catacendre. Una metrópolis de ferrocarriles, luces eléctricas y nobles casas industriales.',
-  facts: ['Dividida en ocho octantes', 'En el centro, el Campo del Renacimiento, con estatuas de Kelsier y Vin', 'Centro político y comercial de la Cuenca'],
+  summary:
+    'La gran ciudad de la Cuenca, fundada tras la Catacendre. Una metrópolis de ferrocarriles, canales, luces eléctricas y casas nobles industriales.',
+  facts: [
+    'Dividida en ocho octantes, separados por canales y por el río Irongate',
+    'En el centro, el Campo del Renacimiento, con estatuas de Kelsier y Vin',
+    'Al oeste, la bahía Hammondar y los muelles',
+    'Centro político y comercial de la Cuenca',
+  ],
   books: ['Aleación de ley', 'Sombras de identidad', 'Brazales de duelo', 'El metal perdido'],
   map: { width: 1000, height: 640, maxZoom: 8, theme: THEMES.scadrialHarmony, art, hotspots: [] },
 };

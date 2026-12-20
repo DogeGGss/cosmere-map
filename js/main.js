@@ -3,8 +3,8 @@
  * y la navegación por la dirección (#/lugar?t=momento).
  */
 import { parseHash, setHash } from './core/router.js';
-import { getMoment, setMoment, onMomentChange, isMoment } from './core/timeline.js';
-import { resolve, ancestry, getPlace, planetOf, hasMap } from './core/registry.js';
+import { getMoment, setMoment, onMomentChange, isMoment, setActiveTimeline } from './core/timeline.js';
+import { resolve, ancestry, getPlace, planetOf, hasMap, timelineOf } from './core/registry.js';
 import { MapView } from './views/map.js';
 import { createLoading } from './ui/loading.js';
 import { createTooltip } from './ui/tooltip.js';
@@ -15,8 +15,15 @@ import { createTimelineBar } from './ui/timeline-bar.js';
 const $ = (s) => document.querySelector(s);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** El `t` de la dirección es un momento de la línea del lugar al que apunta. */
+function applyHashMoment(id, t) {
+  const tl = timelineOf(getPlace(id) ? id : 'cosmere');
+  if (t && isMoment(t, tl) && t !== getMoment(tl)) setMoment(t, tl);
+}
+
 const initial = parseHash();
-if (initial.t && isMoment(initial.t)) setMoment(initial.t);
+setActiveTimeline(timelineOf(getPlace(initial.id) ? initial.id : 'cosmere'));
+applyHashMoment(initial.id, initial.t);
 
 const go = (id) => setHash(id);
 const loading = createLoading($('#loading'));
@@ -87,6 +94,7 @@ async function showCosmos(place, instant) {
 
 async function navigate(id, { instant = false } = {}) {
   if (!getPlace(id)) id = 'cosmere';
+  setActiveTimeline(timelineOf(id));
   setHash(id, true);
   const place = resolve(id);
   const prev = state.id;
@@ -181,8 +189,9 @@ async function start() {
   }
   window.addEventListener('hashchange', () => {
     const { id, t } = parseHash();
-    if (t && isMoment(t) && t !== getMoment()) setMoment(t);
-    request(id ?? 'cosmere');
+    const target = id ?? 'cosmere';
+    applyHashMoment(target, t);
+    request(target);
   });
 }
 

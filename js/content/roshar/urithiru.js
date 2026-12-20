@@ -33,7 +33,7 @@ function gatePlatform({ x, y }, active) {
   );
 }
 
-function art({ inhabited = false } = {}) {
+function art({ inhabited = false, occupied = false } = {}) {
   const r = rng('urithiru');
   const plateau = coast(
     [[40, 120], [200, 60], [480, 70], [760, 90], [930, 150], [960, 320], [930, 500], [760, 575], [480, 585], [200, 570], [40, 510], [70, 320]],
@@ -71,7 +71,7 @@ function art({ inhabited = false } = {}) {
     label(T.x + 18, T.y - 285, 'Lado plano: ventanales hacia el Origen', { cls: 'lbl lbl-small', size: 13, anchor: 'start' }),
     label(PLAZA.x, PLAZA.y + 6, 'Plaza de las Puertas Juramentadas', { cls: 'lbl lbl-town', size: 14 }),
     label(PLAZA.x, PLAZA.y + 26, 'Diez plataformas en círculo', { cls: 'lbl lbl-small', size: 12 }),
-    label(500, 618, inhabited ? 'Habitada por la coalición de monarcas y los Caballeros Radiantes' : 'Abandonada: frío, silencio y nubes debajo', { cls: inhabited ? 'lbl lbl-alert' : 'lbl lbl-note', size: 13 }),
+    label(500, 618, occupied ? 'Ocupada por los Fusionados' : inhabited ? 'Habitada por la coalición de monarcas y los Caballeros Radiantes' : 'Abandonada: frío, silencio y nubes debajo', { cls: inhabited ? 'lbl lbl-alert' : 'lbl lbl-note', size: 13 }),
     compass(915, 560, 28),
     cartouche(170, 50, 'Urithiru', 'Por encima de las nubes'),
     frame(1000, 640),
@@ -106,23 +106,23 @@ export default {
   map: { ...base, theme: THEMES.urithiruAbandoned, art: () => art(), hotspots: [] },
   states: [
     {
-      to: 'imperio-final',
+      to: 'era-soledad',
       summary: 'Abandonada desde hace milenios. Los Radiantes se fueron cuando la torre dejó de funcionar, y las Puertas Juramentadas fueron selladas: para el mundo, Urithiru es un mito.',
     },
     {
-      from: 'era-2',
-      to: 'era-2',
+      from: 'guerra-venganza',
+      to: 'guerra-venganza',
       summary:
         'Una ciudad perdida que Jasnah Kholin intenta encontrar. Al final de Palabras radiantes, Shallan guía al ejército alezi hasta ella a través de la Puerta Juramentada de Narak.',
     },
     {
       from: 'tormenta-eterna',
       summary:
-        'Sede de la coalición de monarcas, del gobierno alezi en el exilio y de los Caballeros Radiantes refundados. En El ritmo de la guerra los Fusionados la ocupan, hasta que Navani se vincula con el spren de la torre y la vuelve a despertar.',
+        'Sede de la coalición de monarcas, del gobierno alezi en el exilio y de los Caballeros Radiantes refundados. Los alezi se reparten la torre en "principados", aunque no logran hacer funcionar la calefacción ni el elevador principal.',
       facts: [
         'Gobernada por Dalinar y Navani Kholin',
         'Las Puertas Juramentadas de Vedenar, Azimir y Ciudad Thaylen vuelven a abrirse',
-        'Ocupada por los Fusionados en El ritmo de la guerra',
+        'Shallan expulsa de la torre a Re-Shephir, una de los Deshechos',
       ],
       map: {
         ...base,
@@ -130,6 +130,17 @@ export default {
         art: () => art({ inhabited: true }),
         hotspots: GATE_LINKS.map(({ place, label: l, i }) => ({ place, label: l, x: GATES[i].x, y: GATES[i].y, labelPos: GATES[i].y < PLAZA.y ? 'above' : 'below' })),
       },
+    },
+    {
+      from: 'ritmo-guerra',
+      summary:
+        'Los Fusionados toman la torre y empiezan a corromper al Hermano, el spren que la habita: casi todos los Radiantes caen inconscientes. Kaladin resiste desde adentro y Navani termina vinculándose con el Hermano, que vuelve a despertar la torre.',
+      facts: [
+        'Ocupada por los Fusionados y los cantores',
+        'Sólo Kaladin queda despierto entre los Radiantes',
+        'Navani se vuelve la Vinculadora del Hermano',
+      ],
+      map: { ...base, theme: THEMES.rosharOccupied, art: () => art({ inhabited: true, occupied: true }), hotspots: [] },
     },
   ],
 };

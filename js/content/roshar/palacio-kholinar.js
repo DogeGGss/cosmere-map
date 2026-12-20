@@ -81,13 +81,13 @@ export default {
   map: { ...base, theme: THEMES.roshar, art: () => art() },
   states: [
     {
-      to: 'imperio-final',
+      to: 'era-soledad',
       summary: 'Siglos antes de los libros. El dibujo muestra el palacio tal como se lo conoce en El Archivo de las Tormentas.',
       facts: ['La Puerta Juramentada lleva siglos sin funcionar'],
     },
     {
-      from: 'era-2',
-      to: 'era-2',
+      from: 'guerra-venganza',
+      to: 'guerra-venganza',
       summary: 'Residencia de la familia real. En ausencia del rey Elhokar, la reina Aesudan gobierna desde aquí.',
     },
     {

@@ -87,8 +87,8 @@ export default {
   map: { width: 1000, height: 640, maxZoom: 8, theme: THEMES.roshar, art, hotspots: [] },
   states: [
     {
-      from: 'era-2',
-      to: 'era-2',
+      from: 'guerra-venganza',
+      to: 'guerra-venganza',
       summary:
         'Gobierna el rey Taravangian, querido por el pueblo por su dedicación a los hospitales. Jasnah Kholin estudia en el Palanaeum, y allí Shallan se convierte en su pupila.',
       facts: ['Rey: Taravangian', 'Jasnah y Shallan estudian en el Palanaeum'],

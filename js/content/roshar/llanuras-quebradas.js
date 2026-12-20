@@ -1,94 +1,161 @@
 import { THEMES } from '../themes.js';
-import { rng, coast, circlePts, label, hills, speckle, compass, cartouche, frame, fmt } from '../../art/svg.js';
+import { rng, coast, circlePts, trail, label, hills, speckle, compass, cartouche, frame, fmt } from '../../art/svg.js';
 
-const E = { x: 575, y: 330, rx: 370, ry: 250 };
-const CELL = 44;
+/*
+ * Vistas desde arriba, las Llanuras forman un patrón simétrico que irradia
+ * desde el centro, "como si algo enorme hubiera golpeado ahí" (así lo muestra
+ * el mapa oficial de Palabras radiantes). Narak está en el centro.
+ *
+ * Datos de la Coppermind que sigue este dibujo: el borde oeste está rodeado
+ * por diez cráteres (los campamentos de guerra) y el río Vandonas corre al
+ * oeste de ellos; las mesetas del oeste son chicas y tienen puentes fijos;
+ * hacia el este se agrandan y los abismos se ensanchan; el borde este,
+ * erosionado por las tormentas, es casi todo pilares de roca. La Torre es
+ * una meseta enorme del lado este.
+ */
+const C = { x: 600, y: 320 };
+const RINGS = [16, 30, 46, 64, 84, 106, 130, 156, 184, 214, 246, 282];
+const SPOKES = 10; // el patrón se repite diez veces alrededor del centro
+const HALF = Math.PI / SPOKES; // media cuña: se dibuja una y se refleja
 
-/* Mesetas: una grilla irregular de celdas, achicadas para dejar abismos entre ellas. */
-function buildPlateaus() {
-  const r = rng('mesetas');
-  const x0 = E.x - E.rx - CELL, y0 = E.y - E.ry - CELL;
-  const cols = Math.ceil((E.rx * 2 + CELL * 2) / CELL), rows = Math.ceil((E.ry * 2 + CELL * 2) / CELL);
-  const P = [];
-  for (let i = 0; i <= cols; i++) {
-    P[i] = [];
-    for (let j = 0; j <= rows; j++) P[i][j] = [x0 + i * CELL + (r() - 0.5) * CELL * 0.85, y0 + j * CELL + (r() - 0.5) * CELL * 0.85];
+/** Sector de anillo entre dos radios y dos ángulos. */
+function sector(r0, r1, a0, a1) {
+  const pts = [];
+  const n = Math.max(2, Math.ceil(((a1 - a0) * r1) / 10));
+  for (let i = 0; i <= n; i++) {
+    const a = a0 + ((a1 - a0) * i) / n;
+    pts.push([C.x + Math.cos(a) * r1, C.y + Math.sin(a) * r1]);
   }
-  const cells = [];
-  for (let i = 0; i < cols; i++) {
-    for (let j = 0; j < rows; j++) {
-      const q = [P[i][j], P[i + 1][j], P[i + 1][j + 1], P[i][j + 1]];
-      const cx = q.reduce((s, p) => s + p[0], 0) / 4, cy = q.reduce((s, p) => s + p[1], 0) / 4;
-      if (((cx - E.x) / E.rx) ** 2 + ((cy - E.y) / E.ry) ** 2 > 1 - r() * 0.12) continue;
-      const shrink = 0.64 + r() * 0.2;
-      const pts = q.map(([x, y]) => [cx + (x - cx) * shrink, cy + (y - cy) * shrink]);
-      cells.push({ i, j, cx, cy, d: coast(pts, { seed: `m${i}-${j}`, depth: 3, amount: 0.22 }) });
+  for (let i = n; i >= 0; i--) {
+    const a = a0 + ((a1 - a0) * i) / n;
+    pts.push([C.x + Math.cos(a) * r0, C.y + Math.sin(a) * r0]);
+  }
+  return pts;
+}
+
+/*
+ * Se corta una media cuña en pedazos (al azar, pero igual para todas las
+ * cuñas) y se copia reflejada alrededor del centro.
+ */
+function buildPlateaus() {
+  const r = rng('mesetas-simetricas');
+  const half = [];
+  for (let k = 0; k < RINGS.length - 1; k++) {
+    const r0 = RINGS[k], r1 = RINGS[k + 1];
+    const parts = Math.max(1, Math.round((HALF * r1) / (9 + r() * 12)));
+    const cuts = [0, ...Array.from({ length: parts - 1 }, () => r() * HALF).sort((a, b) => a - b), HALF];
+    for (let i = 0; i < cuts.length - 1; i++) {
+      if (r() < 0.07) continue; // algunos huecos
+      // abismos radiales a lo largo de los diez rayos
+      if (k >= 2 && cuts[i] === 0 && r() < 0.7) continue;
+      const dr = r1 - r0;
+      half.push({
+        k,
+        r0: r0 + (r() - 0.5) * dr * 0.3,
+        r1: r1 + (r() - 0.5) * dr * 0.3,
+        a0: cuts[i],
+        a1: cuts[i + 1],
+        shrink: 0.74 + r() * 0.2,
+        shrinkR: 0.72 + r() * 0.2,
+        shift: (r() - 0.5) * 0.3,
+        seed: `m${k}-${i}`,
+      });
     }
   }
-  return cells;
+  const out = [];
+  for (let s = 0; s < SPOKES; s++) {
+    const base = (s * 2 * Math.PI) / SPOKES;
+    for (const p of half) {
+      for (const mirror of [1, -1]) {
+        const a0 = base + mirror * p.a0, a1 = base + mirror * p.a1;
+        const lo = Math.min(a0, a1), hi = Math.max(a0, a1);
+        const mid = (lo + hi) / 2 + mirror * p.shift * (hi - lo), span = (hi - lo) * p.shrink, depth = (p.r1 - p.r0) * p.shrinkR;
+        const rm = (p.r0 + p.r1) / 2;
+        out.push({
+          k: p.k,
+          seed: p.seed,
+          angle: Math.atan2(Math.sin(mid), Math.cos(mid)),
+          rm,
+          cx: C.x + Math.cos(mid) * rm,
+          cy: C.y + Math.sin(mid) * rm,
+          pts: sector(rm - depth / 2, rm + depth / 2, mid - span / 2, mid + span / 2),
+        });
+      }
+    }
+  }
+  return out;
 }
 
 const PLATEAUS = buildPlateaus();
-const nearest = (x, y) => PLATEAUS.reduce((best, c) => (Math.hypot(c.cx - x, c.cy - y) < Math.hypot(best.cx - x, best.cy - y) ? c : best));
-const NARAK = nearest(820, 330);
-const TORRE = nearest(640, 190);
+/* Del lado este, el anillo exterior está tan erosionado que sólo quedan pilares. */
+const isPillar = (p) => p.rm > 226 && Math.abs(p.angle) < 0.9;
+/* La Torre: una meseta grande del lado este. */
+const TORRE = { x: C.x + 150, y: C.y - 8, pts: sector(132, 178, -0.2, 0.16) };
 
-const HIGHPRINCES = ['Kholin', 'Sadeas', 'Aladar', 'Roion', 'Sebarial', 'Hatham', 'Ruthar', 'Thanadal', 'Vamah', 'Bethab'];
-const CAMPS = HIGHPRINCES.map((name, i) => {
-  const t = i / (HIGHPRINCES.length - 1);
-  return { name, x: 128 + Math.sin(t * Math.PI) * 34, y: 92 + t * 470 };
+const HIGHPRINCES = ['Vamah', 'Ruthar', 'Sadeas', 'Kholin', 'Aladar', 'Roion', 'Thanadal', 'Hatham', 'Bethab', 'Sebarial'];
+const CRATERS = HIGHPRINCES.map((name, i) => {
+  const a = Math.PI * (0.72 + (i / (HIGHPRINCES.length - 1)) * 0.56); // arco oeste
+  return { name, x: C.x + Math.cos(a) * 316, y: C.y + Math.sin(a) * 300 };
 });
 
-function camps(active) {
-  return CAMPS.map(({ name, x, y }) => {
-    const ring = `<circle class="${active ? 'camp' : 'camp-ruin'}" cx="${fmt(x)}" cy="${fmt(y)}" r="22"/>`;
-    const dots = active ? circlePts(x, y, 11, 11, 7).map(([dx, dy]) => `<circle class="camp-dot" cx="${fmt(dx)}" cy="${fmt(dy)}" r="2.4"/>`).join('') : '';
-    const name_ = active ? label(x - 30, y + 4, name, { cls: 'lbl lbl-town', size: 11, anchor: 'end' }) : '';
+function craters(era) {
+  return CRATERS.map(({ name, x, y }) => {
+    const ring = `<circle class="${era === 'guerra' ? 'camp' : 'camp-ruin'}" cx="${fmt(x)}" cy="${fmt(y)}" r="20"/>`;
+    const dots = era === 'guerra' ? circlePts(x, y, 10, 10, 7).map(([dx, dy]) => `<circle class="camp-dot" cx="${fmt(dx)}" cy="${fmt(dy)}" r="2.2"/>`).join('') : '';
+    const name_ = era === 'oyentes' ? '' : label(x - 26, y + 4, name, { cls: era === 'guerra' ? 'lbl lbl-town' : 'lbl lbl-small', size: 11, anchor: 'end' });
     return ring + dots + name_;
   }).join('');
 }
 
+/* Puentes fijos entre las mesetas chicas del oeste. */
 function bridges() {
   const r = rng('puentes');
-  const byKey = new Map(PLATEAUS.map((c) => [`${c.i},${c.j}`, c]));
   let out = '';
-  for (const c of PLATEAUS) {
-    if (c.cx > E.x + 120 || r() > 0.45) continue;
-    const n = byKey.get(`${c.i + 1},${c.j}`) ?? byKey.get(`${c.i},${c.j + 1}`);
-    if (!n) continue;
-    const mx = (c.cx + n.cx) / 2, my = (c.cy + n.cy) / 2;
-    const dx = n.cx - c.cx, dy = n.cy - c.cy, len = Math.hypot(dx, dy);
-    const ux = dx / len, uy = dy / len;
-    out += `<path class="bridge" d="M${fmt(mx - ux * 14)},${fmt(my - uy * 14)} L${fmt(mx + ux * 14)},${fmt(my + uy * 14)}"/>`;
+  for (const p of PLATEAUS) {
+    if (p.k < 7 || Math.abs(p.angle) < 2.2 || r() > 0.5) continue;
+    const a = p.angle;
+    const r0 = RINGS[p.k] - 3, r1 = RINGS[p.k] + 9;
+    out += `<path class="bridge" d="M${fmt(C.x + Math.cos(a) * r0)},${fmt(C.y + Math.sin(a) * r0)} L${fmt(C.x + Math.cos(a) * r1)},${fmt(C.y + Math.sin(a) * r1)}"/>`;
   }
   return out;
 }
 
 function art({ era = 'guerra' } = {}) {
-  const chasm = coast(circlePts(E.x, E.y, E.rx + 18, E.ry + 18, 16), { seed: 'abismo', depth: 3, amount: 0.08 });
-  const plateaus = PLATEAUS.map((c) => `<path class="${c === NARAK || (era === 'guerra' && c === TORRE) ? 'plateau-hi' : 'plateau'}" d="${c.d}"/>`).join('');
+  const chasm = coast(circlePts(C.x, C.y, 296, 294, 24), { seed: 'abismo', depth: 3, amount: 0.05 });
+  const plateaus = PLATEAUS.map((p) =>
+    isPillar(p)
+      ? `<circle class="plateau" cx="${fmt(p.cx)}" cy="${fmt(p.cy)}" r="2.6"/>`
+      : `<path class="plateau" d="${coast(p.pts, { seed: p.seed, depth: 2, amount: 0.2 })}"/>`,
+  ).join('');
+  const narakLabel = { oyentes: 'Narak · ciudad de los oyentes', guerra: 'Narak · bastión parshendi', tormenta: 'Narak · Puerta Juramentada' }[era];
   return [
     `<rect class="land-plain" width="1000" height="640"/>`,
-    hills(70, 330, { count: 12, spreadX: 40, spreadY: 260, seed: 'll-colinas' }),
+    hills(60, 330, { count: 14, spreadX: 40, spreadY: 280, seed: 'll-colinas' }),
+    `<path class="river" d="${trail([[180, -10], [200, 120], [186, 250], [206, 380], [190, 520], [210, 650]], { seed: 'vandonas' })}"/>`,
+    label(166, 300, 'Río Vandonas', { cls: 'lbl lbl-small', size: 11, rotate: -88 }),
     `<path class="chasm" d="${chasm}"/>`,
+    `<circle class="contour" cx="${C.x}" cy="${C.y}" r="200"/><circle class="contour" cx="${C.x}" cy="${C.y}" r="120"/>`,
     plateaus,
+    era === 'guerra' ? `<path class="plateau-hi" d="${coast(TORRE.pts, { seed: 'torre', depth: 2, amount: 0.1 })}"/>` : '',
+    `<circle class="plateau-hi" cx="${C.x}" cy="${C.y}" r="15"/>`,
+    era === 'tormenta' ? `<circle class="oathgate" cx="${C.x}" cy="${C.y}" r="9"/>` : '',
     era === 'guerra' ? bridges() : '',
-    era !== 'oyentes' ? camps(era === 'guerra') : '',
-    speckle('ll-polvo', 120, () => true, { cls: 'ash-light', r: [0.6, 1.4], box: [200, 80, 950, 580] }),
-    label(NARAK.cx, NARAK.cy + 34, era === 'oyentes' ? 'Narak · ciudad de los oyentes' : era === 'guerra' ? 'Narak · bastión parshendi' : 'Narak · Puerta Juramentada', { cls: 'lbl lbl-town', size: 13 }),
-    `<circle class="town-dot" cx="${fmt(NARAK.cx)}" cy="${fmt(NARAK.cy)}" r="5"/>`,
-    era === 'guerra' ? label(TORRE.cx, TORRE.cy - 26, 'La Torre', { cls: 'lbl lbl-town', size: 13 }) : '',
-    era === 'guerra' ? label(150, 612, 'Campamentos de guerra de los altos príncipes', { cls: 'lbl lbl-note', size: 13 }) : '',
-    era === 'tormenta' ? label(150, 612, 'Antiguos campamentos de guerra', { cls: 'lbl lbl-note', size: 13 }) : '',
-    era === 'guerra' ? label(560, 612, 'Puentes tendidos entre mesetas', { cls: 'lbl lbl-note', size: 13 }) : '',
+    craters(era),
+    speckle('ll-polvo', 120, () => true, { cls: 'ash-light', r: [0.6, 1.4], box: [260, 20, 960, 620] }),
+    label(C.x, C.y + 32, narakLabel, { cls: 'lbl lbl-town', size: 13 }),
+    era === 'guerra' ? label(TORRE.x, TORRE.y - 30, 'La Torre', { cls: 'lbl lbl-town', size: 13 }) : '',
+    label(850, 545, 'Pilares de roca erosionados', { cls: 'lbl lbl-small', size: 11 }),
+    era === 'guerra' ? label(150, 618, 'Diez cráteres: los campamentos de guerra', { cls: 'lbl lbl-note', size: 12 }) : '',
+    era === 'tormenta' ? label(150, 618, 'Antiguos campamentos de guerra', { cls: 'lbl lbl-note', size: 12 }) : '',
+    era === 'oyentes' ? label(150, 618, 'Cráteres vacíos al borde oeste', { cls: 'lbl lbl-note', size: 12 }) : '',
     label(975, 330, 'Hacia el Origen →', { cls: 'lbl lbl-alert', size: 11, rotate: 90 }),
-    compass(915, 560, 28),
-    cartouche(560, 48, 'Llanuras Quebradas', 'Mesetas separadas por abismos'),
+    compass(945, 585, 26),
+    cartouche(780, 40, 'Llanuras Quebradas', 'Un patrón simétrico'),
     frame(1000, 640),
   ].join('');
 }
 
-const base = { width: 1000, height: 640, maxZoom: 7, hotspots: [] };
+const base = { width: 1000, height: 640, maxZoom: 8, hotspots: [] };
 
 export default {
   id: 'llanuras-quebradas',
@@ -96,28 +163,34 @@ export default {
   kind: 'region',
   view: 'map',
   name: 'Llanuras Quebradas',
-  summary: 'Una vasta extensión de mesetas separadas por abismos profundos, en el este de Roshar. En los abismos viven los demonios del abismo, cuyos corazones gema son un tesoro.',
-  facts: ['Mesetas separadas por abismos', 'Demonios del abismo y sus corazones gema', 'Narak, en el centro-este'],
+  summary:
+    'Una vasta extensión de mesetas separadas por abismos profundos, al este de Alezkar. Vistas desde arriba forman un patrón simétrico que irradia desde Narak, en el centro. En los abismos viven los demonios del abismo, cuyos corazones gema son un tesoro.',
+  facts: ['Patrón simétrico alrededor de Narak', 'Diez cráteres en el borde oeste', 'Demonios del abismo y sus corazones gema', 'Al este, sólo pilares de roca'],
   books: ['El Archivo de las Tormentas'],
   map: { ...base, theme: THEMES.roshar, art: () => art({ era: 'guerra' }) },
   states: [
     {
-      to: 'imperio-final',
-      summary: 'Siglos antes de la guerra. La región es tierra de los oyentes, a quienes los alezi llamarán parshendi; los ejércitos alezi todavía no han llegado.',
+      to: 'era-soledad',
+      summary: 'Tierra de los oyentes, a quienes los alezi llamarán parshendi. Narak es una de sus ciudades. Los cráteres del oeste están vacíos: los ejércitos alezi todavía no llegaron.',
       map: { ...base, theme: THEMES.roshar, art: () => art({ era: 'oyentes' }) },
     },
     {
-      from: 'era-2',
-      to: 'era-2',
+      from: 'guerra-venganza',
+      to: 'guerra-venganza',
       summary:
-        'La Guerra de la Venganza: los diez altos príncipes acampan en el borde occidental y compiten por los corazones gema en carreras de mesetas, cruzando los abismos con puentes.',
-      facts: ['Diez campamentos de guerra, uno por alto príncipe', 'Cuadrillas de puentes, como el Puente Cuatro', 'Narak, bastión de los parshendi'],
+        'La Guerra de la Venganza: los diez altos príncipes acampan en los cráteres del borde oeste y compiten por los corazones gema en carreras de mesetas, cruzando los abismos con puentes.',
+      facts: ['Diez campamentos de guerra, uno por alto príncipe', 'Cuadrillas de puentes, como el Puente Cuatro', 'Narak, bastión de los parshendi', 'La Torre, una meseta enorme del lado este'],
     },
     {
       from: 'tormenta-eterna',
-      summary: 'Terminada la guerra, Narak se convierte en una avanzada alezi: su Puerta Juramentada conecta con Urithiru.',
+      summary: 'Terminada la guerra, Narak se convierte en una avanzada de la coalición: su Puerta Juramentada conecta con Urithiru.',
       facts: ['Narak: avanzada con Puerta Juramentada', 'Los campamentos de guerra pierden su papel central'],
-      map: { ...base, theme: THEMES.roshar, art: () => art({ era: 'tormenta' }) },
+      map: {
+        ...base,
+        theme: THEMES.roshar,
+        art: () => art({ era: 'tormenta' }),
+        hotspots: [{ place: 'urithiru', x: C.x, y: C.y, label: 'Puerta a Urithiru', labelPos: 'above' }],
+      },
     },
   ],
 };

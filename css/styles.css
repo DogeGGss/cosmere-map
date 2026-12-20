@@ -261,6 +261,8 @@ body.panel-open { --inset-r: 372px; }
 .map-svg .oathgate-glyph { fill: none; stroke: var(--accent); stroke-opacity: 0.6; stroke-width: 1.2; }
 .map-svg .statue { fill: var(--label); }
 .map-svg .spire { fill: var(--land2); stroke: var(--label); stroke-opacity: 0.7; stroke-width: 0.8; }
+.map-svg .water { fill: var(--sea2); stroke: var(--water); stroke-width: 1; }
+.map-svg .occupied-zone { fill: #8a5cff; fill-opacity: 0.2; stroke: #b99bff; stroke-opacity: 0.7; stroke-width: 1.2; stroke-dasharray: 4 3; }
 .map-svg .tower-tier { stroke: var(--label); stroke-opacity: 0.35; stroke-width: 1; }
 .map-svg .tier-field { fill: none; stroke: var(--plant); stroke-opacity: 0.45; stroke-width: 5; }
 .map-svg .tower-window { stroke: var(--accent); stroke-opacity: 0.4; stroke-width: 5; }
@@ -472,6 +474,9 @@ button.chip:hover { border-color: var(--gold); }
   border: 0;
   padding: 0;
 }
+/* Los extremos alinean su texto hacia adentro para no salirse de la barra. */
+.tl-node:first-of-type { transform: translateX(-10px); align-items: flex-start; }
+.tl-node:last-of-type { transform: translateX(calc(-100% + 10px)); align-items: flex-end; }
 .tl-dot {
   width: 20px;
   height: 20px;

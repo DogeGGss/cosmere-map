@@ -14,15 +14,34 @@ const ANCIENT = { x: 505, y: 320, r: 72 };
 const ROYAL = { x: 830, y: 320 };
 const GATE = { x: 800, y: 130 };
 
+/*
+ * El Distrito Antiguo sigue un patrón cimático con simetría de cuatro, como
+ * en el plano oficial: dos avenidas en cruz, una plaza semicircular en cada
+ * punto cardinal, una plaza redonda en cada diagonal y un rombo en el centro.
+ */
 function cymatic() {
   const { x, y, r } = ANCIENT;
-  let d = '';
-  for (let i = 1; i <= 4; i++) d += `M${fmt(x + (r * i) / 4)},${y} A${fmt((r * i) / 4)},${fmt((r * i) / 4)} 0 1 0 ${fmt(x - (r * i) / 4)},${y} A${fmt((r * i) / 4)},${fmt((r * i) / 4)} 0 1 0 ${fmt(x + (r * i) / 4)},${y} `;
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    d += `M${fmt(x + Math.cos(a) * r * 0.25)},${fmt(y + Math.sin(a) * r * 0.25)} L${fmt(x + Math.cos(a) * r)},${fmt(y + Math.sin(a) * r)} `;
+  const P = (a, d) => [x + Math.cos(a) * d, y + Math.sin(a) * d];
+  let roads = `M${x - r},${y} L${x + r},${y} M${x},${y - r} L${x},${y + r} `;
+  const d = r * 0.42;
+  roads += `M${x},${fmt(y - d)} L${fmt(x + d)},${y} L${x},${fmt(y + d)} L${fmt(x - d)},${y}Z `;
+  let plazas = '';
+  for (let i = 0; i < 4; i++) {
+    const card = (i * Math.PI) / 2, diag = card + Math.PI / 4;
+    const [cx, cy] = P(card, r * 0.8), [dx, dy] = P(diag, r * 0.58);
+    plazas += `<circle class="court" cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(r * 0.15)}"/>`;
+    plazas += `<circle class="court" cx="${fmt(dx)}" cy="${fmt(dy)}" r="${fmt(r * 0.17)}"/>`;
+    roads += `M${fmt(dx)},${fmt(dy)} m-${fmt(r * 0.17)},0 a${fmt(r * 0.17)},${fmt(r * 0.17)} 0 1 0 ${fmt(r * 0.34)},0 a${fmt(r * 0.17)},${fmt(r * 0.17)} 0 1 0 -${fmt(r * 0.34)},0 `;
+    // calles que unen cada plaza diagonal con las cardinales vecinas
+    const [ax, ay] = P(card, r * 0.8), [bx, by] = P(card + Math.PI / 2, r * 0.8);
+    roads += `M${fmt(ax)},${fmt(ay)} Q${fmt(dx)},${fmt(dy)} ${fmt(bx)},${fmt(by)} `;
   }
-  return `<circle class="land-hi" cx="${x}" cy="${y}" r="${r}"/><path class="road" d="${d}"/><circle class="wall-thin" cx="${x}" cy="${y}" r="${r}"/>`;
+  return (
+    `<circle class="land-hi" cx="${x}" cy="${y}" r="${r}"/>` +
+    scatter('th-antiguo', 160, (px, py) => Math.hypot(px - x, py - y) < r - 4, { w: [3, 6], h: [3, 6], rot: 45, box: [x - r, y - r, x + r, y + r] }) +
+    plazas +
+    `<path class="road" d="${roads}"/><circle class="road-major" cx="${x}" cy="${y}" r="${fmt(r * 0.8)}"/><circle class="wall-thin" cx="${x}" cy="${y}" r="${r}"/>`
+  );
 }
 
 function royalWard() {

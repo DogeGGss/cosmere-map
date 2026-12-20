@@ -1,33 +1,108 @@
 /**
- * Línea del tiempo global del Cosmere.
+ * Líneas del tiempo.
  *
- * Cada "momento" es una parada en el deslizador de la parte inferior. Están
- * ordenados del más antiguo al más reciente: el orden de este arreglo ES el
- * orden cronológico. Para agregar un momento nuevo, insertalo en la posición
- * que le corresponde; los lugares se refieren a los momentos por su `id`.
+ * Cada mundo tiene la suya: estando en Roshar, la barra inferior muestra sólo
+ * los momentos de Roshar; en Scadrial, los de Scadrial. Los lugares se
+ * refieren a los momentos de SU mundo por `id` (en `states`, `lifespan` y en
+ * los puntos del mapa).
  *
- * La cronología del Cosmere entre mundos es aproximada.
+ * `cosmere` es la línea general que se ve en el espacio. Cada uno de sus
+ * momentos dice en qué momento queda cada mundo (`worlds`), así los planetas
+ * cambian juntos. La cronología entre mundos es aproximada.
+ *
+ * El orden de cada arreglo ES el orden cronológico.
  */
-export const MOMENTS = [
-  {
-    id: 'imperio-final',
-    label: 'Era del Imperio Final',
-    short: 'Imperio Final',
-    description:
-      'Scadrial vive bajo el Lord Legislador (Nacidos de la Bruma, Era 1). Aproximadamente en la misma época transcurren Elantris y El aliento de los dioses. En Roshar todavía faltan siglos para El camino de los reyes.',
+export const TIMELINES = {
+  cosmere: {
+    name: 'Cosmere',
+    moments: [
+      {
+        id: 'era-1',
+        label: 'Era del Imperio Final',
+        short: 'Imperio Final',
+        description:
+          'Scadrial vive bajo el Lord Legislador (Nacidos de la Bruma, Era 1). Más o menos en la misma época transcurren Elantris y El aliento de los dioses. En Roshar es la Era de la Soledad.',
+        worlds: { scadrial: 'imperio-final', roshar: 'era-soledad' },
+      },
+      {
+        id: 'era-2',
+        label: 'Siglos después',
+        short: 'Era 2',
+        description:
+          'Scadrial fue rehecho y la Cuenca de Elendel vive su revolución industrial (Nacidos de la Bruma, Era 2). En Roshar, los altos príncipes alezi combaten en las Llanuras Quebradas.',
+        worlds: { scadrial: 'era-2', roshar: 'guerra-venganza' },
+      },
+      {
+        id: 'desolacion',
+        label: 'La Desolación Verdadera',
+        short: 'Desolación',
+        description:
+          'En Roshar llega la Tormenta Eterna y comienza una nueva Desolación. En Scadrial transcurre, aproximadamente, El metal perdido.',
+        worlds: { scadrial: 'metal-perdido', roshar: 'tormenta-eterna' },
+      },
+    ],
   },
-  {
-    id: 'era-2',
-    label: 'Guerra de la Venganza',
-    short: 'Era 2',
-    description:
-      'Siglos después, Scadrial ha sido rehecho y la Cuenca de Elendel vive su revolución industrial (Nacidos de la Bruma, Era 2). En Roshar, los altos príncipes alezi combaten en las Llanuras Quebradas (El camino de los reyes, Palabras radiantes).',
+
+  roshar: {
+    name: 'Roshar',
+    moments: [
+      {
+        id: 'era-soledad',
+        label: 'Era de la Soledad',
+        short: 'Soledad',
+        description:
+          'Los siglos que siguen a la Traición de los Caballeros Radiantes. Los Radiantes son una leyenda, Urithiru un mito y las Puertas Juramentadas están selladas. Alezkar está dividida en principados rivales.',
+      },
+      {
+        id: 'guerra-venganza',
+        label: 'Guerra de la Venganza',
+        short: 'Guerra',
+        description:
+          'Tras el asesinato del rey Gavilar, los altos príncipes alezi pelean contra los parshendi en las Llanuras Quebradas (El camino de los reyes, Palabras radiantes).',
+      },
+      {
+        id: 'tormenta-eterna',
+        label: 'La Tormenta Eterna',
+        short: 'Tormenta Eterna',
+        description:
+          'Llega la Tormenta Eterna, los parshmenios despiertan como cantores y comienza la Desolación Verdadera. Cae Kholinar y se libra la Batalla del Campo de Thaylen (Juramentada).',
+      },
+      {
+        id: 'ritmo-guerra',
+        label: 'La ocupación de Urithiru',
+        short: 'Ritmo de la guerra',
+        description:
+          'Un año después, la guerra se estanca en Emul. Los Fusionados toman Urithiru y dejan a los Radiantes sin su torre (El ritmo de la guerra).',
+      },
+    ],
   },
-  {
-    id: 'tormenta-eterna',
-    label: 'La Tormenta Eterna',
-    short: 'Tormenta Eterna',
-    description:
-      'Llega la Tormenta Eterna y comienza una nueva Desolación en Roshar (Juramentada, El ritmo de la guerra). En Scadrial transcurre, aproximadamente, El metal perdido.',
+
+  scadrial: {
+    name: 'Scadrial',
+    moments: [
+      {
+        id: 'imperio-final',
+        label: 'El Imperio Final',
+        short: 'Era 1',
+        description:
+          'Mil años de gobierno del Lord Legislador. Cae ceniza del cielo, la bruma cubre las noches y los skaa viven esclavizados (Nacidos de la Bruma, Era 1).',
+      },
+      {
+        id: 'era-2',
+        label: 'La Cuenca de Elendel',
+        short: 'Era 2',
+        description:
+          'Más de tres siglos después de que Sazed rehiciera el mundo. Ferrocarriles, electricidad y pistolas en la Cuenca de Elendel (Aleación de ley, Sombras de identidad, Brazales de duelo).',
+      },
+      {
+        id: 'metal-perdido',
+        label: 'El metal perdido',
+        short: 'Metal perdido',
+        description: 'El cierre de la Era 2 de Nacidos de la Bruma (El metal perdido).',
+      },
+    ],
   },
-];
+};
+
+/** La línea que se usa en lugares sin una propia (el espacio, mundos sin mapa). */
+export const DEFAULT_TIMELINE = 'cosmere';

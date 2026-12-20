@@ -1,4 +1,4 @@
-import { moments, getMoment, momentInfo } from '../core/timeline.js';
+import { momentsOf, getMoment, momentInfo } from '../core/timeline.js';
 import { resolve, hasMap, momentsWhereExists, visibleHotspots } from '../core/registry.js';
 import { esc } from '../art/svg.js';
 
@@ -49,7 +49,7 @@ export function createInfoPanel(el, { onNavigate, onSetMoment }) {
               .join('')}</div>`
           : '') +
         (place.books?.length ? `<h3>Libros</h3><div class="ip-books">${place.books.map((b) => `<span class="chip">${esc(b)}</span>`).join('')}</div>` : '') +
-        `<h3>En la línea del tiempo</h3><div class="ip-moments">${moments
+        `<h3>En la línea del tiempo</h3><div class="ip-moments">${momentsOf()
           .map(
             (m) =>
               `<button type="button" class="chip${m.id === cur ? ' active' : ''}${where.has(m.id) ? '' : ' absent'}" data-moment="${esc(m.id)}" title="${where.has(m.id) ? esc(m.label) : 'No existe en esta época'}">${esc(m.short)}</button>`,

@@ -1,48 +1,112 @@
 import { THEMES } from '../themes.js';
+import { OUTLINE, AREA } from './roshar.js';
 import {
-  coast, trail, crescent, landmass, regionLabel, label, townDot, mountains, mountainChain, hills,
-  speckle, graticule, compass, cartouche, frame,
+  coast, trail, crescent, landmass, regionLabel, seaLabel, label, townDot, mountainChain, mountains, hills,
+  graticule, compass, cartouche, frame,
 } from '../../art/svg.js';
 
-/* La tierra se extiende fuera del cuadro: sólo la costa norte queda a la vista. */
-const LAND = [
-  [-200, 96], [60, 108], [150, 86], [240, 104], [330, 82], [420, 102], [510, 86], [600, 110],
-  [690, 90], [770, 106], [860, 84], [940, 102], [1200, 92], [1200, 900], [-200, 900],
+/*
+ * Alezkar con el norte arriba, como en el mapa de Roshar.
+ *
+ * El mapa oficial de Alezkar (Isaac Stewart) está girado: lo orientaron por
+ * su diagonal más larga. Las posiciones de ciudades, ríos y principados se
+ * leyeron de ese mapa (coordenadas `O`) y se convierten al norte arriba con
+ * una transformación ajustada sobre nueve ciudades que aparecen en ambos
+ * mapas (error menor a 8 unidades). La costa viene del mapa de Roshar.
+ */
+const WIN = { x: 560, y: 190, s: 1000 / 437 }; // ventana del mundo que muestra este mapa
+
+/** Del mapa de Roshar (mundo) a este mapa. */
+const W = ([x, y]) => [(x - WIN.x) * WIN.s, (y - WIN.y) * WIN.s];
+/** Del mapa oficial de Alezkar (girado) a este mapa. */
+const O = ([x, y]) => W([0.18599 * x - 0.10469 * y + 767.524, 0.09819 * x + 0.20101 * y + 152.588]);
+
+const KHOLINAR = O([427, 577]);
+const LLANURAS = O([891, 1030]);
+
+const TOWNS = [
+  ['Varikev', [650, 233]], ['Relanas', [514, 282]], ['Dalilak', [266, 188]], ['Mourn\'s Vault', [167, 303]],
+  ['Revolar', [254, 510]], ['Farcoast', [111, 558]], ['Shulin', [650, 521]], ['Kelathar', [248, 684]],
+  ['Savalashi', [355, 830]], ['Davinar', [421, 958]], ['Shamel', [316, 987]], ['Darkhill', [260, 1107]],
+  ['Rashir', [359, 1151]], ['Karanak', [264, 1297]], ['Dumadari', [124, 1281]],
 ];
 
-/* Formaciones de roca cerca de la capital. */
+const PRINCEDOMS = [
+  ['Sadeas', [165, 350]], ['Aladar', [370, 375]], ['Roion', [590, 360]], ['Vamah', [130, 505]],
+  ['Ruthar', [175, 615]], ['Kholin', [560, 650]], ['Thanadal', [320, 900]], ['Hatham', [220, 1035]],
+  ['Sebarial', [300, 1120]], ['Bethab', [230, 1230]], ['Corona del Este', [560, 1060]],
+];
+
+const SEA_OF_SPEARS = [[440, 930], [486, 924], [522, 958], [536, 1030], [506, 1092], [456, 1112], [428, 1060], [436, 990]];
+
+const path = (pts, opts) => trail(pts, opts);
+
 function blades() {
-  return [[355, 232, 50, 9, -0.25], [402, 270, 44, 8, -0.2], [338, 282, 38, 7, -0.3], [418, 222, 34, 6, -0.15]]
-    .map(([x, y, l, w, a]) => `<path class="blade" d="${crescent(x, y, l, w, a)}"/>`)
+  const [x, y] = KHOLINAR;
+  return [[-26, -18, 30, 6, -0.3], [18, -24, 26, 5, -0.15], [-14, 20, 24, 5, -0.4], [26, 16, 22, 5, -0.2]]
+    .map(([dx, dy, l, w, a]) => `<path class="blade" d="${crescent(x + dx, y + dy, l, w, a)}"/>`)
     .join('');
 }
 
 function art({ divided = false, occupied = false } = {}) {
+  const land = coast(OUTLINE.map(W), { seed: 'alez-costa', depth: 3, amount: 0.03 });
+  const alezkar = coast(AREA.alezkar.map(W), { seed: 'alez-zona', depth: 2, amount: 0.04 });
   return [
     graticule(1000, 640),
-    landmass(coast(LAND, { seed: 'alezkar', depth: 4, amount: 0.12 })),
-    `<path class="border" d="${trail([[770, 110], [760, 260], [790, 400], [770, 640]], { seed: 'frontera-este' })}"/>`,
-    hills(880, 280, { count: 26, spreadX: 90, spreadY: 150, seed: 'irreclamadas' }),
-    label(880, 150, 'Colinas Irreclamadas', { cls: 'lbl lbl-small', size: 14 }),
-    mountainChain([[120, 560], [240, 545], [360, 575], [470, 552]], { seed: 'alez-sur', size: 13, step: 18 }),
-    mountains(620, 520, { count: 8, spreadX: 60, spreadY: 25, seed: 'alez-se', size: 11 }),
-    mountains(170, 300, { count: 7, spreadX: 45, spreadY: 30, seed: 'alez-o', size: 10 }),
+    landmass(land),
+    `<path class="water" d="${coast(SEA_OF_SPEARS.map(O), { seed: 'lanzas', depth: 3, amount: 0.12 })}"/>`,
+    occupied ? `<path class="occupied-zone" d="${alezkar}"/>` : '',
+
+    // fronteras
+    `<path class="border" d="${path([[678, 214], [678, 272], [672, 318], [674, 380], [684, 430]].map(W), { seed: 'f-jk' })}"/>`,
+    `<path class="border" d="${path([[690, 246], [742, 230], [790, 224]].map(W), { seed: 'f-hz' })}"/>`,
+    `<path class="border" d="${path([[560, 190], [600, 300], [600, 450], [640, 560], [600, 800], [560, 1000], [620, 1150]].map(O), { seed: 'f-irr' })}"/>`,
+    `<path class="border" d="${path([[640, 1160], [520, 1240], [400, 1300], [300, 1340]].map(O), { seed: 'f-th' })}"/>`,
+
+    // ríos y caminos
+    `<path class="river-thin" d="${path([[220, 330], [330, 400], [470, 450], [620, 470]].map(O), { seed: 'r-viento' })}"/>`,
+    `<path class="river-thin" d="${path([[680, 1130], [560, 1200], [440, 1262], [330, 1330]].map(O), { seed: 'r-muerte' })}"/>`,
+    `<path class="road" d="${path([[427, 577], [430, 700], [460, 840], [510, 905]].map(O), { seed: 'c-sur' })}"/>`,
+    `<path class="road" d="${path([[427, 577], [400, 460], [440, 360], [514, 282]].map(O), { seed: 'c-norte' })}"/>`,
+    `<path class="road" d="${path([[254, 510], [330, 540], [427, 577]].map(O), { seed: 'c-oeste' })}"/>`,
+    `<path class="road" d="${path([[510, 905], [700, 990], [891, 1030]].map(O), { seed: 'c-llanuras' })}"/>`,
+
+    // relieve
+    mountainChain([[210, 826], [290, 780], [371, 739]].map(O), { seed: 'sunmaker', size: 11, step: 18 }),
+    mountainChain([[664, 290], [666, 330], [662, 360], [668, 392]].map(W), { seed: 'comecuernos', size: 13, step: 18 }),
+    mountains(...O([800, 700]), { count: 22, spreadX: 70, spreadY: 120, seed: 'irr-m', size: 9 }),
+    hills(...O([760, 420]), { count: 24, spreadX: 60, spreadY: 90, seed: 'irr-h' }),
+    hills(...W([760, 476]), { count: 16, spreadX: 90, spreadY: 16, seed: 'heladas' }),
     blades(),
-    divided
-      ? [
-          `<path class="border" d="${trail([[260, 110], [300, 300], [240, 470], [280, 640]], { seed: 'p1' })}"/>`,
-          `<path class="border" d="${trail([[520, 100], [500, 320], [560, 640]], { seed: 'p2' })}"/>`,
-          `<path class="border" d="${trail([[0, 380], [260, 400], [500, 330], [770, 360]], { seed: 'p3' })}"/>`,
-          label(640, 250, 'Principados rivales', { cls: 'lbl lbl-note', size: 15 }),
-        ].join('')
-      : '',
-    occupied ? `<circle class="void-glow" cx="380" cy="250" r="90"/><circle class="void-glow" cx="560" cy="400" r="60"/>` : '',
-    occupied ? speckle('ocupacion', 60, () => true, { cls: 'ash-light', r: [1, 2.2], box: [280, 160, 680, 470] }) : '',
-    townDot(560, 400, 'Revolar', { size: 13 }),
-    regionLabel(470, 470, 'Alezkar', { size: 34, spacing: 14 }),
-    occupied ? label(380, 345, 'Ocupada por los cantores', { cls: 'lbl lbl-alert', size: 12 }) : '',
-    compass(80, 170, 30),
-    cartouche(500, 52, 'Alezkar', 'Reino de Roshar'),
+
+    // mares
+    seaLabel(...O([270, 150]), 'Bahía de Elibath', { size: 12 }),
+    seaLabel(...O([700, 160]), 'Bahía Hoel', { size: 11 }),
+    seaLabel(...W([620, 445]), 'Mar de Tarat', { size: 12 }),
+    label(...W([960, 330]), 'Océano de los Orígenes', { cls: 'lbl lbl-alert', size: 13, rotate: 90 }),
+
+    // regiones
+    regionLabel(...W([735, 352]), 'Alezkar', { size: 30, spacing: 14 }),
+    regionLabel(...W([720, 214]), 'Herdaz', { size: 13 }),
+    regionLabel(...W([610, 300]), 'Jah Keved', { size: 15 }),
+    regionLabel(...W([780, 482]), 'Tierras Heladas', { size: 14 }),
+    regionLabel(...O([820, 560]), 'Colinas Irreclamadas', { size: 11, spacing: 3, rotate: -62 }),
+    label(...W([652, 340]), 'Picos Comecuernos', { cls: 'lbl lbl-small', size: 11, rotate: -86 }),
+    label(...O([290, 800]), 'Montañas del Hacedor de Soles', { cls: 'lbl lbl-small', size: 10, rotate: -28 }),
+    label(...O([470, 1020]), 'Mar de Lanzas', { cls: 'lbl lbl-small', size: 10 }),
+    label(...O([420, 470]), 'Río Corredor del Viento', { cls: 'lbl lbl-small', size: 10, rotate: 22 }),
+    PRINCEDOMS.map(([n, p]) => label(...O(p), n, { cls: 'lbl lbl-note', size: 12 })).join(''),
+
+    // ciudades
+    TOWNS.map(([n, p]) => townDot(...O(p), n, { size: 10, dy: -7 })).join(''),
+    townDot(...O([260, 324]), 'Piedralar', { size: 11, dy: 15 }),
+    townDot(...O([510, 905]), 'Rathalas', { size: 11, dy: -7 }),
+
+    divided ? label(...W([735, 380]), 'Principados rivales, sin un rey en común', { cls: 'lbl lbl-note', size: 13 }) : '',
+    occupied ? label(...W([735, 380]), 'Ocupada por los cantores y los Fusionados', { cls: 'lbl lbl-alert', size: 13 }) : '',
+
+    compass(935, 80, 30),
+    cartouche(150, 38, 'Alezkar', 'Con el norte arriba'),
     frame(1000, 640),
   ].join('');
 }
@@ -50,9 +114,10 @@ function art({ divided = false, occupied = false } = {}) {
 const base = {
   width: 1000,
   height: 640,
+  maxZoom: 6,
   hotspots: [
-    { place: 'kholinar', x: 380, y: 250 },
-    { place: 'llanuras-quebradas', x: 895, y: 420, label: 'Llanuras Quebradas →', labelPos: 'above' },
+    { place: 'kholinar', x: Math.round(KHOLINAR[0]), y: Math.round(KHOLINAR[1]), labelPos: 'above' },
+    { place: 'llanuras-quebradas', x: Math.round(LLANURAS[0]), y: Math.round(LLANURAS[1]) },
   ],
 };
 
@@ -62,19 +127,24 @@ export default {
   kind: 'region',
   view: 'map',
   name: 'Alezkar',
-  summary: 'Reino guerrero del centro-este de Roshar, gobernado por altos príncipes. Su capital es Kholinar.',
-  facts: ['Capital: Kholinar', 'Sociedad dividida entre ojos claros y ojos oscuros', 'Cultura centrada en la guerra y el vorinismo'],
+  summary: 'Reino guerrero del este de Roshar, repartido en diez principados gobernados por altos príncipes. Su capital es Kholinar.',
+  facts: [
+    'Capital: Kholinar',
+    'Diez principados, cada uno con su alto príncipe',
+    'Sociedad dividida entre ojos claros y ojos oscuros',
+    'Piedralar, el pueblo de Kaladin, está en el principado de Sadeas',
+  ],
   books: ['El Archivo de las Tormentas'],
   map: { ...base, theme: THEMES.roshar, art: () => art() },
   states: [
     {
-      to: 'imperio-final',
-      summary: 'Faltan siglos para que Gavilar Kholin una a los altos príncipes rivales en un solo reino.',
+      to: 'era-soledad',
+      summary: 'Los altos príncipes gobiernan sus principados como reinos rivales. Pasarán siglos hasta que Gavilar Kholin y su hermano Dalinar los unan por la fuerza.',
       map: { ...base, theme: THEMES.roshar, art: () => art({ divided: true }) },
     },
     {
-      from: 'era-2',
-      to: 'era-2',
+      from: 'guerra-venganza',
+      to: 'guerra-venganza',
       summary:
         'Reino unificado por Gavilar Kholin. Tras su asesinato reina su hijo Elhokar, y los altos príncipes combaten a los parshendi en las Llanuras Quebradas.',
       facts: ['Rey: Elhokar Kholin', 'Capital: Kholinar', 'El ejército está en las Llanuras Quebradas'],
