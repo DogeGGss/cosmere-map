@@ -13,7 +13,8 @@ const OUTLINE = [
 ];
 
 const ALEZKAR_AREA = coast([[555, 168], [630, 150], [705, 166], [745, 205], [730, 262], [680, 296], [610, 300], [562, 266], [545, 214]], { seed: 'alez-area', depth: 2, amount: 0.1 });
-const LLANURAS_AREA = coast([[782, 214], [836, 226], [874, 266], [860, 310], [812, 322], [776, 292], [770, 246]], { seed: 'll-area', depth: 2, amount: 0.1 });
+const AZIR_AREA = coast([[290, 372], [362, 360], [418, 382], [430, 430], [400, 470], [340, 478], [290, 452], [276, 410]], { seed: 'azir-area', depth: 2, amount: 0.1 });
+const LLANURAS_AREA =coast([[782, 214], [836, 226], [874, 266], [860, 310], [812, 322], [776, 292], [770, 246]], { seed: 'll-area', depth: 2, amount: 0.1 });
 
 /* Las altas tormentas soplan desde el Origen, en el este, hacia el oeste. */
 function storms() {
@@ -47,13 +48,12 @@ function art() {
     regionLabel(345, 165, 'Rira', { size: 12 }),
     seaLabel(470, 56, 'Islas Reshi', { size: 13 }),
     regionLabel(262, 505, 'Babatharnam', { size: 11, spacing: 2 }),
-    regionLabel(350, 405, 'Azir', { size: 15 }),
     regionLabel(436, 470, 'Tukar', { size: 11 }),
     regionLabel(512, 430, 'Emul', { size: 11 }),
     seaLabel(410, 350, 'Lagopuro', { size: 13 }),
     regionLabel(540, 372, 'Jah Keved', { size: 14 }),
     regionLabel(626, 340, 'Herdaz', { size: 11 }),
-    townDot(640, 448, 'Kharbranth', { size: 12, dy: -9 }),
+    label(478, 330, 'Montañas de Ur', { cls: 'lbl lbl-small', size: 11 }),
     regionLabel(768, 428, 'Tierras Heladas', { size: 11, spacing: 2 }),
     regionLabel(850, 524, 'Thaylenah', { size: 11, spacing: 2 }),
     label(745, 322, 'Colinas Irreclamadas', { cls: 'lbl lbl-small', size: 11 }),
@@ -73,6 +73,10 @@ const map = {
   hotspots: [
     { place: 'alezkar', x: 648, y: 222, area: ALEZKAR_AREA },
     { place: 'llanuras-quebradas', x: 822, y: 266, area: LLANURAS_AREA },
+    { place: 'azir', x: 350, y: 430, area: AZIR_AREA, labelPos: 'above' },
+    { place: 'urithiru', x: 478, y: 296, labelPos: 'above' },
+    { place: 'kharbranth', x: 640, y: 448 },
+    { place: 'ciudad-thaylen', x: 818, y: 494, labelPos: 'above' },
   ],
 };
 

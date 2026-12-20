@@ -1,0 +1,119 @@
+import { THEMES } from '../themes.js';
+import { rng, coast, trail, landmass, label, scatter, mountainChain, mountains, seaLabel, compass, cartouche, frame, fmt } from '../../art/svg.js';
+
+/*
+ * De oeste a este: el Campo de Thaylen (fuera de la muralla, con los muelles),
+ * el Distrito Bajo, el Distrito Antiguo en el centro (calles en patrón
+ * cimático), los distritos Norte y Sur, las terrazas que suben la ladera y el
+ * Distrito Real arriba. La Puerta Juramentada, al norte del Distrito Real,
+ * junto a los acantilados.
+ */
+const LAND = [[150, 250], [190, 140], [330, 100], [520, 80], [700, 70], [1200, 40], [1200, 900], [-200, 900], [-200, 560], [100, 520], [170, 440], [130, 350]];
+const WALL_X = 330;
+const ANCIENT = { x: 505, y: 320, r: 72 };
+const ROYAL = { x: 830, y: 320 };
+const GATE = { x: 800, y: 130 };
+
+function cymatic() {
+  const { x, y, r } = ANCIENT;
+  let d = '';
+  for (let i = 1; i <= 4; i++) d += `M${fmt(x + (r * i) / 4)},${y} A${fmt((r * i) / 4)},${fmt((r * i) / 4)} 0 1 0 ${fmt(x - (r * i) / 4)},${y} A${fmt((r * i) / 4)},${fmt((r * i) / 4)} 0 1 0 ${fmt(x + (r * i) / 4)},${y} `;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    d += `M${fmt(x + Math.cos(a) * r * 0.25)},${fmt(y + Math.sin(a) * r * 0.25)} L${fmt(x + Math.cos(a) * r)},${fmt(y + Math.sin(a) * r)} `;
+  }
+  return `<circle class="land-hi" cx="${x}" cy="${y}" r="${r}"/><path class="road" d="${d}"/><circle class="wall-thin" cx="${x}" cy="${y}" r="${r}"/>`;
+}
+
+function royalWard() {
+  const { x, y } = ROYAL;
+  let temples = '';
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + ((i - 4.5) / 10) * Math.PI * 0.9;
+    temples += `<rect class="bldg-major" x="${fmt(x + Math.cos(a) * 75 - 6)}" y="${fmt(y + Math.sin(a) * 110 + 110 - 6)}" width="12" height="12"/>`;
+  }
+  return (
+    `<rect class="land-hi" x="${x - 60}" y="${y - 110}" width="120" height="220" rx="16"/>` +
+    `<rect class="bronze" x="${x - 30}" y="${y - 25}" width="60" height="50"/>` +
+    temples
+  );
+}
+
+function docks(ruined) {
+  const r = rng('muelles');
+  let out = '';
+  for (let i = 0; i < 9; i++) {
+    const y = 300 + i * 26 + r() * 6;
+    const len = 30 + r() * 30;
+    out += ruined ? `<path class="ruin" d="M${fmt(160 - len)},${fmt(y)} L160,${fmt(y)}"/>` : `<rect class="dock" x="${fmt(158 - len)}" y="${fmt(y - 3)}" width="${fmt(len)}" height="6"/>`;
+  }
+  return out;
+}
+
+function art({ ruined = false } = {}) {
+  const inField = (x, y) => x > 175 && x < WALL_X - 10 && y > 170 && y < 500;
+  const inCity = (x, y) => x > WALL_X + 8 && x < 740 && y > 120 && y < 520 && Math.hypot(x - ANCIENT.x, y - ANCIENT.y) > ANCIENT.r + 6;
+  return [
+    landmass(coast(LAND, { seed: 'thaylen', depth: 4, amount: 0.1 })),
+    seaLabel(70, 200, 'Estrecho', { size: 15 }),
+    seaLabel(250, 70, 'Mar', { size: 15 }),
+    mountainChain([[200, 560], [400, 590], [600, 570], [800, 590], [960, 560]], { seed: 'th-s', size: 16, step: 24 }),
+    mountains(950, 300, { count: 9, spreadX: 30, spreadY: 200, seed: 'th-e', size: 14 }),
+    ruined
+      ? scatter('th-ruinas', 70, inField, { cls: 'ruin', w: [6, 14], h: [5, 10] })
+      : scatter('th-almacenes', 260, inField, { w: [6, 12], h: [5, 9] }),
+    docks(ruined),
+    scatter('th-casas', 900, inCity, { w: [4, 9], h: [4, 8], rot: 10 }),
+    [640, 680, 720, 760].map((x, i) => `<path class="terrace" d="${trail([[x, 140], [x + 12, 320], [x, 500]], { seed: `ter${i}` })}"/>`).join(''),
+    cymatic(),
+    royalWard(),
+    `<path class="road-major" d="M${ROYAL.x + 60},${ROYAL.y - 40} L1010,${ROYAL.y - 90} M${ROYAL.x + 60},${ROYAL.y} L1010,${ROYAL.y} M${ROYAL.x + 60},${ROYAL.y + 40} L1010,${ROYAL.y + 90}"/>`,
+    `<path class="road-major" d="M${ROYAL.x - 20},${ROYAL.y - 110} L${GATE.x},${GATE.y + 30}"/>`,
+    `<circle class="oathgate" cx="${GATE.x}" cy="${GATE.y}" r="30"/><circle class="oathgate-glyph" cx="${GATE.x}" cy="${GATE.y}" r="20"/>`,
+    `<path class="${ruined ? 'wall' : 'wall'}" d="M${WALL_X},110 L${WALL_X},520"/>`,
+    ruined ? `<path class="ruin" d="M${WALL_X - 12},300 L${WALL_X + 12},340"/>` : '',
+    label(250, ruined ? 340 : 150, ruined ? 'Campo de Thaylen' : 'Muelles y almacenes', { cls: 'lbl lbl-town', size: 14 }),
+    ruined ? label(250, 362, '(arrasado por la Tormenta Eterna)', { cls: 'lbl lbl-small', size: 12 }) : '',
+    label(WALL_X, 540, 'Muralla', { cls: 'lbl lbl-small', size: 12 }),
+    label(390, 320, 'Distrito Bajo', { cls: 'lbl lbl-small', size: 13, rotate: -90 }),
+    label(ANCIENT.x, ANCIENT.y + ANCIENT.r + 20, 'Distrito Antiguo', { cls: 'lbl lbl-town', size: 14 }),
+    label(505, 170, 'Distrito Norte', { cls: 'lbl lbl-small', size: 13 }),
+    label(505, 490, 'Distrito Sur', { cls: 'lbl lbl-small', size: 13 }),
+    label(700, 540, 'Terrazas', { cls: 'lbl lbl-small', size: 13 }),
+    label(ROYAL.x, ROYAL.y + 140, 'Distrito Real', { cls: 'lbl lbl-town', size: 14 }),
+    label(ROYAL.x, ROYAL.y + 158, 'palacio y diez templos', { cls: 'lbl lbl-small', size: 12 }),
+    ruined ? '' : label(GATE.x - 40, GATE.y + 5, 'Puerta Juramentada', { cls: 'lbl lbl-town', size: 13, anchor: 'end' }),
+    ruined ? label(500, 618, 'Escenario de la Batalla del Campo de Thaylen', { cls: 'lbl lbl-alert', size: 13 }) : '',
+    compass(70, 570, 28),
+    cartouche(500, 40, 'Ciudad Thaylen', ''),
+    frame(1000, 640),
+  ].join('');
+}
+
+const base = { width: 1000, height: 640, maxZoom: 8, theme: THEMES.roshar, hotspots: [] };
+
+export default {
+  id: 'ciudad-thaylen',
+  parent: 'roshar',
+  kind: 'ciudad',
+  view: 'map',
+  name: 'Ciudad Thaylen',
+  summary:
+    'La capital de Thaylenah, en la costa noroeste de su isla mayor. Gran puerto de comercio y banca, construida en la ladera y protegida de las tormentas por las montañas.',
+  facts: [
+    'Distrito Antiguo: el más viejo, con calles en patrón cimático',
+    'La Puerta Juramentada está junto al Distrito Real',
+    'Una de las ciudades más antiguas de Roshar',
+  ],
+  books: ['El Archivo de las Tormentas'],
+  map: { ...base, art: () => art() },
+  states: [
+    {
+      from: 'tormenta-eterna',
+      summary:
+        'La Tormenta Eterna golpea de lleno la ciudad y arrasa los muelles. Al final de Juramentada, la Batalla del Campo de Thaylen enfrenta a la coalición de Dalinar con las fuerzas de Odium.',
+      facts: ['Reina: Fen Rnamdi', 'Se une a la coalición de Dalinar', 'Puerta Juramentada reabierta hacia Urithiru'],
+      map: { ...base, art: () => art({ ruined: true }), hotspots: [{ place: 'urithiru', x: GATE.x, y: GATE.y, label: 'Puerta a Urithiru', labelPos: 'above' }] },
+    },
+  ],
+};

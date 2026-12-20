@@ -10,6 +10,11 @@ import alezkar from './roshar/alezkar.js';
 import kholinar from './roshar/kholinar.js';
 import palacioKholinar from './roshar/palacio-kholinar.js';
 import llanurasQuebradas from './roshar/llanuras-quebradas.js';
+import urithiru from './roshar/urithiru.js';
+import azir from './roshar/azir.js';
+import azimir from './roshar/azimir.js';
+import ciudadThaylen from './roshar/ciudad-thaylen.js';
+import kharbranth from './roshar/kharbranth.js';
 
 import scadrial from './scadrial/scadrial.js';
 import luthadel from './scadrial/luthadel.js';
@@ -23,6 +28,11 @@ export const PLACES = [
   kholinar,
   palacioKholinar,
   llanurasQuebradas,
+  urithiru,
+  azir,
+  azimir,
+  ciudadThaylen,
+  kharbranth,
   scadrial,
   luthadel,
   elendel,
