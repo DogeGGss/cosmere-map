@@ -171,10 +171,31 @@ window.addEventListener('keydown', (e) => {
   if (parent) go(parent);
 });
 
+/**
+ * La primera vez se muestra la pantalla de entrada con su botón. Quien ya
+ * entró antes, o llega con un link a un lugar, pasa directo.
+ */
+const SEEN_KEY = 'cosmere:visto';
+function seenBefore() {
+  try {
+    return localStorage.getItem(SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function markSeen() {
+  try {
+    localStorage.setItem(SEEN_KEY, '1');
+  } catch {
+    /* sin almacenamiento (modo privado): no pasa nada */
+  }
+}
+
 async function start() {
+  const direct = seenBefore() || (initial.id && initial.id !== 'cosmere' && !!getPlace(initial.id));
   try {
     loading.progress(0.05);
-    const minTime = sleep(1800);
+    const minTime = sleep(direct ? 0 : 1200);
     const { CosmosView } = await import('./views/cosmos.js');
     loading.progress(0.15);
     cosmos = new CosmosView({ canvas: $('#cosmos'), labels: $('#cosmos-labels'), onSelect: go });
@@ -187,9 +208,19 @@ async function start() {
     return;
   }
 
-  await loading.ready();
+  if (!direct) await loading.ready();
+  markSeen();
   document.body.classList.add('ready');
   loading.hide();
+  cosmos.startPainting(); // las texturas de los planetas, de a poco
+
+  // se escucha desde ya: si alguien navega durante la llegada (por ejemplo con el buscador), la llegada se corta
+  window.addEventListener('hashchange', () => {
+    const { id, t } = parseHash();
+    const target = id ?? 'cosmere';
+    applyHashMoment(target, t);
+    request(target);
+  });
 
   const startId = initial.id && getPlace(initial.id) ? initial.id : 'cosmere';
   if (startId === 'cosmere') {
@@ -203,12 +234,6 @@ async function start() {
     setHash(startId, true);
     await navigate(startId, { instant: true });
   }
-  window.addEventListener('hashchange', () => {
-    const { id, t } = parseHash();
-    const target = id ?? 'cosmere';
-    applyHashMoment(target, t);
-    request(target);
-  });
 }
 
 start();

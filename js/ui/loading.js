@@ -30,6 +30,7 @@ export function createLoading(root) {
       return new Promise((resolve) => btn.addEventListener('click', resolve, { once: true }));
     },
     hide() {
+      clearInterval(timer);
       root.classList.add('done');
       setTimeout(() => root.remove(), 1400);
     },

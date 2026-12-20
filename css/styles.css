@@ -676,7 +676,8 @@ button.chip:hover { border-color: var(--gold); }
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   font-family: var(--font-title); letter-spacing: 0.14em; font-size: 13px; color: var(--gold);
 }
-.scene3d-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.scene3d-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; transition: opacity 0.9s ease; }
+.map-frame.scene-loading .scene3d-labels { opacity: 0; } /* los nombres aparecen junto con el modelo */
 .s3-label {
   position: absolute; left: 0; top: 0;
   font-family: var(--font-title); color: #f6edd4; white-space: nowrap; text-align: center; line-height: 1.15;

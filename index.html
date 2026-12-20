@@ -18,6 +18,10 @@
       }
     }
   </script>
+  <!-- se piden ya, en paralelo con el resto: son lo más pesado de la carga (van después del importmap) -->
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js" crossorigin>
+  <link rel="modulepreload" href="js/views/cosmos.js">
 </head>
 <body>
   <div id="app">

@@ -316,9 +316,9 @@ export class CosmosView {
       if (body.sig !== sig) {
         this.updateBody(body, b, orbitOf);
         body.sig = sig;
-        await nextFrame();
       }
-      progress?.(++i / bodies.length);
+      if (++i % 8 === 0) await nextFrame(); // deja respirar a la barra de carga
+      progress?.(i / bodies.length);
     }
     for (const [id, body] of this.bodies) {
       if (seen.has(id)) continue;
@@ -435,7 +435,36 @@ export class CosmosView {
     return { id: b.id, data: b, group, tilt, mesh, halo, rim, extras, moons: [], label, radius: 1.5, hoverT: 0, orbitLine: null, sig: null };
   }
 
+  /**
+   * Pintar las texturas de todos los planetas lleva unos segundos: se hace de a
+   * poco, después de entrar, empezando por el sistema que se está mirando.
+   * Mientras tanto cada planeta se ve de su color.
+   */
+  paintLater(systemId, run) {
+    (this.paintQueue ??= []).push({ systemId, run });
+    if (this.painting) this.schedulePaint();
+  }
+
+  startPainting() {
+    this.painting = true;
+    this.schedulePaint();
+  }
+
+  schedulePaint() {
+    if (this.paintTimer || !this.paintQueue?.length) return;
+    this.paintTimer = setTimeout(() => {
+      this.paintTimer = null;
+      const q = this.paintQueue;
+      const near = this.focusSystemId;
+      if (near) q.sort((a, b) => (b.systemId === near) - (a.systemId === near));
+      const t0 = performance.now();
+      while (q.length && performance.now() - t0 < 12) q.shift().run();
+      this.schedulePaint();
+    }, 30);
+  }
+
   removeBody(body) {
+    body.removed = true;
     this.scene.remove(body.group);
     disposeTree(body.group);
     body.label.remove();
@@ -451,22 +480,25 @@ export class CosmosView {
     const r = (body.radius = b.radius ?? 1.5);
     const isStar = b.type === 'estrella';
 
-    // Superficie
+    // Superficie: primero un color liso; la textura se pinta después, sin frenar la carga (ver paintLater)
     const old = body.mesh.material;
-    let canvas;
-    if (b.globe) canvas = planetTexture(b.globe, 512, 256);
-    else if (b.type === 'gigante') canvas = gasTexture(b.colors, b.id);
-    else if (!isStar) canvas = planetTexture({ seed: b.id, sea: [b.colors[0], b.colors[0]], land: [b.colors[0], b.colors[1]], seaLevel: 0.3, freq: 2.6 }, 256, 128);
-    if (isStar) {
-      const surf = new THREE.CanvasTexture(starTexture(b.colors[0], b.id));
-      surf.colorSpace = THREE.SRGBColorSpace;
-      body.mesh.material = new THREE.MeshBasicMaterial({ map: surf });
-    } else {
+    const flat = b.globe ? b.globe.land?.[0] ?? b.globe.sea?.[0] : b.colors?.[0];
+    const mat = isStar ? new THREE.MeshBasicMaterial({ color: flat ?? '#ffffff' }) : new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: flat ?? '#888888' });
+    body.mesh.material = mat;
+    this.paintLater(b.system, () => {
+      if (body.removed || body.mesh.material !== mat) return; // ya cambió o ya no está
+      let canvas;
+      if (isStar) canvas = starTexture(b.colors[0], b.id);
+      else if (b.globe) canvas = planetTexture(b.globe, 512, 256);
+      else if (b.type === 'gigante') canvas = gasTexture(b.colors, b.id);
+      else canvas = planetTexture({ seed: b.id, sea: [b.colors[0], b.colors[0]], land: [b.colors[0], b.colors[1]], seaLevel: 0.3, freq: 2.6 }, 256, 128);
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
-      body.mesh.material = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, map: tex });
-    }
+      if (!isStar) tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      mat.map = tex;
+      mat.color.set('#ffffff');
+      mat.needsUpdate = true;
+    });
     old.map?.dispose();
     old.dispose();
 
@@ -559,9 +591,15 @@ export class CosmosView {
     incline.add(spinner);
     let material;
     if (def.planet) {
-      const tex = new THREE.CanvasTexture(planetTexture({ seed: def.name, sea: def.colors, land: ['#3a5a3a', '#8a9a6a'], seaLevel: 0.75, clouds: { color: '#ffffff', amount: 0.3 } }, 256, 128));
-      tex.colorSpace = THREE.SRGBColorSpace;
-      material = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 });
+      const mat = (material = new THREE.MeshStandardMaterial({ color: def.colors[0], roughness: 0.9 }));
+      this.paintLater(body.data.system, () => {
+        if (body.removed || !body.moons.some((m) => m.mesh?.material === mat)) return;
+        const tex = new THREE.CanvasTexture(planetTexture({ seed: def.name, sea: def.colors, land: ['#3a5a3a', '#8a9a6a'], seaLevel: 0.75, clouds: { color: '#ffffff', amount: 0.3 } }, 256, 128));
+        tex.colorSpace = THREE.SRGBColorSpace;
+        mat.map = tex;
+        mat.color.set('#ffffff');
+        mat.needsUpdate = true;
+      });
     } else {
       material = new THREE.MeshStandardMaterial({ map: this.moonTex, color: def.color, roughness: 1 });
     }

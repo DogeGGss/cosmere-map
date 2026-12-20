@@ -396,7 +396,7 @@ export class MapView {
     if (f.disposed) return;
     f.scene = new Scene3D(f.el.querySelector('.scene3d'), { onNavigate: this.onNavigate, tooltip: this.tooltip });
     try {
-      await f.scene.init(f.sceneDef, f.cameraState);
+      await f.scene.init(f.sceneDef, f.cameraState, f.arrival);
     } catch (err) {
       console.error(err);
       f.scene.dispose();
@@ -435,10 +435,15 @@ export class MapView {
     const old = this.frame;
     const next = this.build(place);
     this.frame = next;
+    // si el lugar nuevo se abre en 3D, la cámara llega bajando, o alejándose del lugar del que se vuelve
+    // (el modelo se arma recién cuando el cuadro está en la página, así que llega a tiempo de leerlo)
+    next.arrival = direction === 'out' ? { focus: focusId } : direction === 'in' ? { from: 'above' } : direction === 'space' ? { from: 'space' } : null;
+    // entrando desde un modelo 3D, la cámara vuela hacia el nombre que se tocó
+    const fly3d = direction === 'in' && old?.mode === '3d' && old.scene?.hasLink(focusId);
     try {
-      if (direction === 'in' && old?.hotspots.has(focusId)) {
-        const zoom = this.animateView(old, this.focusView(old, old.hotspots.get(focusId)), 950);
-        await wait(480);
+      if (direction === 'in' && (fly3d || old?.hotspots.has(focusId))) {
+        const zoom = fly3d ? old.scene.flyTo(focusId, 1000) : this.animateView(old, this.focusView(old, old.hotspots.get(focusId)), 950);
+        await wait(fly3d ? 600 : 480);
         this.layer.appendChild(next.el);
         this.enter(next, 'enter-in');
         old.el.classList.add('leave-in');

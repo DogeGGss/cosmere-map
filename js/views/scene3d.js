@@ -24,7 +24,12 @@ export class Scene3D {
     this.disposed = false;
   }
 
-  async init(scene, cameraState) {
+  /**
+   * @param cameraState  dónde estaba la cámara (al cambiar de época se conserva)
+   * @param arrival      cómo se llega: { from: 'above' | 'space' } baja desde lo alto;
+   *                     { focus: lugar } arranca cerca de ese lugar del modelo y se aleja
+   */
+  async init(scene, cameraState, arrival = null) {
     const mod = await scene.load();
     if (this.disposed) return;
     const model = (this.model = mod.build(THREE, scene.options ?? {}));
@@ -84,7 +89,88 @@ export class Scene3D {
     model.root.traverse((o) => o.isMesh && o.userData.occludes && this.occluders.push(o));
     this.clock = new THREE.Clock();
     this.frame = 0;
+    controls.addEventListener('start', () => this.tween?.cancel());
     this.start();
+    if (!cameraState && arrival) this.arrive(arrival);
+  }
+
+  /* ---------- viajes de la cámara ---------- */
+
+  /** ¿Hay en el modelo un nombre que lleva a ese lugar? */
+  hasLink(placeId) {
+    return !!this.labels?.some((l) => l.place === placeId);
+  }
+
+  /**
+   * Mueve la cámara a un punto de mira y a una posición alrededor de él
+   * (distancia y ángulos), interpolando en esféricas: así gira y se acerca a la
+   * vez en vez de ir en línea recta. Lo corta cualquier gesto del usuario.
+   */
+  travel(to, ms, ease) {
+    this.tween?.cancel();
+    const c = this.controls;
+    const fromTarget = c.target.clone();
+    const from = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(fromTarget));
+    const limits = [c.minDistance, c.maxDistance];
+    c.minDistance = 0;
+    c.maxDistance = Infinity;
+    const auto = c.autoRotate;
+    c.autoRotate = false;
+    let dTheta = to.sph.theta - from.theta;
+    dTheta = Math.atan2(Math.sin(dTheta), Math.cos(dTheta)); // por el lado corto
+    return new Promise((resolve) => {
+      const t0 = performance.now();
+      let raf = 0;
+      const done = (finished) => {
+        cancelAnimationFrame(raf);
+        [c.minDistance, c.maxDistance] = limits;
+        if (finished) c.autoRotate = auto && to.autoRotate !== false;
+        this.tween = null;
+        resolve(finished);
+      };
+      this.tween = { cancel: () => done(false) };
+      const step = (now) => {
+        if (this.disposed) return done(false);
+        const t = Math.min(1, (now - t0) / ms);
+        const e = ease(t);
+        c.target.lerpVectors(fromTarget, to.target, e);
+        const s = new THREE.Spherical(
+          Math.exp(Math.log(from.radius) + (Math.log(to.sph.radius) - Math.log(from.radius)) * e),
+          from.phi + (to.sph.phi - from.phi) * e,
+          from.theta + dTheta * e,
+        );
+        this.camera.position.setFromSpherical(s).add(c.target);
+        if (t < 1) raf = requestAnimationFrame(step);
+        else done(true);
+      };
+      raf = requestAnimationFrame(step);
+    });
+  }
+
+  /** Al entrar a un lugar desde este modelo: la cámara se acerca a su nombre. */
+  flyTo(placeId, ms = 1000) {
+    const link = this.labels?.find((l) => l.place === placeId);
+    if (!link) return Promise.resolve(false);
+    const sph = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target));
+    sph.radius *= 0.22;
+    sph.phi = Math.max(this.controls.minPolarAngle + 0.03, Math.max(0.35, sph.phi * 0.8));
+    return this.travel({ target: link.pos.clone(), sph, autoRotate: false }, ms, (t) => t * t * (3 - 2 * t));
+  }
+
+  /** La llegada: bajando desde lo alto, o alejándose desde el lugar del que se vuelve. */
+  arrive(arrival) {
+    const home = new THREE.Spherical().setFromVector3(this.home.clone().sub(this.model.target));
+    const link = arrival.focus && this.labels.find((l) => l.place === arrival.focus);
+    const c = this.controls;
+    if (link) {
+      c.target.copy(link.pos);
+      this.camera.position.setFromSpherical(new THREE.Spherical(home.radius * 0.22, home.phi, home.theta)).add(link.pos);
+    } else {
+      const far = arrival.from === 'space' ? 2.8 : 1.9;
+      this.camera.position.setFromSpherical(new THREE.Spherical(home.radius * far, Math.max(c.minPolarAngle + 0.03, home.phi * 0.35), home.theta - 0.9)).add(this.model.target);
+    }
+    const outQuart = (t) => 1 - Math.pow(1 - t, 4);
+    this.travel({ target: this.model.target.clone(), sph: home }, link ? 1500 : arrival.from === 'space' ? 2200 : 1700, outQuart);
   }
 
   /** Posición inicial de la cámara: dirección del modelo, a la distancia en la que entra entero en el espacio libre. */
@@ -201,6 +287,7 @@ export class Scene3D {
 
   /** Acercar (`in`), alejar (`out`) o volver al encuadre inicial (`reset`). */
   zoom(kind) {
+    this.tween?.cancel();
     const c = this.controls;
     this.controls.autoRotate = false;
     const from = this.camera.position.clone();
