@@ -105,6 +105,32 @@ Todo lo aleatorio usa semillas: el mismo código produce siempre el mismo mapa.
 
 Los colores salen del tema (`js/content/themes.js`): cada elemento lleva una clase (`land`, `mtn`, `road`…) y `css/styles.css` lo pinta con los colores del tema.
 
+### Terreno con sentido geográfico (`js/art/terrain.js`)
+
+En vez de tierra de un solo color, un mapa puede pintar zonas: cada una con
+su color y su textura. El mar se aclara junto a las costas y puede tener
+mares propios. Roshar es el ejemplo (`ZONES`, `SEA` y `TERRAIN` en
+`js/content/roshar/roshar.js`):
+
+```js
+const ZONES = [
+  { name: 'Shinovar', pts: [[192, 300], …], color: '#3c6c31', tex: 'forest' },
+  { name: 'Llanuras Quebradas', pts: AREA.llanuras, color: '#75684e', tex: 'plateau' },
+];
+```
+
+- Texturas: `rock`, `grass`, `forest`, `sand`, `ice`, `mountain`, `plateau`.
+- Las zonas se funden en los bordes, así que alcanza con un polígono
+  aproximado. Las últimas de la lista pisan a las primeras: las montañas van
+  al final.
+- La tierra que no cae en ninguna zona usa `base`.
+- La imagen se pinta una vez, por partes y sin trabar la pantalla, y queda
+  guardada. Mientras tanto se ve la tierra lisa. `prepaint()` la empieza de
+  antemano.
+- Con terreno pintado conviene un tema con `halo` (por ejemplo
+  `THEMES.rosharTerrain`): les pone un borde oscuro a los nombres para que se
+  lean sobre cualquier color.
+
 ### Textos que no se pisan
 
 Cuando dos textos del mapa se tocan, el menos importante se oculta y vuelve a aparecer al acercar. El orden de importancia es: título, nombres de los puntos clicables, avisos (`lbl-alert`), regiones, mares, pueblos, textos chicos (`lbl-small`) y notas (`lbl-note`).

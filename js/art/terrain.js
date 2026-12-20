@@ -1,0 +1,308 @@
+/**
+ * Terreno pintado para los mapas: cada zona tiene su color y su textura
+ * (roca, pasto, arena, hielo, montaña, mesetas con grietas) y el mar cambia
+ * de color con la profundidad. Se pinta una vez en un canvas y se pone en
+ * el mapa como imagen; costas, relieve y nombres siguen siendo vectores.
+ *
+ *   terrain({
+ *     key,                       nombre para guardar el resultado (se pinta una sola vez)
+ *     width, height,             tamaño del dibujo (1000 × 640)
+ *     land: [d, …],              caminos SVG de la tierra (continentes e islas)
+ *     base: { color, tex },      la tierra que no cae en ninguna zona
+ *     zones: [{ pts | d, color, tex }],  zonas; las últimas pisan a las primeras
+ *     sea: { deep, shelf, zones: [{ pts, color }] },  mar profundo, plataforma junto a la costa y mares especiales
+ *     lakes: [{ d, color }],
+ *   })
+ *
+ * Texturas: 'rock' (manchas y grietas), 'grass' (pasto con matorrales),
+ * 'forest' (pasto con bosques), 'sand' (seco, con ondas), 'ice' (escarcha
+ * en vetas), 'mountain' (roca con relieve marcado), 'plateau' (mesetas
+ * cortadas por abismos).
+ */
+import { rng } from './random.js';
+
+const TEX = ['rock', 'grass', 'forest', 'sand', 'ice', 'mountain', 'plateau'];
+const cache = new Map();
+
+const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const smoothstep = (e0, e1, x) => {
+  const t = clamp01((x - e0) / (e1 - e0));
+  return t * t * (3 - 2 * t);
+};
+
+/** Ruido de valor 2D, rápido, en [0, 1]. */
+function noise2(seed) {
+  const r = rng(seed);
+  const N = 256;
+  const g = new Float32Array(N * N);
+  for (let i = 0; i < g.length; i++) g[i] = r();
+  return (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const x0 = xi & 255, y0 = yi & 255, x1 = (x0 + 1) & 255, y1 = (y0 + 1) & 255;
+    const a = g[y0 * N + x0], b = g[y0 * N + x1], c = g[y1 * N + x0], d = g[y1 * N + x1];
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+}
+function fbm2(n, x, y, oct) {
+  let s = 0, a = 0.5, f = 1, norm = 0;
+  for (let i = 0; i < oct; i++) {
+    s += a * n(x * f, y * f);
+    norm += a;
+    a *= 0.5;
+    f *= 2.03;
+  }
+  return s / norm;
+}
+
+function canvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+function shape(z) {
+  if (z.d) return new Path2D(z.d);
+  const p = new Path2D();
+  z.pts.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+  p.closePath();
+  return p;
+}
+
+/** Desenfoque de caja sobre los canales RGB, en tres pasadas (se parece a uno gaussiano). */
+function boxBlur(c, r) {
+  if (r < 1) return;
+  const ctx = c.getContext('2d');
+  const w = c.width, h = c.height;
+  const img = ctx.getImageData(0, 0, w, h);
+  const a = img.data;
+  const tmp = new Float32Array(w * h * 3);
+  const src = new Float32Array(w * h * 3);
+  for (let i = 0, j = 0; i < a.length; i += 4, j += 3) { src[j] = a[i]; src[j + 1] = a[i + 1]; src[j + 2] = a[i + 2]; }
+  const pass = (from, to, horiz) => {
+    const n = horiz ? w : h, m = horiz ? h : w, span = 2 * r + 1;
+    for (let line = 0; line < m; line++) {
+      const at = (k) => 3 * (horiz ? line * w + Math.min(n - 1, Math.max(0, k)) : Math.min(n - 1, Math.max(0, k)) * w + line);
+      for (let ch = 0; ch < 3; ch++) {
+        let s = 0;
+        for (let k = -r; k <= r; k++) s += from[at(k) + ch];
+        for (let k = 0; k < n; k++) {
+          to[at(k) + ch] = s / span;
+          s += from[at(k + r + 1) + ch] - from[at(k - r) + ch];
+        }
+      }
+    }
+  };
+  for (let p = 0; p < 3; p++) {
+    pass(src, tmp, true);
+    pass(tmp, src, false);
+  }
+  for (let i = 0, j = 0; i < a.length; i += 4, j += 3) { a[i] = src[j]; a[i + 1] = src[j + 1]; a[i + 2] = src[j + 2]; }
+  ctx.putImageData(img, 0, 0);
+}
+
+/**
+ * Pinta en baja resolución (un píxel cada `res` unidades del mapa) y lo
+ * desenfoca `blur` unidades: así las zonas se funden en vez de cortar en seco.
+ */
+function soft(W, H, res, blur, paint) {
+  const lw = Math.max(8, Math.round(W / res)), lh = Math.max(8, Math.round(H / res));
+  const low = canvas(lw, lh);
+  const lc = low.getContext('2d', { willReadFrequently: true });
+  lc.scale(lw / W, lh / H);
+  paint(lc);
+  boxBlur(low, Math.round(blur / res / 1.7));
+  return low;
+}
+
+/**
+ * Devuelve el <image> del terreno. La primera vez se pinta por partes, sin
+ * trabar la pantalla: mientras tanto se ve la tierra lisa y la imagen aparece
+ * con un fundido cuando está lista. Después queda guardada.
+ */
+export function terrain(opts) {
+  const { key, width: W = 1000, height: H = 640 } = opts;
+  const ready = done.get(key);
+  if (!ready) prepaint(opts);
+  return `<image class="terrain${ready ? '' : ' painting'}" data-terrain="${key}"${ready ? ` href="${ready}"` : ''} x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/>`;
+}
+
+/** Empieza a pintar un terreno de antemano (por ejemplo al acercarse al planeta). */
+export function prepaint(opts) {
+  if (done.has(opts.key)) return Promise.resolve(done.get(opts.key));
+  if (!cache.has(opts.key)) {
+    cache.set(opts.key, paint(opts).then((url) => {
+      done.set(opts.key, url);
+      for (const im of document.querySelectorAll(`image[data-terrain="${opts.key}"]`)) {
+        im.setAttribute('href', url);
+        requestAnimationFrame(() => im.classList.remove('painting'));
+      }
+      return url;
+    }));
+  }
+  return cache.get(opts.key);
+}
+const done = new Map();
+
+const pause = () => new Promise((r) => setTimeout(r, 0));
+
+async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terreno', land = [], base, zones = [], sea, lakes = [] }) {
+  await pause();
+  const CW = Math.round(W * scale), CH = Math.round(H * scale);
+  const out = canvas(CW, CH);
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  const landPaths = land.map((d) => new Path2D(d));
+  const clip = new Path2D();
+  for (const p of landPaths) clip.addPath(p);
+
+  // 1. Mar: profundo, más claro junto a las costas y en los mares especiales.
+  const seaLow = soft(W, H, 4, 34, (c) => {
+    c.fillStyle = sea.deep;
+    c.fillRect(0, 0, W, H);
+    for (const z of sea.zones ?? []) {
+      c.fillStyle = z.color;
+      c.fill(shape(z));
+    }
+    c.lineJoin = 'round';
+    c.strokeStyle = sea.shelf;
+    for (const [w, a] of [[46, 0.35], [26, 0.55], [12, 0.8]]) {
+      c.globalAlpha = a;
+      c.lineWidth = w;
+      for (const p of landPaths) c.stroke(p);
+    }
+    c.globalAlpha = 1;
+  });
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(seaLow, 0, 0, CW, CH);
+
+  // 2. Tierra: color de cada zona, fundido; encima, los lagos.
+  const colorLow = soft(W, H, 4, 22, (c) => {
+    c.fillStyle = base.color;
+    c.fillRect(0, 0, W, H);
+    for (const z of zones) {
+      c.fillStyle = z.color;
+      c.fill(shape(z));
+    }
+  });
+  ctx.save();
+  ctx.scale(scale, scale);
+  ctx.save();
+  ctx.clip(clip);
+  ctx.drawImage(colorLow, 0, 0, W, H);
+  ctx.restore();
+  for (const l of lakes) {
+    ctx.fillStyle = l.color;
+    ctx.fill(new Path2D(l.d));
+  }
+  ctx.restore();
+
+  // 3. Máscara de tierra (sin lagos) y peso de cada textura, también fundidos.
+  const mask = canvas(CW, CH);
+  const mc = mask.getContext('2d', { willReadFrequently: true });
+  mc.scale(scale, scale);
+  mc.fillStyle = '#fff';
+  mc.fill(clip);
+  mc.fillStyle = '#000';
+  for (const l of lakes) mc.fill(new Path2D(l.d));
+  const landA = mc.getImageData(0, 0, CW, CH).data;
+
+  const LW = Math.round(W / 4), LH = Math.round(H / 4);
+  const weights = TEX.map((t) => {
+    const low = soft(W, H, 4, 14, (c) => {
+      c.fillStyle = base.tex === t ? '#fff' : '#000';
+      c.fillRect(0, 0, W, H);
+      for (const z of zones) {
+        c.fillStyle = z.tex === t ? '#fff' : '#000';
+        c.fill(shape(z));
+      }
+    });
+    const d = low.getContext('2d').getImageData(0, 0, LW, LH).data;
+    const arr = new Float32Array(LW * LH);
+    for (let i = 0; i < arr.length; i++) arr[i] = d[i * 4] / 255;
+    return arr;
+  });
+  const sample = (arr, x, y) => {
+    const fx = (x / W) * LW - 0.5, fy = (y / H) * LH - 0.5;
+    const x0 = Math.max(0, Math.min(LW - 1, Math.floor(fx))), y0 = Math.max(0, Math.min(LH - 1, Math.floor(fy)));
+    const x1 = Math.min(LW - 1, x0 + 1), y1 = Math.min(LH - 1, y0 + 1);
+    const u = clamp01(fx - x0), v = clamp01(fy - y0);
+    const a = arr[y0 * LW + x0], b = arr[y0 * LW + x1], c = arr[y1 * LW + x0], d = arr[y1 * LW + x1];
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+
+  // 4. Textura, píxel por píxel, de a tandas de filas para no trabar la pantalla.
+  const img = ctx.getImageData(0, 0, CW, CH);
+  const px = img.data;
+  const nA = noise2(`${seed}:a`), nB = noise2(`${seed}:b`), nC = noise2(`${seed}:c`), nD = noise2(`${seed}:d`), nE = noise2(`${seed}:e`);
+  const [wRock, wGrass, wForest, wSand, wIce, wMount, wPlat] = weights;
+  let t0 = performance.now();
+  for (let j = 0; j < CH; j++) {
+    if (performance.now() - t0 > 12) {
+      await pause();
+      t0 = performance.now();
+    }
+    const y = (j + 0.5) / scale;
+    for (let i = 0; i < CW; i++) {
+      const x = (i + 0.5) / scale;
+      const k = (j * CW + i) * 4;
+      const landW = landA[k] / 255;
+      const grain = nE(x * 1.7, y * 1.7) - 0.5;
+      let f;
+      let tint = 0; // > 0 aclara hacia el blanco (escarcha, cumbres)
+      if (landW > 0.01) {
+        // relieve: luz desde el noroeste
+        const relief = (fbm2(nA, x / 22, y / 22, 4) - fbm2(nA, (x + 1.2) / 22, (y + 1.2) / 22, 4)) * 9;
+        const mott = fbm2(nB, x / 9, y / 9, 3);
+        const r = sample(wRock, x, y), g = sample(wGrass, x, y), fo = sample(wForest, x, y);
+        const s = sample(wSand, x, y), ic = sample(wIce, x, y), m = sample(wMount, x, y), pl = sample(wPlat, x, y);
+        const tot = r + g + fo + s + ic + m + pl || 1;
+        let sum = 0;
+        // roca: manchas y grietas
+        if (r > 0.01) {
+          const crack = 1 - smoothstep(0, 0.022, Math.abs(fbm2(nC, x / 26, y / 26, 3) - 0.5));
+          sum += r * (0.8 + 0.4 * mott + relief * 0.9 + grain * 0.14 - crack * 0.3);
+        }
+        const fGrass = 0.86 + 0.3 * mott + relief * 0.4 + grain * 0.2;
+        if (g > 0.01) sum += g * fGrass;
+        // bosque: manchas oscuras de árboles sobre el pasto
+        if (fo > 0.01) sum += fo * fGrass * (1 - smoothstep(0.52, 0.6, fbm2(nD, x / 14, y / 14, 3)) * 0.38);
+        // arena: ondas de dunas
+        if (s > 0.01) sum += s * (0.9 + 0.18 * mott + relief * 0.35 + 0.05 * Math.sin((x + y * 0.4) * 0.9 + mott * 6) + grain * 0.1);
+        // hielo: vetas de escarcha
+        if (ic > 0.01) {
+          const streak = fbm2(nD, x / 40, y / 7, 3);
+          sum += ic * (0.92 + 0.22 * streak + relief * 0.3 + grain * 0.08);
+          tint += ic * (0.12 + streak * 0.1);
+        }
+        // montaña: crestas marcadas y cumbres claras
+        if (m > 0.01) {
+          const ridge = 1 - Math.abs(fbm2(nA, x / 10, y / 10, 4) * 2 - 1);
+          sum += m * (0.72 + 0.5 * ridge + relief * 1.6 + grain * 0.12);
+          tint += m * smoothstep(0.78, 0.95, ridge) * 0.35;
+        }
+        // mesetas: cortadas por abismos
+        if (pl > 0.01) {
+          const chasm = 1 - smoothstep(0.004, 0.03, Math.abs(fbm2(nC, x / 11, y / 11, 3) - 0.5));
+          sum += pl * (0.86 + 0.28 * mott + relief * 0.5 + grain * 0.1) * (1 - chasm * 0.62);
+        }
+        f = sum / tot;
+        tint /= tot;
+        if (landW < 0.99) {
+          f = f * landW + (1 - landW) * (0.94 + 0.12 * fbm2(nB, x / 30, y / 30, 3));
+          tint *= landW;
+        }
+      } else {
+        // agua: olas suaves
+        f = 0.93 + 0.12 * fbm2(nB, x / 30, y / 30, 3) + grain * 0.03;
+      }
+      for (let c = 0; c < 3; c++) {
+        const v = px[k + c] * f;
+        px[k + c] = v + (235 - v) * tint;
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.88));
+  return URL.createObjectURL(blob);
+}

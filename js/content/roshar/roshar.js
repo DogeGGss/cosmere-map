@@ -3,6 +3,7 @@ import {
   rng, coast, trail, circlePts, landmass, regionLabel, seaLabel, label, townDot,
   mountainChain, mountains, hills, graticule, compass, cartouche, frame,
 } from '../../art/svg.js';
+import { terrain, prepaint } from '../../art/terrain.js';
 
 /*
  * Mapa de Roshar. La forma del continente y la ubicación de naciones y
@@ -51,6 +52,15 @@ export const AREA = {
 };
 const areaPath = (pts, seed) => coast(pts, { seed, depth: 2, amount: 0.06 });
 
+/* Costas ya trazadas (se usan para la textura del terreno y para las líneas de costa). */
+const COAST = {
+  roshar: coast(OUTLINE, { seed: 'roshar', depth: 3, amount: 0.07 }),
+  thaylenah: coast(THAYLENAH, { seed: 'thaylenah', depth: 3, amount: 0.12 }),
+  aimia: coast(AIMIA, { seed: 'aimia', depth: 3, amount: 0.18 }),
+  lagopuro: coast(LAGOPURO, { seed: 'lagopuro', depth: 2, amount: 0.12 }),
+  rathalas: coast(circlePts(748, 404, 12, 6, 8, 0.6), { seed: 'rathalas', depth: 2, amount: 0.2 }),
+};
+
 /* Las altas tormentas soplan desde el Origen, en el este, hacia el oeste. */
 function storms() {
   const r = rng('altas-tormentas');
@@ -64,20 +74,85 @@ function storms() {
   return `<g>${out}</g>`;
 }
 
-/* Arco de islas: las Islas Reshi al norte y las de la costa este. */
-function islands() {
+/* Arco de islas: las Islas Reshi al norte, las de la costa este y las del suroeste. */
+const ISLANDS = (() => {
   const r = rng('islas');
   const spots = [
     ...[[512, 112], [540, 104], [572, 118], [604, 126], [636, 134], [664, 148], [690, 160], [716, 172], [742, 182], [470, 120], [446, 140], [500, 140], [560, 150], [620, 160], [680, 182], [398, 128], [372, 112]],
     ...[[880, 222], [902, 240], [928, 262], [946, 300], [930, 410], [936, 440]],
     ...[[226, 478], [246, 482], [270, 480]],
   ];
-  return spots
-    .map(([x, y], i) => {
-      const s = 5 + r() * 9;
-      return `<path class="land" d="${coast(circlePts(x, y, s * 1.6, s * 0.7, 7, r() * 0.6), { seed: `isla${i}`, depth: 2, amount: 0.25 })}"/>`;
-    })
-    .join('');
+  return spots.map(([x, y], i) => {
+    const s = 5 + r() * 9;
+    return coast(circlePts(x, y, s * 1.6, s * 0.7, 7, r() * 0.6), { seed: `isla${i}`, depth: 2, amount: 0.25 });
+  });
+})();
+
+/*
+ * Geografía. Las altas tormentas llegan desde el Origen (este) cargadas de
+ * crem y pierden fuerza hacia el oeste: el este es roca pelada, el centro
+ * piedra con campos de brotes de roca, y el oeste tiene más tierra y plantas,
+ * hasta Shinovar, protegida por las Montañas Brumosas, donde hay pasto y
+ * árboles. Al sur, las Tierras Heladas son frías y pálidas; Azir y sus
+ * vecinos (Makabak) son tierras cálidas y secas.
+ */
+const ZONES = [
+  // oeste: más vida cuanto más lejos del Origen
+  { name: 'Iri', pts: AREA.iri, color: '#56603e', tex: 'grass' },
+  { name: 'Rira', pts: [[316, 146], [440, 168], [444, 214], [300, 232], [298, 184]], color: '#5b6247', tex: 'grass' },
+  { name: 'Costa del Mar Reshi', pts: [[294, 238], [546, 232], [552, 290], [500, 302], [420, 300], [330, 304], [286, 292]], color: '#4f6a42', tex: 'grass' },
+  { name: 'Makabak', pts: [[262, 300], [420, 316], [446, 356], [432, 424], [380, 452], [300, 452], [262, 420], [258, 340]], color: '#7c6644', tex: 'sand' },
+  { name: 'Liafor y Steen', pts: [[204, 428], [262, 424], [300, 448], [298, 472], [214, 470]], color: '#5d6b42', tex: 'grass' },
+  { name: 'Tukar y Emul', pts: [[334, 446], [430, 420], [470, 440], [452, 502], [334, 502]], color: '#7e5b3d', tex: 'sand' },
+  { name: 'Marat', pts: AREA.marat, color: '#6f6a44', tex: 'grass' },
+  { name: 'Shinovar', pts: [[192, 300], [200, 262], [224, 258], [236, 282], [244, 322], [254, 362], [258, 404], [238, 432], [212, 442], [194, 404]], color: '#3c6c31', tex: 'forest' },
+  // centro y este: piedra
+  { name: 'Tu Bayla y Bavland', pts: [[476, 300], [560, 282], [580, 420], [522, 444], [470, 420]], color: '#625a40', tex: 'rock' },
+  { name: 'Jah Keved', pts: AREA.jahKeved, color: '#5f5844', tex: 'rock' },
+  { name: 'Herdaz', pts: AREA.herdaz, color: '#5a5448', tex: 'rock' },
+  { name: 'Alezkar', pts: AREA.alezkar, color: '#615645', tex: 'rock' },
+  { name: 'Colinas Irreclamadas', pts: [[818, 228], [892, 258], [908, 330], [884, 420], [832, 414], [810, 330]], color: '#54504a', tex: 'rock' },
+  { name: 'Costa del Origen', pts: [[884, 196], [970, 196], [970, 570], [856, 548], [892, 446], [908, 330]], color: '#4a4947', tex: 'rock' },
+  { name: 'Llanuras Quebradas', pts: [[792, 416], [834, 408], [864, 428], [866, 462], [834, 476], [800, 470], [786, 446]], color: '#75684e', tex: 'plateau' },
+  // sur
+  { name: 'Tierras Heladas', pts: [[556, 470], [600, 452], [700, 466], [800, 468], [884, 486], [864, 552], [700, 520], [556, 494]], color: '#717c80', tex: 'ice' },
+  { name: 'Thaylenah', pts: THAYLENAH, color: '#5c5a4f', tex: 'rock' },
+  { name: 'Aimia', pts: AIMIA, color: '#4f4541', tex: 'rock' },
+  { name: 'Islas Reshi', pts: [[350, 90], [770, 140], [770, 200], [350, 152]], color: '#4b6e44', tex: 'grass' },
+  // montañas
+  { name: 'Montañas Brumosas', pts: [[224, 206], [248, 204], [254, 290], [268, 366], [250, 374], [232, 302], [220, 240]], color: '#6b6c62', tex: 'mountain' },
+  { name: 'Montañas de Urithiru', pts: [[396, 352], [512, 362], [516, 394], [400, 386]], color: '#76736d', tex: 'mountain' },
+  { name: 'Picos Comecuernos', pts: [[654, 290], [678, 290], [682, 394], [654, 394]], color: '#74716b', tex: 'mountain' },
+];
+
+const SEA = {
+  deep: '#0a2135',
+  shelf: '#1b5a76',
+  zones: [
+    { name: 'Mar Reshi, cálido y poco profundo', pts: [[300, 90], [790, 140], [790, 236], [296, 250]], color: '#17616f' },
+    { name: 'Mar de Tarat', pts: [[530, 420], [690, 420], [690, 470], [530, 470]], color: '#195468' },
+  ],
+};
+
+const TERRAIN = {
+  key: 'roshar',
+  seed: 'roshar-terreno',
+  land: [COAST.roshar, COAST.thaylenah, COAST.aimia, ...ISLANDS],
+  base: { color: '#5c5245', tex: 'rock' },
+  zones: ZONES,
+  sea: SEA,
+  lakes: [
+    { d: COAST.lagopuro, color: '#3a9a9a' },
+    { d: COAST.rathalas, color: '#2b6878' },
+  ],
+};
+// Se pinta de antemano, en un momento libre, para que el mapa ya esté listo al entrar.
+(window.requestIdleCallback ?? ((fn) => setTimeout(fn, 1500)))(() => prepaint(TERRAIN), { timeout: 4000 });
+
+function terrainLayer() {
+  // la tierra lisa queda debajo, por si la textura todavía se está pintando
+  const flat = [COAST.roshar, COAST.thaylenah, COAST.aimia, ...ISLANDS].map((d) => `<path class="land-plain" d="${d}"/>`).join('');
+  return flat + terrain(TERRAIN);
 }
 
 function borders() {
@@ -99,14 +174,13 @@ function occupation(zones) {
 
 function art({ occupied = [] } = {}) {
   return [
+    terrainLayer(),
     graticule(1000, 640),
     storms(),
-    landmass(coast(OUTLINE, { seed: 'roshar', depth: 3, amount: 0.07 })),
-    landmass(coast(THAYLENAH, { seed: 'thaylenah', depth: 3, amount: 0.12 })),
-    landmass(coast(AIMIA, { seed: 'aimia', depth: 3, amount: 0.18 })),
-    islands(),
-    `<path class="water" d="${coast(LAGOPURO, { seed: 'lagopuro', depth: 2, amount: 0.12 })}"/>`,
-    `<path class="water" d="${coast(circlePts(748, 404, 12, 6, 8, 0.6), { seed: 'rathalas', depth: 2, amount: 0.2 })}"/>`,
+    ...[COAST.roshar, COAST.thaylenah, COAST.aimia].map((d) => landmass(d, 'land-edge')),
+    ISLANDS.map((d) => `<path class="land-edge" d="${d}"/>`).join(''),
+    `<path class="water-edge" d="${COAST.lagopuro}"/>`,
+    `<path class="water-edge" d="${COAST.rathalas}"/>`,
     occupation(occupied),
     borders(),
 
@@ -205,7 +279,7 @@ const HOTSPOTS = [
   { place: 'ciudad-thaylen', x: 579, y: 518, labelPos: 'left' },
 ];
 
-const base = { width: 1000, height: 640, maxZoom: 6, theme: THEMES.roshar, hotspots: HOTSPOTS };
+const base = { width: 1000, height: 640, maxZoom: 6, theme: THEMES.rosharTerrain, hotspots: HOTSPOTS };
 
 export default {
   id: 'roshar',

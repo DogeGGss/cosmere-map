@@ -234,6 +234,12 @@ body.panel-open { --inset-r: 372px; }
 .map-svg .mtn-shade { fill: var(--ink); opacity: 0.5; }
 .map-svg .hill { fill: none; stroke: var(--label); stroke-opacity: 0.35; stroke-width: 1; }
 .map-svg .lbl { fill: var(--label); font-family: var(--font-title); }
+/* Mapas con terreno pintado: las letras llevan un borde oscuro para leerse sobre cualquier color. */
+.map-svg .lbl { paint-order: stroke; stroke: var(--halo, none); stroke-width: 2.6px; stroke-linejoin: round; }
+.map-svg .terrain { pointer-events: none; transition: opacity 0.6s ease; }
+.map-svg .terrain.painting { opacity: 0; }
+.map-svg .land-edge { fill: none; stroke: var(--ink); stroke-opacity: 0.75; stroke-width: 1.4; stroke-linejoin: round; }
+.map-svg .water-edge { fill: none; stroke: var(--water); stroke-opacity: 0.8; stroke-width: 0.9; }
 .map-svg text { transition: opacity 0.25s ease; }
 .map-svg text.lbl-hidden { opacity: 0; }
 .map-svg .lbl-region { opacity: 0.72; }

@@ -12,6 +12,13 @@ export const THEMES = {
     sea: '#061820', sea2: '#0c2a36', land: '#16272a', land2: '#223a3b', ink: '#060c0e',
     accent: '#7fe3ff', label: '#efe3c4', muted: '#8fb3b8', water: '#2f7d99', plant: '#4f8a6a',
   },
+  // Roshar con terreno pintado: los colores de tierra y mar salen de js/art/terrain.js;
+  // éstos son para el relieve dibujado encima y los textos (halo: borde oscuro de las letras).
+  rosharTerrain: {
+    sea: '#0a2135', sea2: '#1a4a60', land: '#5c5245', land2: '#7a7262', ink: '#14110c',
+    accent: '#9fe8ff', label: '#f6edd4', muted: '#e2d8bd', water: '#5fc0d0', plant: '#4f8a6a',
+    halo: 'rgba(18, 14, 9, 0.82)',
+  },
   rosharOccupied: {
     sea: '#0d0a1a', sea2: '#1a1430', land: '#1b1a26', land2: '#2a2638', ink: '#07060c',
     accent: '#b48cff', label: '#ece2f6', muted: '#a397b8', water: '#4d4a8a', plant: '#4a4a6a',
