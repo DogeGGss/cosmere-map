@@ -142,6 +142,7 @@ const TERRAIN = {
     { pts: [[330, 40], [880, 40], [880, 600], [330, 600]], color: '#7d7058', tex: 'rock' },
     { pts: [[780, 60], [1000, 60], [1000, 580], [780, 580]], color: '#706b63', tex: 'rock' },
   ],
+  relief: [{ blob: [60, 330, 50, 290], height: 0.3 }],
   sea: { deep: '#0a2135', shelf: '#1b5a76' },
   lakes: [{ d: CHASM, color: '#1a1611' }],
   islands: [...MESAS, TORRE_D, circleD(C.x, C.y, 15)],
@@ -151,7 +152,6 @@ function art({ era = 'guerra' } = {}) {
   const narakLabel = { oyentes: 'Narak · ciudad de los oyentes', guerra: 'Narak · bastión parshendi', tormenta: 'Narak · Puerta Juramentada' }[era];
   return [
     ground(TERRAIN),
-    hills(60, 330, { count: 14, spreadX: 40, spreadY: 280, seed: 'll-colinas' }),
     `<path class="river" d="${trail([[180, -10], [200, 120], [186, 250], [206, 380], [190, 520], [210, 650]], { seed: 'vandonas' })}"/>`,
     label(166, 300, 'Río Vandonas', { cls: 'lbl lbl-small', size: 11, rotate: -88 }),
     `<path class="chasm-edge" d="${CHASM}"/>`,

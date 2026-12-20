@@ -89,6 +89,7 @@ const TERRAIN = {
     { d: reuleaux(), color: '#59544c', tex: 'rock' },
     { pts: circlePts(PALACE.x, PALACE.y, PALACE.r * 1.4, PALACE.r * 1.05, 12), color: '#7a7060', tex: 'rock' },
   ],
+  relief: [{ blob: [110, 120, 90, 80], height: 0.35 }, { blob: [890, 540, 90, 80], height: 0.35 }],
   sea: { deep: '#0a2135', shelf: '#1b5a76' },
 };
 
@@ -109,8 +110,6 @@ function art({ occupied = false } = {}) {
 
   return [
     ground(TERRAIN),
-    hills(110, 120, { count: 14, spreadX: 80, spreadY: 70, seed: 'kh-h1' }),
-    hills(890, 540, { count: 14, spreadX: 80, spreadY: 70, seed: 'kh-h2' }),
     `<path class="river" d="${trail([[1010, 70], [880, 110], [790, 90], [740, 40], [700, -10]], { seed: 'kh-rio' })}"/>`,
     label(860, 90, 'Río Corredor del Viento', { cls: 'lbl lbl-small', size: 12, rotate: -8 }),
     scatter('kh-casas', 1300, inside, { w: [4, 9], h: [4, 8], rot: 30, box: [C.x - R, C.y - R, C.x + R, C.y + R] }),

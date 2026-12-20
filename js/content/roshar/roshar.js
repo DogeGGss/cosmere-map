@@ -1,7 +1,7 @@
 import { THEMES } from '../themes.js';
 import {
   rng, coast, jagged, trail, circlePts, landmass, regionLabel, seaLabel, label, townDot,
-  mountainChain, mountains, hills, graticule, compass, cartouche, frame,
+  graticule, compass, cartouche, frame,
 } from '../../art/svg.js';
 import { ground, prepaint } from '../../art/terrain.js';
 
@@ -136,13 +136,27 @@ const SEA = {
 
 const BASE = { color: '#5c5245', tex: 'rock' };
 
+/* Relieve: cordilleras (chain) y macizos o colinas (blob). height 1 = montaña alta. */
+const RELIEF = [
+  { chain: [[236, 210], [234, 250], [238, 290], [246, 330], [258, 368]], width: 24, height: 1.1 }, // Montañas Brumosas
+  { chain: [[282, 156], [272, 190]], width: 16, height: 0.8 }, // montes de Iri
+  { chain: [[400, 368], [440, 360], [476, 366], [508, 380]], width: 26, height: 1.25 }, // montañas de Urithiru
+  { chain: [[664, 296], [666, 330], [662, 360], [668, 388]], width: 20, height: 1 }, // Picos Comecuernos
+  { blob: [842, 380, 30, 60], height: 0.7 }, // Colinas Irreclamadas, al sur
+  { blob: [826, 300, 34, 44], height: 0.35 },
+  { blob: [760, 472, 62, 18], height: 0.25 }, // Tierras Heladas
+  { blob: [620, 528, 46, 12], height: 0.55 }, // Thaylenah
+  { blob: [104, 384, 26, 40], height: 0.45 }, // Aimia
+  { blob: [570, 300, 50, 40], height: 0.22 }, // colinas de Jah Keved
+];
+
 /**
  * Terreno de Roshar para un mapa que muestra una parte del mundo (Alezkar,
  * por ejemplo): `T` pasa un punto del mapa de Roshar al otro mapa.
  */
-export function rosharGround(key, T, land, { lakes = [], islands = [] } = {}) {
+export function rosharGround(key, T, land, { lakes = [], islands = [], relief = [] } = {}) {
   const move = (z) => ({ ...z, pts: z.pts.map(T) });
-  return ground({ key, seed: 'roshar-terreno', land, base: BASE, zones: ZONES.map(move), sea: { ...SEA, zones: SEA.zones.map(move) }, lakes, islands });
+  return ground({ key, seed: 'roshar-terreno', land, base: BASE, zones: ZONES.map(move), sea: { ...SEA, zones: SEA.zones.map(move) }, lakes, islands, relief });
 }
 
 const TERRAIN = {
@@ -152,6 +166,7 @@ const TERRAIN = {
   base: BASE,
   zones: ZONES,
   sea: SEA,
+  relief: RELIEF,
   lakes: [
     { d: COAST.lagopuro, color: '#3a9a9a' },
     { d: COAST.rathalas, color: '#2b6878' },
@@ -218,14 +233,7 @@ function art({ occupied = [] } = {}) {
     occupation(occupied),
     borders(),
 
-    // relieve
-    mountainChain([[236, 214], [234, 250], [238, 290], [246, 330], [258, 364]], { seed: 'brumosas', size: 9, step: 13 }),
-    mountainChain([[280, 160], [272, 186]], { seed: 'iri-n', size: 7, step: 12 }),
-    mountainChain([[404, 366], [440, 360], [476, 366], [506, 378]], { seed: 'ur', size: 9, step: 14 }),
-    mountainChain([[664, 300], [666, 330], [662, 360], [668, 384]], { seed: 'comecuernos', size: 10, step: 13 }),
-    mountains(842, 380, { count: 14, spreadX: 26, spreadY: 56, seed: 'irreclamadas', size: 7 }),
-    hills(820, 300, { count: 10, spreadX: 30, spreadY: 40, seed: 'irr-colinas' }),
-    hills(760, 470, { count: 10, spreadX: 60, spreadY: 18, seed: 'heladas' }),
+    // (el relieve va pintado en el terreno: ver RELIEF)
 
     // océanos y mares
     seaLabel(500, 66, 'Profundidades del Norte', { size: 16, spacing: 4 }),

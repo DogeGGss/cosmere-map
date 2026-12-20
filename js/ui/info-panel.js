@@ -1,4 +1,5 @@
-import { momentsOf, getMoment, momentInfo } from '../core/timeline.js';
+import { momentsOf, getMoment, momentInfo, activeTimeline } from '../core/timeline.js';
+import { DEFAULT_TIMELINE } from '../content/timeline.js';
 import { resolve, hasMap, momentsWhereExists, visibleHotspots, spaceChildren } from '../core/registry.js';
 import { esc } from '../art/svg.js';
 
@@ -33,12 +34,14 @@ export function createInfoPanel(el, { onNavigate, onSetMoment }) {
   return {
     render(place) {
       const cur = getMoment();
+      // en el espacio no hay época: sólo dentro de un mundo con línea del tiempo
+      const timed = activeTimeline() !== DEFAULT_TIMELINE;
       const where = new Set(momentsWhereExists(place.id));
       const links = place.exists ? childLinks(place) : [];
       body.innerHTML =
         `<p class="ip-kind">${esc(KIND[place.kind] ?? '')}</p>` +
         `<h2 class="ip-name">${esc(place.name)}</h2>` +
-        `<p class="ip-era">${esc(momentInfo().label)}</p>` +
+        (timed ? `<p class="ip-era">${esc(momentInfo().label)}</p>` : '') +
         (place.exists
           ? `<p class="ip-summary">${esc(place.summary ?? '')}</p>`
           : `<p class="ip-summary ip-warn">No existe en esta época.</p>`) +
@@ -49,12 +52,12 @@ export function createInfoPanel(el, { onNavigate, onSetMoment }) {
               .join('')}</div>`
           : '') +
         (place.books?.length ? `<h3>Libros</h3><div class="ip-books">${place.books.map((b) => `<span class="chip">${esc(b)}</span>`).join('')}</div>` : '') +
-        `<h3>En la línea del tiempo</h3><div class="ip-moments">${momentsOf()
+        (timed ? `<h3>En la línea del tiempo</h3><div class="ip-moments">${momentsOf()
           .map(
             (m) =>
               `<button type="button" class="chip${m.id === cur ? ' active' : ''}${where.has(m.id) ? '' : ' absent'}" data-moment="${esc(m.id)}" title="${where.has(m.id) ? esc(m.label) : 'No existe en esta época'}">${esc(m.short)}</button>`,
           )
-          .join('')}</div>`;
+          .join('')}</div>` : '');
     },
   };
 }

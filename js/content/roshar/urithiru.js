@@ -92,6 +92,7 @@ const TERRAIN = {
     { pts: [[640, 520], [1040, 520], [1040, 600], [660, 600]], color: '#6e6d69', tex: 'mountain' },
     { pts: [[-40, 140], [90, 140], [90, 500], [-40, 500]], color: '#67645e', tex: 'mountain' },
   ],
+  relief: [{ blob: [140, 10, 330, 95], height: 1.2 }, { blob: [140, 630, 330, 95], height: 1.2 }, { blob: [840, 20, 200, 85], height: 1.3 }, { blob: [840, 620, 200, 85], height: 1.3 }, { blob: [-10, 320, 70, 260], height: 1 }],
   sea: { deep: '#8e9db0', shelf: '#b9c5d3' },
 };
 
@@ -121,11 +122,6 @@ function art({ inhabited = false, occupied = false } = {}) {
     ground(TERRAIN),
     clouds,
     `<path class="land-edge" d="${LAND_D}"/>`,
-    mountains(110, 60, { count: 14, spreadX: 260, spreadY: 26, seed: 'ur-n', size: 20 }),
-    mountains(110, 590, { count: 14, spreadX: 260, spreadY: 26, seed: 'ur-s', size: 20 }),
-    mountains(830, 70, { count: 8, spreadX: 150, spreadY: 22, seed: 'ur-ne', size: 22 }),
-    mountains(830, 570, { count: 8, spreadX: 150, spreadY: 22, seed: 'ur-se', size: 22 }),
-    mountains(30, 320, { count: 6, spreadX: 18, spreadY: 150, seed: 'ur-o', size: 18 }),
 
     // la meseta de las Puertas y el camino a la torre
     `<path class="court" d="${coast(circlePts(PLAZA.x, PLAZA.y, PLAZA.r - 34, (PLAZA.r - 34) * 0.92, 16), { seed: 'ur-plaza', depth: 1, amount: 0.03 })}"/>`,

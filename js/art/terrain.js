@@ -13,6 +13,8 @@
  *     sea: { deep, shelf, zones: [{ pts, color }] },  mar profundo, plataforma junto a la costa y mares especiales
  *     lakes: [{ d, color }],      lagos (o abismos: cualquier hueco en la tierra)
  *     islands: [d, …],           tierra dentro de los lagos
+ *     relief: [{ chain: [[x, y], …], width, height } | { blob: [cx, cy, rx, ry], height }]
+ *                                cordilleras y macizos (height 1 = montaña alta, 0.3 = colinas)
  *   })
  *
  * Texturas: 'rock' (manchas y grietas), 'grass' (pasto con matorrales), 'fields' (parcelas de cultivo),
@@ -159,7 +161,7 @@ const done = new Map();
 
 const pause = () => new Promise((r) => setTimeout(r, 0));
 
-async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terreno', land = [], base, zones = [], sea, lakes = [], islands = [] }) {
+async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terreno', land = [], base, zones = [], sea, lakes = [], islands = [], relief = [] }) {
   await pause();
   const CW = Math.round(W * scale), CH = Math.round(H * scale);
   const out = canvas(CW, CH);
@@ -254,10 +256,66 @@ async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terr
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   };
 
+  // 3b. Relieve: un mapa de alturas suave hecho con las cordilleras y los
+  //     macizos; encima, crestas y valles de ruido, iluminados desde el noroeste.
+  // las alturas van a más resolución que las zonas: el sombreado depende de sus pendientes
+  const HW = Math.round(W / 2), HH = Math.round(H / 2);
+  const sampleH = (arr, x, y) => {
+    const fx = (x / W) * HW - 0.5, fy = (y / H) * HH - 0.5;
+    const x0 = Math.max(0, Math.min(HW - 1, Math.floor(fx))), y0 = Math.max(0, Math.min(HH - 1, Math.floor(fy)));
+    const x1 = Math.min(HW - 1, x0 + 1), y1 = Math.min(HH - 1, y0 + 1);
+    const u = clamp01(fx - x0), v = clamp01(fy - y0);
+    const a = arr[y0 * HW + x0], b = arr[y0 * HW + x1], c = arr[y1 * HW + x0], d = arr[y1 * HW + x1];
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+  let heights = null;
+  if (relief.length) {
+    heights = new Float32Array(HW * HH);
+    relief.forEach((it, n) => {
+      const c = canvas(HW, HH);
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.scale(HW / W, HH / H);
+      g.fillStyle = g.strokeStyle = '#fff';
+      g.lineCap = g.lineJoin = 'round';
+      let blur;
+      if (it.chain) {
+        const pts = roughen(it.chain, { seed: `${seed}:cordillera${n}`, depth: 3, amount: 0.1, closed: false });
+        g.lineWidth = it.width * 0.5;
+        g.beginPath();
+        pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+        g.stroke();
+        blur = it.width * 0.42;
+      } else {
+        const [cx, cy, rx, ry] = it.blob;
+        g.beginPath();
+        g.ellipse(cx, cy, rx * 0.8, ry * 0.8, 0, 0, Math.PI * 2);
+        g.fill();
+        blur = Math.min(rx, ry) * 0.55;
+      }
+      boxBlur(c, Math.max(1, Math.round(blur / 2 / 1.7)));
+      const d = g.getImageData(0, 0, HW, HH).data;
+      const hgt = it.height ?? 1;
+      for (let i = 0; i < heights.length; i++) heights[i] += (d[i * 4] / 255) * hgt;
+    });
+  }
+
   // 4. Textura, píxel por píxel, de a tandas de filas para no trabar la pantalla.
   const img = ctx.getImageData(0, 0, CW, CH);
   const px = img.data;
   const nA = noise2(`${seed}:a`), nB = noise2(`${seed}:b`), nC = noise2(`${seed}:c`), nD = noise2(`${seed}:d`), nE = noise2(`${seed}:e`);
+  const nR = noise2(`${seed}:relieve`);
+  // Escala del relieve: macizos anchos (en un mapa de cerca) llevan crestas y valles más grandes.
+  const span = relief.length ? relief.reduce((s, it) => s + (it.chain ? it.width : Math.min(it.blob[2], it.blob[3])), 0) / relief.length : 20;
+  const rk = Math.max(1, Math.min(3.2, span / 22));
+  /** Altura en un punto: la base suave (con el borde deformado) por crestas afiladas (ruido «ridged»). */
+  const elevation = (x, y) => {
+    const qx = x + (fbm2(nA, x / (34 * rk), y / (34 * rk), 2) - 0.5) * 16 * rk, qy = y + (fbm2(nC, x / (34 * rk), y / (34 * rk), 2) - 0.5) * 16 * rk;
+    const hb = sampleH(heights, qx, qy);
+    if (hb < 0.004) return hb * 0.35; // al pie: casi llano, sin cortes bruscos
+    const wx = x + (fbm2(nB, x / (30 * rk), y / (30 * rk), 2) - 0.5) * 14 * rk, wy = y + (fbm2(nD, x / (30 * rk), y / (30 * rk), 2) - 0.5) * 14 * rk;
+    const ridged = 1 - Math.abs(fbm2(nR, wx / (11 * rk), wy / (11 * rk), 4) * 2 - 1);
+    return hb * (0.35 + 0.8 * ridged * ridged);
+  };
   const [wRock, wGrass, wForest, wSand, wIce, wMount, wPlat, wFields] = weights;
   const cellValue = (a, b) => {
     let h = Math.imul(a, 374761393) + Math.imul(b, 668265263);
@@ -325,6 +383,15 @@ async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terr
         }
         f = sum / tot;
         tint /= tot;
+        // montañas y colinas: sombreado de luz y sombra, y nieve en lo más alto
+        if (heights) {
+          const e = elevation(x, y);
+          if (e > 0.0005) {
+            const lit = (e - elevation(x - 1.4 * rk, y - 1.4 * rk)) * 7;
+            f *= 1 + Math.max(-0.62, Math.min(0.5, lit)) + (e - 0.3) * 0.1;
+            tint += smoothstep(0.85, 1.25, e) * 0.5;
+          }
+        }
         if (landW < 0.99) {
           f = f * landW + (1 - landW) * (0.94 + 0.12 * fbm2(nB, x / 30, y / 30, 3));
           tint *= landW;

@@ -39,7 +39,8 @@ export function watchLayout() {
       body.style.setProperty(k, px);
       changed = true;
     };
-    set('--tl-space', tl.height ? H - tl.top + GAP : 0);
+    // sin línea del tiempo (en el espacio), el panel del celular queda apoyado abajo
+    set('--tl-space', tl.height ? H - tl.top + GAP : GAP + 4);
     set('--inset-t', t);
     set('--inset-r', r);
     set('--inset-b', b);

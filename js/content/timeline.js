@@ -6,9 +6,10 @@
  * refieren a los momentos de SU mundo por `id` (en `states`, `lifespan` y en
  * los puntos del mapa).
  *
- * `cosmere` es la línea general que se ve en el espacio. Cada uno de sus
- * momentos dice en qué momento queda cada mundo (`worlds`), así los planetas
- * cambian juntos. La cronología entre mundos es aproximada.
+ * `cosmere` es la línea general: no se muestra (en el espacio no hay barra,
+ * cada mundo conserva su propio momento), pero queda como referencia de qué
+ * épocas de cada mundo coinciden (`worlds`). La cronología entre mundos es
+ * aproximada.
  *
  * El orden de cada arreglo ES el orden cronológico.
  */

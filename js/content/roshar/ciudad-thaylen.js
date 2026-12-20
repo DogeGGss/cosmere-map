@@ -89,6 +89,7 @@ const TERRAIN = {
     { pts: [[120, 540], [1000, 520], [1000, 640], [120, 640]], color: '#6e6a62', tex: 'mountain' },
     { pts: [[700, 70], [880, 70], [880, 170], [700, 170]], color: '#7a7568', tex: 'mountain' },
   ],
+  relief: [{ chain: [[200, 560], [400, 590], [600, 570], [800, 590], [960, 560]], width: 70, height: 1.2 }, { blob: [950, 300, 45, 210], height: 1 }],
   sea: { deep: '#0a2135', shelf: '#1b5a76' },
 };
 
@@ -100,8 +101,6 @@ function art({ ruined = false } = {}) {
     landmass(COAST, 'land-edge'),
     seaLabel(70, 200, 'Estrecho', { size: 15 }),
     seaLabel(250, 70, 'Mar', { size: 15 }),
-    mountainChain([[200, 560], [400, 590], [600, 570], [800, 590], [960, 560]], { seed: 'th-s', size: 16, step: 24 }),
-    mountains(950, 300, { count: 9, spreadX: 30, spreadY: 200, seed: 'th-e', size: 14 }),
     ruined
       ? scatter('th-ruinas', 70, inField, { cls: 'ruin', w: [6, 14], h: [5, 10] })
       : scatter('th-almacenes', 260, inField, { w: [6, 12], h: [5, 9] }),

@@ -6,7 +6,7 @@ Todo el contenido vive en `js/content/`. El motor no sabe nada del Cosmere: lee 
 
 Cada mundo tiene **su propia** línea del tiempo: lo que pasa en Scadrial no mueve el reloj de Roshar. Hay tres:
 
-- `cosmere`: la línea global, la que se ve en el espacio.
+- `cosmere`: la línea global. No se muestra: en el espacio (el Cosmere y los sistemas) no hay barra del tiempo y cada mundo conserva su momento. Sólo sirve para saber qué épocas de cada mundo coinciden (`worlds`).
 - `roshar`: Era de la Soledad, Guerra de la Venganza, Tormenta Eterna, Ritmo de la guerra.
 - `scadrial`: Imperio Final, Era 2, El metal perdido.
 
@@ -95,7 +95,7 @@ El nombre va debajo del punto; con `labelPos` puede ir arriba (`'above'`), a la 
 |---|---|
 | `coast(puntos)` + `landmass(d)` | Una masa de tierra con costa irregular y brillo |
 | `trail(puntos)` | Ríos, caminos y fronteras |
-| `mountains`, `mountainChain`, `hills`, `volcano` | Relieve |
+| `mountains`, `mountainChain`, `hills`, `volcano` | Relieve grabado (trazos de ladera), para mapas sin terreno pintado |
 | `scatter`, `speckle` | Edificios, ceniza, vegetación |
 | `label`, `regionLabel`, `seaLabel`, `townDot` | Textos y pueblos |
 | `compass`, `cartouche`, `frame`, `graticule` | Rosa de los vientos, título, marco, retícula |
@@ -135,6 +135,21 @@ const ZONES = [
   aproximado. Las últimas de la lista pisan a las primeras: las montañas van
   al final.
 - La tierra que no cae en ninguna zona usa `base`.
+- Relieve: `relief` es una lista de cordilleras y macizos. Se pinta como un
+  mapa sombreado, con luz desde el noroeste y nieve en las cumbres; no se
+  dibujan montañas de perfil.
+
+  ```js
+  relief: [
+    { chain: [[236, 210], [234, 250], [258, 368]], width: 24, height: 1.1 }, // cordillera
+    { blob: [842, 380, 30, 60], height: 0.3 }, // macizo o colinas: centro y radios
+  ],
+  ```
+
+  `height` 1 es montaña alta (con nieve desde 0,85); 0,2–0,4 son colinas.
+  En mapas sin terreno pintado (Scadrial), `mountains`, `mountainChain`,
+  `hills` y `volcano` dibujan el relieve grabado: trazos cortos que bajan
+  por las laderas, más gruesos del lado en sombra.
 - La imagen se pinta una vez, por partes y sin trabar la pantalla, y queda
   guardada. Mientras tanto se ve la tierra lisa. `prepaint()` la empieza de
   antemano.

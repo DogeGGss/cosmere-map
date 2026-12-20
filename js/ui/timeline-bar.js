@@ -1,9 +1,11 @@
+import { DEFAULT_TIMELINE } from '../content/timeline.js';
 import { momentsOf, getMoment, momentInfo, order, timelineName, activeTimeline } from '../core/timeline.js';
 import { esc } from '../art/svg.js';
 
 /**
  * Barra inferior para viajar en el tiempo. Muestra la línea del mundo en el
- * que se está (o la general, en el espacio). También responde a ← y →.
+ * que se está; en el espacio (el Cosmere y los sistemas) no aparece: cada mundo
+ * tiene sus épocas y no hay un momento que valga para todos. Responde a ← y →.
  */
 export function createTimelineBar(el, { onChange }) {
   el.addEventListener('click', (e) => {
@@ -13,6 +15,7 @@ export function createTimelineBar(el, { onChange }) {
   window.addEventListener('keydown', (e) => {
     if (e.target.closest?.('input, textarea, [contenteditable]')) return;
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (el.hidden) return;
     const moments = momentsOf();
     const i = order(getMoment()) + (e.key === 'ArrowRight' ? 1 : -1);
     if (moments[i]) onChange(moments[i].id);
@@ -20,12 +23,17 @@ export function createTimelineBar(el, { onChange }) {
 
   return {
     render() {
+      el.hidden = activeTimeline() === DEFAULT_TIMELINE;
+      if (el.hidden) {
+        el.innerHTML = '';
+        return;
+      }
       const moments = momentsOf();
       const n = moments.length;
       const cur = order(getMoment());
       const m = momentInfo();
       const pct = n > 1 ? (cur / (n - 1)) * 100 : 0;
-      const scope = activeTimeline() === 'cosmere' ? 'Línea del tiempo del Cosmere' : `Línea del tiempo de ${timelineName()}`;
+      const scope = `Línea del tiempo de ${timelineName()}`;
       el.dataset.timeline = activeTimeline();
       el.innerHTML =
         `<div class="tl-head"><span class="tl-kicker">${esc(scope)}</span><span class="tl-name">${esc(m.label)}</span></div>` +

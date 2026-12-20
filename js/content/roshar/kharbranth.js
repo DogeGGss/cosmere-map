@@ -47,6 +47,7 @@ const TERRAIN = {
     { pts: [[700, 0], [1000, 0], [1000, 640], [810, 640], [800, 300]], color: '#6f6c66', tex: 'mountain' },
     { pts: [[380, 60], [620, 60], [620, 170], [380, 170]], color: '#7d7668', tex: 'rock' },
   ],
+  relief: [{ chain: [[120, 600], [140, 420], [190, 260], [300, 130], [420, 70]], width: 80, height: 1 }, { chain: [[880, 600], [860, 420], [810, 260], [700, 130], [580, 70]], width: 80, height: 1 }],
   sea: { deep: '#0a2135', shelf: '#1b5a76' },
   lakes: [{ d: BAY, color: '#1a5a6e' }],
 };
@@ -71,8 +72,6 @@ function art() {
   return [
     ground(TERRAIN),
     `<path class="land-edge" d="${BAY}"/>`,
-    mountainChain([[120, 600], [140, 420], [190, 260], [300, 130], [420, 70]], { seed: 'kh-o', size: 18, step: 22 }),
-    mountainChain([[880, 600], [860, 420], [810, 260], [700, 130], [580, 70]], { seed: 'kh-e', size: 18, step: 22 }),
     houses,
     ralinsa(),
     docks,

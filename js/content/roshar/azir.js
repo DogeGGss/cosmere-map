@@ -19,7 +19,14 @@ const ZONES = [
   { pts: [[180, 100], [640, 90], [660, 170], [200, 190]], color: '#76705f', tex: 'mountain' },
   { pts: [[240, 340], [370, 340], [360, 420], [250, 420]], color: '#7d6c52', tex: 'mountain' },
 ];
-const TERRAIN = { key: 'azir', seed: 'azir-terreno', land: [COAST], base: { color: '#7c6342', tex: 'sand' }, zones: ZONES, sea: { deep: '#0a2135', shelf: '#1b5a76' } };
+const TERRAIN = { key: 'azir', seed: 'azir-terreno', land: [COAST], base: { color: '#7c6342', tex: 'sand' }, zones: ZONES,
+  sea: { deep: '#0a2135', shelf: '#1b5a76' },
+  relief: [
+    { chain: [[220, 150], [360, 130], [500, 140], [620, 120]], width: 60, height: 1 },
+    { blob: [300, 380, 60, 40], height: 0.8 },
+    { blob: [860, 300, 100, 150], height: 0.3 },
+  ],
+};
 
 const border = (pts, seed) => {
   const d = jagged(pts, { seed, amount: 0.04, detail: 8, closed: false, bite: 0.18 });
@@ -33,9 +40,6 @@ function art() {
     landmass(COAST, 'land-edge'),
     border([[700, 70], [720, 260], [760, 420], [740, 640]], 'az-e'),
     border([[180, 560], [400, 545], [620, 575], [740, 560]], 'az-s'),
-    mountainChain([[220, 150], [360, 130], [500, 140], [620, 120]], { seed: 'az-n', size: 13, step: 20 }),
-    mountains(300, 380, { count: 7, spreadX: 50, spreadY: 30, seed: 'az-c', size: 10 }),
-    hills(860, 300, { count: 16, spreadX: 90, spreadY: 140, seed: 'az-h' }),
     `<path class="river-thin" d="${trail([[420, 160], [470, 300], [540, 420], [600, 500]], { seed: 'az-rio' })}"/>`,
     townDot(330, 260, ''),
     townDot(450, 330, ''),

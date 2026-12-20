@@ -90,6 +90,7 @@ const TERRAIN = {
     { pts: [[0, 0], [120, 0], [120, 640], [0, 640]], color: '#6e6b44', tex: 'grass' },
     { pts: [[CITY.x0 - 10, CITY.y0 - 10], [CITY.x1 + 10, CITY.y0 - 10], [CITY.x1 + 10, CITY.y1 + 10], [CITY.x0 - 10, CITY.y1 + 10]], color: '#8c7756', tex: 'rock' },
   ],
+  relief: [{ blob: [60, 320, 50, 240], height: 0.3 }, { blob: [940, 320, 50, 240], height: 0.3 }],
   sea: { deep: '#0a2135', shelf: '#1b5a76' },
 };
 
@@ -101,8 +102,6 @@ function art({ gateOpen = false } = {}) {
   }).join('');
   return [
     ground(TERRAIN),
-    hills(60, 320, { count: 12, spreadX: 40, spreadY: 220, seed: 'azm-o' }),
-    hills(940, 320, { count: 12, spreadX: 40, spreadY: 220, seed: 'azm-e' }),
     `<rect class="land-hi" x="${CITY.x0 - 8}" y="${CITY.y0 - 8}" width="${CITY.x1 - CITY.x0 + 16}" height="${CITY.y1 - CITY.y0 + 16}"/>`,
     `<path class="road" d="${streetGrid()}"/>`,
     blocks(),

@@ -137,63 +137,113 @@ export function townDot(x, y, text, { size = 12, dx = 0, dy = 16, anchor = 'midd
   return `<g class="town"><circle class="town-dot" cx="${fmt(x)}" cy="${fmt(y)}" r="3.2"/>${text ? label(x + dx, y + dy, text, { size, cls: 'lbl lbl-town', anchor }) : ''}</g>`;
 }
 
-function peak(x, y, s) {
-  return (
-    `<path class="mtn" d="M${fmt(x - s)},${fmt(y)} L${fmt(x - s * 0.08)},${fmt(y - s * 1.25)} L${fmt(x + s)},${fmt(y)}Z"/>` +
-    `<path class="mtn-shade" d="M${fmt(x - s * 0.08)},${fmt(y - s * 1.25)} L${fmt(x + s * 0.3)},${fmt(y)} L${fmt(x + s)},${fmt(y)}Z"/>`
-  );
+/*
+ * Relieve grabado (para los mapas sin terreno pintado): en vez de dibujar
+ * montañas de perfil, se marcan las laderas vistas desde arriba con trazos
+ * cortos que bajan desde las cumbres, como en los mapas antiguos. La luz
+ * viene del noroeste: del lado del sudeste los trazos son más gruesos y
+ * oscuros, y eso da la sensación de volumen.
+ */
+
+/** Trazos de una ladera, repartidos en dos caminos: lado iluminado y lado en sombra. */
+function hachure(strokes) {
+  let lit = '', dark = '';
+  for (const [x0, y0, x1, y1] of strokes) {
+    // dirección de la pendiente: hacia el sudeste, sombra
+    const shade = ((x1 - x0) + (y1 - y0)) / (Math.hypot(x1 - x0, y1 - y0) || 1);
+    const seg = `M${fmt(x0)},${fmt(y0)} L${fmt(x1)},${fmt(y1)} `;
+    if (shade > -0.2) dark += seg;
+    else lit += seg;
+  }
+  return `<path class="hach-dark" d="${dark}"/><path class="hach-lit" d="${lit}"/>`;
+}
+
+/** Cumbre vista desde arriba: trazos que bajan en todas direcciones. */
+function summitStrokes(x, y, s, r, out) {
+  const n = 12 + Math.round(s * 0.6);
+  const rot = r() * Math.PI;
+  for (let i = 0; i < n; i++) {
+    const a = rot + (i / n) * Math.PI * 2 + (r() - 0.5) * 0.15;
+    // laderas más largas hacia el sudeste: el macizo parece inclinado hacia la luz
+    const len = s * (0.75 + 0.35 * Math.cos(a - Math.PI / 4) + r() * 0.25);
+    const r0 = s * 0.16;
+    out.push([x + Math.cos(a) * r0, y + Math.sin(a) * r0, x + Math.cos(a) * (r0 + len), y + Math.sin(a) * (r0 + len)]);
+  }
 }
 
 /** Grupo de montañas alrededor de un punto. */
 export function mountains(cx, cy, { count = 7, spreadX = 60, spreadY = 25, size = 12, seed = 'mtn' } = {}) {
   const r = rng(seed);
-  const peaks = [];
+  const strokes = [];
   for (let i = 0; i < count; i++) {
-    peaks.push([cx + (r() - 0.5) * 2 * spreadX, cy + (r() - 0.5) * 2 * spreadY, size * (0.7 + r() * 0.6)]);
+    summitStrokes(cx + (r() - 0.5) * 2 * spreadX, cy + (r() - 0.5) * 2 * spreadY, size * (0.7 + r() * 0.6), r, strokes);
   }
-  peaks.sort((a, b) => a[1] - b[1]);
-  return `<g class="mtns">${peaks.map(([x, y, s]) => peak(x, y, s)).join('')}</g>`;
+  return `<g class="mtns">${hachure(strokes)}</g>`;
 }
 
-/** Cordillera a lo largo de una línea. */
-export function mountainChain(points, { step = 16, size = 11, seed = 'chain', jitter = 8, closed = false } = {}) {
+/** Cordillera a lo largo de una línea: una cresta con laderas a los dos lados. */
+export function mountainChain(points, { size = 11, seed = 'chain', closed = false } = {}) {
   const r = rng(seed);
-  const peaks = [];
-  const pts = closed ? [...points, points[0]] : points;
+  const pts = roughen(closed ? [...points, points[0]] : points, { seed, depth: 3, amount: 0.08, closed: false });
+  const strokes = [];
+  const gap = Math.max(2.2, size * 0.32);
+  let crest = '';
   for (let i = 0; i < pts.length - 1; i++) {
     const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
-    const len = Math.hypot(bx - ax, by - ay);
-    const n = Math.max(1, Math.round(len / step));
-    for (let k = 0; k < n; k++) {
-      const t = k / n;
-      peaks.push([
-        ax + (bx - ax) * t + (r() - 0.5) * jitter,
-        ay + (by - ay) * t + (r() - 0.5) * jitter,
-        size * (0.65 + r() * 0.7),
-      ]);
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    const nx = -(by - ay) / len, ny = (bx - ax) / len;
+    crest += `${i ? 'L' : 'M'}${fmt(ax)},${fmt(ay)} `;
+    for (let d = r() * gap; d < len; d += gap * (0.6 + r() * 0.8)) {
+      const t = d / len;
+      const x = ax + (bx - ax) * t, y = ay + (by - ay) * t;
+      // la altura de la cresta sube y baja: picos y collados
+      const h = size * (0.55 + 0.55 * Math.abs(Math.sin((i + t) * 1.7 + r() * 0.4)) + r() * 0.25);
+      for (const side of [1, -1]) {
+        if (r() < 0.12) continue;
+        // del lado en sombra (sudeste) la ladera se ve más larga
+        const toShade = (nx + ny) * side > 0;
+        const l = h * (toShade ? 1 : 0.62) * (0.55 + r() * 0.75);
+        const x0 = x + nx * side * 1.2, y0 = y + ny * side * 1.2;
+        const bend = (r() - 0.5) * l * 0.5;
+        strokes.push([x0, y0, x0 + nx * side * l - ny * bend, y0 + ny * side * l + nx * bend]);
+      }
     }
   }
-  peaks.sort((a, b) => a[1] - b[1]);
-  return `<g class="mtns">${peaks.map(([x, y, s]) => peak(x, y, s)).join('')}</g>`;
+  const last = pts[pts.length - 1];
+  crest += `L${fmt(last[0])},${fmt(last[1])}`;
+  return `<g class="mtns">${hachure(strokes)}<path class="crest" d="${crest}"/></g>`;
 }
 
-/** Colinas suaves. */
+/** Colinas suaves: pocas laderas cortas y claras. */
 export function hills(cx, cy, { count = 10, spreadX = 60, spreadY = 30, size = 7, seed = 'hills' } = {}) {
   const r = rng(seed);
-  let d = '';
+  const strokes = [];
   for (let i = 0; i < count; i++) {
-    const x = cx + (r() - 0.5) * 2 * spreadX, y = cy + (r() - 0.5) * 2 * spreadY, s = size * (0.7 + r() * 0.6);
-    d += `M${fmt(x - s)},${fmt(y)} Q${fmt(x)},${fmt(y - s * 1.1)} ${fmt(x + s)},${fmt(y)} `;
+    const x = cx + (r() - 0.5) * 2 * spreadX, y = cy + (r() - 0.5) * 2 * spreadY, s = size * (0.5 + r() * 0.4);
+    const n = 6;
+    for (let k = 0; k < n; k++) {
+      // sólo la ladera en sombra, en abanico: un relieve suave
+      const a = Math.PI / 4 + ((k / (n - 1)) - 0.5) * Math.PI * 0.9;
+      strokes.push([x + Math.cos(a) * s * 0.3, y + Math.sin(a) * s * 0.3, x + Math.cos(a) * s, y + Math.sin(a) * s]);
+    }
   }
-  return `<path class="hill" d="${d}"/>`;
+  return `<g class="hills">${hachure(strokes)}</g>`;
 }
 
-/** Volcán con humo (los Montes de Ceniza de Scadrial). */
+/** Volcán visto desde arriba: laderas en todas direcciones, el cráter y el humo. */
 export function volcano(x, y, s = 14) {
+  const r = rng(`volcan${Math.round(x)},${Math.round(y)}`);
+  const strokes = [];
+  const n = 22;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const r0 = s * 0.36, len = s * (0.75 + 0.3 * Math.cos(a - Math.PI / 4) + r() * 0.2);
+    strokes.push([x + Math.cos(a) * r0, y + Math.sin(a) * r0 * 0.9, x + Math.cos(a) * (r0 + len), y + Math.sin(a) * (r0 + len) * 0.9]);
+  }
   return (
-    `<g class="volcano"><path class="mtn" d="M${fmt(x - s)},${fmt(y)} L${fmt(x - s * 0.25)},${fmt(y - s * 1.1)} L${fmt(x + s * 0.25)},${fmt(y - s * 1.1)} L${fmt(x + s)},${fmt(y)}Z"/>` +
-    `<ellipse class="crater" cx="${fmt(x)}" cy="${fmt(y - s * 1.1)}" rx="${fmt(s * 0.26)}" ry="${fmt(s * 0.09)}"/>` +
-    `<path class="smoke" d="M${fmt(x)},${fmt(y - s * 1.2)} q-7,-10 0,-19 q7,-9 0,-18 q-6,-8 2,-15"/></g>`
+    `<g class="volcano">${hachure(strokes)}` +
+    `<ellipse class="crater" cx="${fmt(x)}" cy="${fmt(y)}" rx="${fmt(s * 0.34)}" ry="${fmt(s * 0.3)}"/>` +
+    `<path class="smoke" d="M${fmt(x)},${fmt(y - s * 0.2)} q-7,-10 0,-19 q7,-9 0,-18 q-6,-8 2,-15"/></g>`
   );
 }
 

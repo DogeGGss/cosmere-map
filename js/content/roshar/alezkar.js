@@ -21,6 +21,14 @@ const W = ([x, y]) => [(x - WIN.x) * WIN.s, (y - WIN.y) * WIN.s];
 /** Del mapa oficial de Alezkar (girado) a este mapa. */
 const O = ([x, y]) => W([0.18599 * x - 0.10469 * y + 767.524, 0.09819 * x + 0.20101 * y + 152.588]);
 
+/* Relieve: Montañas del Hacedor de Soles, Picos Comecuernos, Colinas Irreclamadas y Tierras Heladas. */
+const RELIEF = [
+  { chain: [[210, 826], [290, 780], [371, 739]].map(O), width: 34, height: 0.9 },
+  { chain: [[664, 290], [666, 330], [662, 360], [668, 392]].map(W), width: 50, height: 1.1 },
+  { blob: [...O([800, 700]), 80, 130], height: 0.7 },
+  { blob: [...O([760, 420]), 70, 100], height: 0.3 },
+  { blob: [...W([760, 476]), 100, 22], height: 0.25 },
+];
 const KHOLINAR = O([427, 577]);
 const LLANURAS = O([891, 1030]);
 
@@ -58,7 +66,7 @@ function art({ divided = false, occupied = false } = {}) {
   const spears = jagged(SEA_OF_SPEARS.map(O), { seed: 'lanzas', amount: 0.1, detail: 5, bite: 0.4 });
   const alezkar = coast(AREA.alezkar.map(W), { seed: 'alez-zona', depth: 2, amount: 0.04 });
   return [
-    rosharGround('alezkar', W, [land], { lakes: [{ d: spears, color: '#2b6878' }] }),
+    rosharGround('alezkar', W, [land], { lakes: [{ d: spears, color: '#2b6878' }], relief: RELIEF }),
     graticule(1000, 640),
     landmass(land, 'land-edge'),
     `<path class="water-edge" d="${spears}"/>`,
@@ -79,11 +87,6 @@ function art({ divided = false, occupied = false } = {}) {
     `<path class="road" d="${path([[510, 905], [700, 990], [891, 1030]].map(O), { seed: 'c-llanuras' })}"/>`,
 
     // relieve
-    mountainChain([[210, 826], [290, 780], [371, 739]].map(O), { seed: 'sunmaker', size: 11, step: 18 }),
-    mountainChain([[664, 290], [666, 330], [662, 360], [668, 392]].map(W), { seed: 'comecuernos', size: 13, step: 18 }),
-    mountains(...O([800, 700]), { count: 22, spreadX: 70, spreadY: 120, seed: 'irr-m', size: 9 }),
-    hills(...O([760, 420]), { count: 24, spreadX: 60, spreadY: 90, seed: 'irr-h' }),
-    hills(...W([760, 476]), { count: 16, spreadX: 90, spreadY: 16, seed: 'heladas' }),
     blades(),
 
     // mares
