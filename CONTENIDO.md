@@ -36,7 +36,7 @@ Cada lugar es un objeto. Ejemplo mínimo (una ciudad con mapa):
 export default {
   id: 'kholinar',          // único; también va en la dirección: #/kholinar
   parent: 'alezkar',       // dentro de qué lugar está
-  kind: 'ciudad',          // cosmos | planeta | region | ciudad | edificio
+  kind: 'ciudad',          // cosmos | sistema | planeta | region | ciudad | edificio
   view: 'map',
   name: 'Kholinar',
   summary: 'Texto corto…',
@@ -103,10 +103,43 @@ Todo lo aleatorio usa semillas: el mismo código produce siempre el mismo mapa.
 
 Los colores salen del tema (`js/content/themes.js`): cada elemento lleva una clase (`land`, `mtn`, `road`…) y `css/styles.css` lo pinta con los colores del tema.
 
-## 4. Un planeta nuevo
+## 4. El espacio: sistemas, planetas y lunas
 
-1. Agregalo a `bodies` en `js/content/cosmere.js` con su posición en el espacio.
-2. Definí su `globe` (colores, océanos, nubes…). Las opciones están explicadas al principio de `js/art/textures.js`.
+El espacio se arma en tres niveles: el Cosmere → un **sistema estelar** → un planeta.
+
+**Sistemas** (`js/content/sistemas.js`). Cada uno es un lugar con `kind: 'sistema'` y un campo `system`:
+
+```js
+system: {
+  position: [-308, -20, 260],                  // dónde está en el Cosmere (sale del mapa estelar oficial)
+  star: { name: 'Sol de Roshar', color: '#fff4e0', size: 5 },
+  belts: [{ inner: 33, outer: 38, type: 'asteroides' }],   // o 'cometas'
+  bodies: [
+    { place: 'roshar' },                       // un planeta que es un lugar (se puede entrar)
+    { name: 'Jes', type: 'gigante', orbit: 44, radius: 2.6, colors: ['#c8a070', '#f0d8b0'], moons: 3, rings: '#d8c8a0', note: '…' },
+  ],
+}
+```
+
+Los cuerpos menores (`type`: `rocoso`, `gigante`, `enano` o `estrella`) se ven pero no se puede entrar en ellos. `moons` puede ser un número (lunas sin nombre) o una lista con nombre.
+
+**Planetas.** El planeta (un lugar con `kind: 'planeta'` y `parent` igual al id del sistema) define cómo se ve en el espacio con `space`:
+
+```js
+space: { orbit: 20, radius: 1.8, tilt: 0.3, rings: '#ffb070',
+  moons: [{ name: 'Nomon', radius: 0.48, distance: 4.5, color: '#d8e8ff', note: 'Blanco azulada' }] },
+```
+
+Opciones especiales: `faceStar` (siempre mira a la estrella, como Taldain), `lunar` (las doce lunas de Lumar), `polar` en una luna (órbita polar), `planet: true` en una luna (un planeta gemelo, como UTol). `space` también puede cambiar en `states`: así Scadrial se acerca al sol en la Era del Imperio Final.
+
+Si un planeta no tiene línea del tiempo propia pero comparte la de un vecino, se indica con `timeline: 'roshar'` (Ashyn y Braize).
+
+**Decoración.** `decor` en `js/content/cosmere.js` agrega cosas que se ven pero no son lugares, como La Cicatriz.
+
+## 5. Un planeta nuevo
+
+1. Agregalo a la lista `bodies` de su sistema en `js/content/sistemas.js` (o creá el sistema).
+2. Definí su `globe` (colores, océanos, nubes…) y su `space`. Las opciones del globo están explicadas al principio de `js/art/textures.js`.
 3. Si todavía no tiene mapa, alcanza con sumarlo a `js/content/otros-mundos.js`. Cuando tenga mapa, conviene pasarlo a su propia carpeta, como `roshar/` o `scadrial/`.
 
 ## Fidelidad

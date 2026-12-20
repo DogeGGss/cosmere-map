@@ -160,3 +160,95 @@ export function glowTexture(size = 128) {
   ctx.fillRect(0, 0, size, size);
   return canvas;
 }
+
+/** Gigante gaseoso: bandas horizontales con remolinos suaves. */
+export function gasTexture(colors, seed = 'gas', W = 256, H = 128) {
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(W, H);
+  const n = makeNoise3(seed);
+  const cols = colors.map(hex);
+  for (let y = 0; y < H; y++) {
+    const lat = (0.5 - (y + 0.5) / H) * Math.PI;
+    const cl = Math.cos(lat), sl = Math.sin(lat);
+    for (let x = 0; x < W; x++) {
+      const lon = ((x + 0.5) / W) * Math.PI * 2;
+      const px = cl * Math.cos(lon), pz = cl * Math.sin(lon);
+      const warp = fbm(n, px * 2 + 3, sl * 2, pz * 2, 3) * 0.6;
+      const band = (Math.sin((sl + warp * 0.25) * 14) + 1) / 2;
+      const t = clamp01(band * 0.8 + fbm(n, px * 6, sl * 10, pz * 6, 2) * 0.3);
+      const f = t * (cols.length - 1);
+      const i0 = Math.min(cols.length - 2, Math.floor(f));
+      const col = mix(cols[i0], cols[i0 + 1], f - i0);
+      const i = (y * W + x) * 4;
+      img.data[i] = col[0];
+      img.data[i + 1] = col[1];
+      img.data[i + 2] = col[2];
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+/** Anillos planetarios: círculos concéntricos con huecos, sobre fondo transparente. */
+export function ringTexture(color, seed = 'anillo', size = 256, inner = 0.55) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  const n = makeNoise3(seed);
+  const [r, g, b] = hex(color);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const d = Math.hypot(x / size - 0.5, y / size - 0.5) * 2;
+      let a = 0;
+      if (d > inner && d < 1) {
+        const t = (d - inner) / (1 - inner);
+        a = (0.35 + fbm(n, t * 18, 0.5, 0.5, 3) * 0.8) * Math.sin(t * Math.PI) ** 0.6;
+        if (Math.abs(t - 0.62) < 0.03) a *= 0.15;
+      }
+      const i = (y * size + x) * 4;
+      img.data[i] = r;
+      img.data[i + 1] = g;
+      img.data[i + 2] = b;
+      img.data[i + 3] = clamp01(a) * 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+/** Superficie de una estrella: granulado brillante con manchas más oscuras. */
+export function starTexture(color, seed = 'estrella', W = 256, H = 128) {
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(W, H);
+  const n = makeNoise3(seed);
+  const base = hex(color);
+  const white = [255, 255, 255];
+  for (let y = 0; y < H; y++) {
+    const lat = (0.5 - (y + 0.5) / H) * Math.PI;
+    const cl = Math.cos(lat), sl = Math.sin(lat);
+    for (let x = 0; x < W; x++) {
+      const lon = ((x + 0.5) / W) * Math.PI * 2;
+      const px = cl * Math.cos(lon), pz = cl * Math.sin(lon);
+      const g = fbm(n, px * 9, sl * 9, pz * 9, 4);
+      const spots = fbm(n, px * 2.2 + 7, sl * 2.2, pz * 2.2, 3);
+      let col = mix(base, white, clamp01(0.25 + g * 0.7));
+      const dark = 0.72 + clamp01(spots * 1.4) * 0.28;
+      col = [col[0] * dark, col[1] * dark, col[2] * dark];
+      const i = (y * W + x) * 4;
+      img.data[i] = col[0];
+      img.data[i + 1] = col[1];
+      img.data[i + 2] = col[2];
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}

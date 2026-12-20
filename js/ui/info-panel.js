@@ -1,11 +1,11 @@
 import { momentsOf, getMoment, momentInfo } from '../core/timeline.js';
-import { resolve, hasMap, momentsWhereExists, visibleHotspots } from '../core/registry.js';
+import { resolve, hasMap, momentsWhereExists, visibleHotspots, spaceChildren } from '../core/registry.js';
 import { esc } from '../art/svg.js';
 
-const KIND = { cosmos: 'Universo', planeta: 'Planeta', region: 'Región', ciudad: 'Ciudad', edificio: 'Edificio' };
+const KIND = { cosmos: 'Universo', sistema: 'Sistema estelar', planeta: 'Planeta', region: 'Región', ciudad: 'Ciudad', edificio: 'Edificio' };
 
 function childLinks(place) {
-  const ids = place.view === 'cosmos' ? (place.bodies ?? []).map((b) => b.place) : visibleHotspots(place).map((h) => h.place);
+  const ids = place.view === 'cosmos' ? spaceChildren(place.id) : visibleHotspots(place).map((h) => h.place);
   return [...new Set(ids)].map((id) => resolve(id)).filter((p) => p?.exists);
 }
 

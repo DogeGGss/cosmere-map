@@ -25,6 +25,20 @@ export function ancestry(id) {
   return chain;
 }
 
+/** Lugares de un tipo, en el orden del índice. */
+export function placesOfKind(kind) {
+  return [...byId.values()].filter((p) => p.kind === kind);
+}
+
+/** Lugares que se ven dentro de la vista espacial de un lugar: los sistemas del Cosmere o los planetas de un sistema. */
+export function spaceChildren(id) {
+  const place = byId.get(id);
+  if (!place) return [];
+  if (place.kind === 'cosmos') return placesOfKind('sistema').map((p) => p.id);
+  if (place.kind === 'sistema') return (place.system?.bodies ?? []).filter((b) => b.place).map((b) => b.place);
+  return [];
+}
+
 export function planetOf(id) {
   return ancestry(id).find((p) => p.kind === 'planeta') ?? null;
 }
@@ -32,7 +46,8 @@ export function planetOf(id) {
 /** Línea del tiempo que rige a un lugar: la de su mundo, o la general. */
 export function timelineOf(id) {
   const planet = planetOf(id);
-  return planet && hasTimeline(planet.id) ? planet.id : DEFAULT_TIMELINE;
+  const tl = planet?.timeline ?? planet?.id; // un planeta puede usar la línea de un vecino (Ashyn y Braize, la de Roshar)
+  return tl && hasTimeline(tl) ? tl : DEFAULT_TIMELINE;
 }
 
 /**
@@ -95,8 +110,9 @@ function validate() {
         checkRange(h, `${place.id} → ${h.place}`, tl);
       }
     }
-    for (const b of place.bodies ?? []) {
-      if (!byId.has(b.place)) console.warn(`[cosmere] "${place.id}": cuerpo desconocido "${b.place}"`);
+    for (const b of place.system?.bodies ?? []) {
+      if (b.place && !byId.has(b.place)) console.warn(`[cosmere] "${place.id}": cuerpo desconocido "${b.place}"`);
+      if (b.place && byId.get(b.place)?.parent !== place.id) console.warn(`[cosmere] "${b.place}" está en "${place.id}" pero su padre es otro`);
     }
   }
 }

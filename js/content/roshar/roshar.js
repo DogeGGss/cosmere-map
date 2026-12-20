@@ -209,7 +209,16 @@ const base = { width: 1000, height: 640, maxZoom: 6, theme: THEMES.roshar, hotsp
 
 export default {
   id: 'roshar',
-  parent: 'cosmere',
+  parent: 'sistema-roshar',
+  space: {
+    orbit: 20,
+    radius: 1.8,
+    moons: [
+      { name: 'Salas', radius: 0.3, distance: 3.4, color: '#a47ce0', note: 'Violeta' },
+      { name: 'Nomon', radius: 0.48, distance: 4.5, color: '#d8e8ff', note: 'Blanco azulada, la mayor' },
+      { name: 'Mishim', radius: 0.24, distance: 5.6, color: '#7fd890', note: 'Verde, la más pequeña' },
+    ],
+  },
   kind: 'planeta',
   view: 'map',
   name: 'Roshar',

@@ -3,6 +3,7 @@
  * agregalo acá. Ver CONTENIDO.md para el formato completo.
  */
 import cosmere from './cosmere.js';
+import sistemas from './sistemas.js';
 import otrosMundos from './otros-mundos.js';
 
 import roshar from './roshar/roshar.js';
@@ -22,6 +23,7 @@ import elendel from './scadrial/elendel.js';
 
 export const PLACES = [
   cosmere,
+  ...sistemas,
   ...otrosMundos,
   roshar,
   alezkar,

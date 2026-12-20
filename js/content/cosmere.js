@@ -1,7 +1,7 @@
 /**
- * La raíz: la vista espacial. `bodies` dice qué planetas aparecen y dónde
- * (posición x, y, z en la escena 3D). El aspecto de cada planeta lo define
- * su propio archivo, en el campo `globe`.
+ * La raíz: la vista espacial. Los sistemas estelares están en sistemas.js;
+ * cada planeta dice en qué sistema está con `parent` y su órbita con `space`.
+ * `decor` son cosas que se ven en el espacio pero no se visitan.
  */
 export default {
   id: 'cosmere',
@@ -9,23 +9,19 @@ export default {
   view: 'cosmos',
   name: 'El Cosmere',
   summary:
-    'Un universo compartido. Hace miles de años, Adonalsium fue fragmentado en dieciséis Esquirlas; sus portadores se dispersaron por las estrellas y dieron forma a mundos muy distintos.',
+    'Un universo compartido. Hace miles de años, Adonalsium fue fragmentado en dieciséis Esquirlas; sus portadores se dispersaron por las estrellas y dieron forma a mundos muy distintos. Cada luz es un sistema estelar: entrá en uno para ver sus planetas y sus lunas.',
   facts: [
     'Tres Reinos: Físico, Cognitivo y Espiritual',
     'Dieciséis Esquirlas de Adonalsium',
+    'Las posiciones siguen el mapa estelar oficial del Cosmere',
     'Hoid, el viajero, aparece en casi todos los mundos',
   ],
-  bodies: [
-    { place: 'yolen', position: [0, 12, 0] },
-    { place: 'roshar', position: [60, -6, 30] },
-    { place: 'scadrial', position: [-60, 4, 32] },
-    { place: 'sel', position: [-28, -10, -62] },
-    { place: 'nalthis', position: [38, 8, -64] },
-    { place: 'taldain', position: [98, 6, -18] },
-    { place: 'threnody', position: [-100, -6, -18] },
-    { place: 'primero-del-sol', position: [-82, 18, -70] },
-    { place: 'lumar', position: [8, -12, 86] },
-    { place: 'komashi', position: [84, 14, 78] },
-    { place: 'canticle', position: [-70, 18, 96] },
+  decor: [
+    {
+      name: 'La Cicatriz',
+      tagline: 'Cúmulo de estrellas rojas',
+      position: [760, 120, -500],
+      note: 'También llamada Cinturón de Estrellas o la Cicatriz de Taln. Sus estrellas se ven rojas desde varios mundos.',
+    },
   ],
 };

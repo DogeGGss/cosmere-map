@@ -1,18 +1,36 @@
 /**
- * Vista espacial del Cosmere (Three.js): estrellas, nebulosas y los planetas.
- * Se puede girar arrastrando, acercar con la rueda y hacer clic en un planeta.
+ * Vista espacial del Cosmere (Three.js). Tres niveles:
+ *   - el Cosmere: cada sistema estelar es una luz con su nombre;
+ *   - un sistema: su estrella, las órbitas, los planetas, cinturones y lunas;
+ *   - un planeta: la cámara lo sigue en su órbita y se ven sus lunas.
+ * Se gira arrastrando, se acerca con la rueda y se elige con un clic.
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { planetTexture, nebulaTexture, glowTexture } from '../art/textures.js';
+import { planetTexture, nebulaTexture, glowTexture, gasTexture, ringTexture, starTexture } from '../art/textures.js';
 import { rng } from '../art/random.js';
 import { esc } from '../art/svg.js';
 
-const HOME_POS = new THREE.Vector3(0, 88, 250);
-const HOME_TARGET = new THREE.Vector3(0, 0, 0);
-const INTRO_POS = new THREE.Vector3(-140, 360, 940);
+const TAU = Math.PI * 2;
+const ORBIT_K = 0.9; // velocidad angular de una órbita = ORBIT_K / radio^1.5
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+const val = (v) => (typeof v === 'function' ? v() : v);
+
+function hash01(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 100000) / 100000;
+}
+
+const LUMAR_MOONS = [
+  ['Luna Esmeralda', '#2fbf71'], [null, '#8a8f98'], ['Luna Carmesí', '#d0313f'], [null, '#b0a0d0'],
+  ['Luna de Medianoche', '#3a3a7a'], [null, '#a0d0c0'], ['Luna Zafiro', '#3a7fe8'], [null, '#d0b090'],
+  ['Luna Rosa', '#f08ab8'], [null, '#9ab0c8'], ['Luna del Sol', '#f0c040'], [null, '#c8c0a0'],
+];
 
 const STAR_VERT = /* glsl */ `
   attribute float aSize;
@@ -26,7 +44,7 @@ const STAR_VERT = /* glsl */ `
     vColor = aColor;
     vTw = 0.68 + 0.32 * sin(uTime * (0.5 + aPhase * 0.8) + aPhase * 6.2831);
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = aSize * uScale * (900.0 / -mv.z);
+    gl_PointSize = aSize * uScale * (5400.0 / -mv.z);
     gl_Position = projectionMatrix * mv;
   }`;
 const STAR_FRAG = /* glsl */ `
@@ -82,18 +100,37 @@ function shellMaterial(frag, side, intensity) {
   });
 }
 
+function disposeTree(obj) {
+  obj.traverse((o) => {
+    o.geometry?.dispose();
+    const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    for (const m of mats) {
+      if (m.map && !m.map.userData?.shared) m.map.dispose();
+      m.dispose();
+    }
+  });
+}
+
 export class CosmosView {
   constructor({ canvas, labels, onSelect }) {
     this.canvas = canvas;
     this.labelsEl = labels;
     this.onSelect = onSelect;
+    this.systems = new Map();
     this.bodies = new Map();
+    this.decor = [];
+    this.level = 'cosmos';
+    this.focusSystemId = null;
+    this.focusId = null;
+    this.follow = null;
+    this.lastFollow = new THREE.Vector3();
+    this.homeTarget = new THREE.Vector3();
+    this.homePos = new THREE.Vector3(0, 950, 1350);
     this.active = true;
     this.visible = true;
     this.anim = null;
     this.hovered = null;
     this.labelHover = null;
-    this.focusId = null;
     this.time = 0;
     this.pointer = new THREE.Vector2(9, 9);
     this.pointerInside = false;
@@ -111,26 +148,26 @@ export class CosmosView {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#02030a');
-    this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 6000);
-    this.camera.position.copy(HOME_POS);
+    this.camera = new THREE.PerspectiveCamera(48, 1, 0.05, 40000);
+    this.camera.position.copy(this.homePos);
 
     const controls = (this.controls = new OrbitControls(this.camera, this.canvas));
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.enablePan = false;
     controls.rotateSpeed = 0.5;
-    controls.zoomSpeed = 0.7;
+    controls.zoomSpeed = 0.8;
     controls.autoRotate = true;
-    controls.autoRotateSpeed = 0.22;
-    this.setDistanceLimits(40, 420);
-    controls.target.copy(HOME_TARGET);
+    controls.autoRotateSpeed = 0.12;
+    this.setDistanceLimits(300, 3600);
 
-    this.scene.add(new THREE.AmbientLight('#8da2d8', 0.35));
-    const sun = new THREE.DirectionalLight('#fff3e2', 2.6);
-    sun.position.set(140, 70, 120);
-    this.scene.add(sun);
+    this.scene.add(new THREE.AmbientLight('#8da2d8', 0.16));
 
     this.glowTex = new THREE.CanvasTexture(glowTexture());
+    this.glowTex.userData.shared = true;
+    this.moonTex = new THREE.CanvasTexture(planetTexture({ seed: 'luna', sea: ['#5a5a5a', '#7a7a7a'], land: ['#8a8a8a', '#d0d0d0'], seaLevel: 0.38, freq: 3 }, 128, 64));
+    this.moonTex.colorSpace = THREE.SRGBColorSpace;
+    this.moonTex.userData.shared = true;
     progress(0.15);
     await nextFrame();
     this.buildStars();
@@ -151,6 +188,8 @@ export class CosmosView {
     this.controls.maxDistance = max;
   }
 
+  /* ---------- Fondo: estrellas lejanas y nebulosas ---------- */
+
   buildStars() {
     const r = rng('estrellas');
     const palette = ['#ffffff', '#cfe0ff', '#a9c6ff', '#ffe7c2', '#ffd1a1', '#ffc4d6'].map((c) => new THREE.Color(c));
@@ -160,7 +199,7 @@ export class CosmosView {
       const size = new Float32Array(count);
       const phase = new Float32Array(count);
       for (let i = 0; i < count; i++) {
-        const u = r() * 2 - 1, th = r() * Math.PI * 2;
+        const u = r() * 2 - 1, th = r() * TAU;
         const s = Math.sqrt(1 - u * u);
         const rad = rMin + r() * (rMax - rMin);
         pos.set([s * Math.cos(th) * rad, u * rad * 0.85, s * Math.sin(th) * rad], i * 3);
@@ -183,111 +222,361 @@ export class CosmosView {
         transparent: true,
         depthWrite: false,
       });
-      const pts = new THREE.Points(geo, mat);
-      this.scene.add(pts);
+      this.scene.add(new THREE.Points(geo, mat));
       return mat;
     };
-    this.starMats = [make(7000, 900, 1800, 1.2, 5.5), make(900, 120, 420, 0.25, 0.9)];
+    this.starMats = [make(9000, 7000, 12000, 1.2, 5.5), make(1600, 2400, 5200, 0.4, 1.4)];
   }
 
   buildNebulae() {
     const r = rng('nebulosas');
     const colors = ['#4b2a8a', '#1d5a7a', '#7a2a5e', '#2a3f8a', '#5a2a7a', '#1d6a66'];
-    this.nebulae = [];
     colors.forEach((color, i) => {
       const tex = new THREE.CanvasTexture(nebulaTexture(`neb${i}`, color));
-      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 });
-      const sprite = new THREE.Sprite(mat);
-      const th = r() * Math.PI * 2, ph = (r() - 0.5) * 1.2;
-      const dist = 950 + r() * 300;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
+      const th = r() * TAU, ph = (r() - 0.5) * 1.2;
+      const dist = 8000 + r() * 2000;
       sprite.position.set(Math.cos(th) * Math.cos(ph) * dist, Math.sin(ph) * dist * 0.6, Math.sin(th) * Math.cos(ph) * dist);
-      sprite.scale.setScalar(700 + r() * 700);
+      sprite.scale.setScalar(5000 + r() * 4000);
       sprite.material.rotation = r() * Math.PI;
       this.scene.add(sprite);
-      this.nebulae.push(sprite);
     });
   }
 
+  glowSprite(color, size, opacity) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity }));
+    s.scale.setScalar(size);
+    return s;
+  }
+
+  makeLabel(cls, id, clickable) {
+    const label = document.createElement(clickable ? 'button' : 'div');
+    if (clickable) {
+      label.type = 'button';
+      label.addEventListener('click', () => {
+        if (!this.anim) this.onSelect(id);
+      });
+      label.addEventListener('pointerenter', () => (this.labelHover = id));
+      label.addEventListener('pointerleave', () => (this.labelHover = null));
+    }
+    label.className = `cosmos-label ${cls}`;
+    this.labelsEl.appendChild(label);
+    return label;
+  }
+
+  /* ---------- Datos ---------- */
+
   /**
-   * Actualiza los planetas. Cada elemento: { id, name, tagline, position, globe, hasMap }.
-   * Sólo regenera la textura de los planetas cuyo `globe` cambió.
+   * Recibe { systems, bodies, decor } (ver main.js) y actualiza la escena.
+   * Sólo vuelve a pintar los cuerpos cuyos datos cambiaron.
    */
-  async setBodies(list, progress) {
+  async setUniverse({ systems, bodies, decor = [] }, progress) {
+    const sysSeen = new Set();
+    for (const s of systems) {
+      sysSeen.add(s.id);
+      let sys = this.systems.get(s.id);
+      if (!sys) {
+        sys = this.createSystem(s);
+        this.systems.set(s.id, sys);
+      }
+      sys.data = s;
+      sys.label.innerHTML = `<span class="cl-name">${esc(s.name)}</span><span class="cl-sub">${esc(s.tagline ?? '')}</span>`;
+    }
+    for (const [id, sys] of this.systems) {
+      if (sysSeen.has(id)) continue;
+      this.scene.remove(sys.group);
+      disposeTree(sys.group);
+      sys.label.remove();
+      sys.starLabel.remove();
+      this.systems.delete(id);
+    }
+
+    const orbitOf = new Map(bodies.map((b) => [b.id, b.orbit]));
     const seen = new Set();
-    for (let i = 0; i < list.length; i++) {
-      const b = list[i];
+    let i = 0;
+    for (const b of bodies) {
+      if (!this.systems.has(b.system)) continue;
       seen.add(b.id);
       let body = this.bodies.get(b.id);
       if (!body) {
         body = this.createBody(b);
         this.bodies.set(b.id, body);
       }
-      const sig = JSON.stringify(b.globe);
+      const sig = JSON.stringify(b);
       if (body.sig !== sig) {
-        this.applyGlobe(body, b.globe);
+        this.updateBody(body, b, orbitOf);
         body.sig = sig;
-        body.flash = 1;
         await nextFrame();
       }
-      body.group.position.set(...b.position);
-      body.hasMap = b.hasMap;
-      body.label.classList.toggle('ready', b.hasMap);
-      body.label.innerHTML = `<span class="cl-name">${esc(b.name)}</span><span class="cl-sub">${esc(b.tagline ?? (b.hasMap ? 'Explorar' : 'Próximamente'))}</span>`;
-      progress?.((i + 1) / list.length);
+      progress?.(++i / bodies.length);
     }
     for (const [id, body] of this.bodies) {
       if (seen.has(id)) continue;
-      this.scene.remove(body.group);
-      body.label.remove();
-      body.mesh.material.map?.dispose();
+      this.removeBody(body);
       this.bodies.delete(id);
     }
+
+    for (const sys of this.systems.values()) {
+      let ext = sys.data.star.size * 4;
+      for (const belt of sys.data.belts ?? []) ext = Math.max(ext, belt.outer);
+      for (const b of this.bodies.values()) if (b.data.system === sys.data.id) ext = Math.max(ext, b.data.orbit + b.radius * 2);
+      sys.extent = ext;
+      sys.light.distance = ext * 2.4 + 30;
+    }
+
+    const c = new THREE.Vector3();
+    for (const sys of this.systems.values()) c.add(sys.group.position);
+    if (this.systems.size) c.divideScalar(this.systems.size);
+    this.homeTarget.copy(c);
+    this.homePos.copy(c).add(new THREE.Vector3(0, 950, 1350));
+
+    if (!this.decor.length) for (const d of decor) this.decor.push(this.createDecor(d));
+  }
+
+  createSystem(s) {
+    const group = new THREE.Group();
+    group.position.set(...s.position);
+    const { star } = s;
+    const color = new THREE.Color(star.color);
+
+    const surface = new THREE.CanvasTexture(starTexture(star.color, s.id));
+    surface.colorSpace = THREE.SRGBColorSpace;
+    const core = new THREE.Mesh(new THREE.SphereGeometry(star.size, 48, 32), new THREE.MeshBasicMaterial({ map: surface }));
+    const corona = new THREE.Mesh(new THREE.SphereGeometry(star.size * 1.25, 48, 32), shellMaterial(HALO_FRAG, THREE.BackSide, 1.6));
+    corona.material.uniforms.uColor.value.copy(color);
+    core.add(corona);
+    const inner = this.glowSprite(color, star.size * 6, 0.9);
+    const outer = this.glowSprite(color, star.size * 24, 0.28);
+    const light = new THREE.PointLight(color, 2.6, 200, 0);
+    group.add(core, inner, outer, light);
+
+    const proxy = new THREE.Mesh(new THREE.SphereGeometry(55, 12, 8), new THREE.MeshBasicMaterial({ visible: false }));
+    proxy.userData.id = s.id;
+    group.add(proxy);
+
+    const orbits = new THREE.Group();
+    group.add(orbits);
+    for (const belt of s.belts ?? []) group.add(this.makeBelt(belt, s.id));
+
+    this.scene.add(group);
+    const label = this.makeLabel('sys ready', s.id, true);
+    const starLabel = this.makeLabel('star-name', s.id, false);
+    starLabel.innerHTML = `<span class="cl-name">${esc(star.name)}</span>`;
+    return { id: s.id, data: s, group, core, inner, outer, light, proxy, orbits, label, starLabel, extent: 60, hoverT: 0 };
+  }
+
+  makeBelt({ inner, outer, type }, seed) {
+    const r = rng(`${seed}:${type}:${inner}`);
+    const comets = type === 'cometas';
+    const count = comets ? 420 : 1100;
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const a = r() * TAU, d = inner + r() * (outer - inner);
+      pos.set([Math.cos(a) * d, (r() - 0.5) * (comets ? 6 : 1.6), Math.sin(a) * d], i * 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      size: comets ? 0.9 : 0.55, map: this.glowTex, color: comets ? '#9fc8ff' : '#c8b898',
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: comets ? 0.6 : 0.85,
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.userData.spin = (comets ? 0.2 : 0.6) * ORBIT_K / Math.pow((inner + outer) / 2, 1.5);
+    return pts;
+  }
+
+  createDecor(d) {
+    const group = new THREE.Group();
+    group.position.set(...d.position);
+    const r = rng(`decor:${d.name}`);
+    const count = 160;
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      // una franja alargada, como un desgarro
+      const t = r() * 2 - 1;
+      pos.set([t * 260 + (r() - 0.5) * 40, (r() - 0.5) * 60 + Math.sin(t * 3) * 40, (r() - 0.5) * 80 + t * 60], i * 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    group.add(new THREE.Points(geo, new THREE.PointsMaterial({ size: 9, map: this.glowTex, color: '#ff5a4a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+    const neb = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(nebulaTexture('cicatriz', '#a8302a')), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }));
+    neb.scale.set(900, 520, 1);
+    group.add(neb);
+    this.scene.add(group);
+    const label = this.makeLabel('decor', null, false);
+    label.title = d.note ?? '';
+    label.innerHTML = `<span class="cl-name">${esc(d.name)}</span><span class="cl-sub">${esc(d.tagline ?? '')}</span>`;
+    return { group, label, data: d };
   }
 
   createBody(b) {
     const group = new THREE.Group();
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0 }));
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(1.2, 48, 32), shellMaterial(HALO_FRAG, THREE.BackSide, 1.1));
+    const tilt = new THREE.Group();
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }));
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(1.2, 48, 32), shellMaterial(HALO_FRAG, THREE.BackSide, 1.0));
     const rim = new THREE.Mesh(new THREE.SphereGeometry(1.005, 48, 32), shellMaterial(RIM_FRAG, THREE.FrontSide, 0.7));
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.22 }));
     mesh.userData.id = b.id;
     halo.userData.id = b.id;
-    group.add(glow, mesh, rim, halo);
+    tilt.add(mesh, rim, halo);
+    const extras = new THREE.Group();
+    group.add(tilt, extras);
     this.scene.add(group);
-
-    const label = document.createElement('button');
-    label.type = 'button';
-    label.className = 'cosmos-label';
-    label.addEventListener('click', () => {
-      if (!this.anim) this.onSelect(b.id);
-    });
-    label.addEventListener('pointerenter', () => (this.labelHover = b.id));
-    label.addEventListener('pointerleave', () => (this.labelHover = null));
-    this.labelsEl.appendChild(label);
-
-    return { id: b.id, group, mesh, halo, rim, glow, label, radius: 6, hoverT: 0, flash: 0, sig: null, hasMap: false, spin: 0.04 + Math.random() * 0.05 };
+    const label = this.makeLabel(b.clickable ? 'body' : 'body minor', b.id, b.clickable);
+    return { id: b.id, data: b, group, tilt, mesh, halo, rim, extras, moons: [], label, radius: 1.5, hoverT: 0, orbitLine: null, sig: null };
   }
 
-  applyGlobe(body, g) {
-    const old = body.mesh.material.map;
-    const tex = new THREE.CanvasTexture(planetTexture(g));
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
-    body.mesh.material.map = tex;
-    body.mesh.material.needsUpdate = true;
-    old?.dispose();
-    const r = (body.radius = g.radius ?? 6);
+  removeBody(body) {
+    this.scene.remove(body.group);
+    disposeTree(body.group);
+    body.label.remove();
+    for (const m of body.moons) m.label?.remove();
+    if (body.orbitLine) {
+      body.orbitLine.parent?.remove(body.orbitLine);
+      disposeTree(body.orbitLine);
+    }
+  }
+
+  updateBody(body, b, orbitOf) {
+    body.data = b;
+    const r = (body.radius = b.radius ?? 1.5);
+    const isStar = b.type === 'estrella';
+
+    // Superficie
+    const old = body.mesh.material;
+    let canvas;
+    if (b.globe) canvas = planetTexture(b.globe, 512, 256);
+    else if (b.type === 'gigante') canvas = gasTexture(b.colors, b.id);
+    else if (!isStar) canvas = planetTexture({ seed: b.id, sea: [b.colors[0], b.colors[0]], land: [b.colors[0], b.colors[1]], seaLevel: 0.3, freq: 2.6 }, 256, 128);
+    if (isStar) {
+      const surf = new THREE.CanvasTexture(starTexture(b.colors[0], b.id));
+      surf.colorSpace = THREE.SRGBColorSpace;
+      body.mesh.material = new THREE.MeshBasicMaterial({ map: surf });
+    } else {
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      body.mesh.material = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, map: tex });
+    }
+    old.map?.dispose();
+    old.dispose();
+
     for (const m of [body.mesh, body.halo, body.rim]) m.scale.setScalar(r);
-    const color = new THREE.Color(g.atmosphere ?? '#9fd8ff');
-    body.halo.material.uniforms.uColor.value.copy(color);
-    body.rim.material.uniforms.uColor.value.copy(color);
-    body.glow.material.color.copy(color);
-    body.glow.scale.setScalar(r * 7);
-    body.group.rotation.z = g.tilt ?? 0.25;
+    const atmo = new THREE.Color(b.globe?.atmosphere ?? b.colors?.[1] ?? '#9fb0c8');
+    body.halo.material.uniforms.uColor.value.copy(atmo);
+    body.rim.material.uniforms.uColor.value.copy(atmo);
+    body.baseHalo = b.globe ? 0.8 : isStar ? 1.6 : 0.45;
+    body.tilt.rotation.z = b.tilt ?? (b.faceStar ? 0 : b.type === 'gigante' ? 0.08 : 0.25);
+    body.spin = b.spin ?? 0.05 + hash01(b.id) * 0.05;
+
+    // Anillos, polvo y brillo
+    for (const c of [...body.extras.children]) {
+      body.extras.remove(c);
+      disposeTree(c);
+    }
+    for (const c of [...body.tilt.children]) {
+      if (c.userData.ring) {
+        body.tilt.remove(c);
+        disposeTree(c);
+      }
+    }
+    if (b.rings) {
+      const outer = r * (b.ringScale ?? 2.4);
+      const tex = new THREE.CanvasTexture(ringTexture(b.rings, `${b.id}:anillo`, 256, 0.55));
+      const ring = new THREE.Mesh(new THREE.PlaneGeometry(outer * 2, outer * 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: 0.85 }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.userData.ring = true;
+      body.tilt.add(ring);
+    }
+    if (isStar) body.extras.add(this.glowSprite(new THREE.Color(b.colors[1]), r * 9, 0.8));
+    if (b.dust) {
+      const rr = rng(`${b.id}:polvo`);
+      const count = 1400;
+      const pos = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const a = rr() * TAU, d = r * (2 + rr() * 3.5);
+        pos.set([Math.cos(a) * d, (rr() - 0.5) * r * 0.6, Math.sin(a) * d], i * 3);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const dust = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.35, map: this.glowTex, color: '#d8c0a0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.7 }));
+      dust.rotation.x = 0.4;
+      body.extras.add(dust);
+    }
+
+    // Lunas
+    for (const m of body.moons) m.label?.remove();
+    body.moons = [];
+    const moonDefs = [];
+    if (b.lunar) {
+      LUMAR_MOONS.forEach(([name, color], k) => moonDefs.push({ name, color, radius: 0.2, distance: r * 1.75, phase: (k / 12) * TAU, lock: true }));
+    }
+    for (const m of b.moons && Array.isArray(b.moons) ? b.moons : []) moonDefs.push(m);
+    if (typeof b.moons === 'number') {
+      const mr = rng(`${b.id}:lunas`);
+      for (let k = 0; k < b.moons; k++) moonDefs.push({ name: null, color: '#a8a8a8', radius: 0.16 + mr() * 0.22, distance: r * (1.9 + k * 0.55) + mr() * 0.3 });
+    }
+    for (const def of moonDefs) body.moons.push(this.createMoon(body, def));
+
+    // Órbita
+    body.orbit = b.orbit;
+    body.incl = (hash01(`${b.id}:inc`) - 0.5) * 0.07;
+    const ref = b.period ?? b.id;
+    const refOrbit = orbitOf.get(ref) ?? b.orbit;
+    body.speed = ORBIT_K / Math.pow(refOrbit, 1.5);
+    body.phase = hash01(ref) * TAU;
+    if (body.orbitLine) {
+      body.orbitLine.parent?.remove(body.orbitLine);
+      disposeTree(body.orbitLine);
+    }
+    const pts = [];
+    for (let k = 0; k <= 160; k++) {
+      const a = (k / 160) * TAU;
+      pts.push(new THREE.Vector3(Math.cos(a) * b.orbit, Math.sin(a) * b.orbit * body.incl, Math.sin(a) * b.orbit));
+    }
+    body.orbitLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: isStar ? '#ffe0c0' : '#8fa6d8', transparent: true, opacity: 0.14, depthWrite: false }));
+    this.systems.get(b.system).orbits.add(body.orbitLine);
+
+    body.label.classList.toggle('ready', !!b.hasMap);
+    const sub = b.tagline ?? (b.clickable ? (b.hasMap ? 'Explorar' : 'Próximamente') : '');
+    body.label.innerHTML = `<span class="cl-name">${esc(b.name)}</span>${sub ? `<span class="cl-sub">${esc(sub)}</span>` : ''}`;
+  }
+
+  createMoon(body, def) {
+    const incline = new THREE.Group();
+    incline.rotation.x = def.polar ? Math.PI / 2 : (hash01(`${def.name ?? def.distance}:i`) - 0.5) * 0.3;
+    const spinner = new THREE.Group();
+    incline.add(spinner);
+    let material;
+    if (def.planet) {
+      const tex = new THREE.CanvasTexture(planetTexture({ seed: def.name, sea: def.colors, land: ['#3a5a3a', '#8a9a6a'], seaLevel: 0.75, clouds: { color: '#ffffff', amount: 0.3 } }, 256, 128));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      material = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 });
+    } else {
+      material = new THREE.MeshStandardMaterial({ map: this.moonTex, color: def.color, roughness: 1 });
+    }
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(def.radius, 32, 24), material);
+    mesh.position.x = def.distance;
+    spinner.add(mesh);
+    if (def.planet) {
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(def.radius * 1.2, 32, 24), shellMaterial(HALO_FRAG, THREE.BackSide, 1.0));
+      halo.material.uniforms.uColor.value.set('#9fd0ff');
+      mesh.add(halo);
+    }
+    body.extras.add(incline);
+    let label = null;
+    if (def.name) {
+      label = this.makeLabel('moon', null, false);
+      label.innerHTML = `<span class="cl-name">${esc(def.name)}</span>${def.note ? `<span class="cl-sub">${esc(def.note)}</span>` : ''}`;
+    }
+    return {
+      def, mesh, spinner, label,
+      phase: def.phase ?? hash01(`${def.name}:${def.distance}`) * TAU,
+      speed: def.lock ? 0 : 0.5 / Math.max(1, def.distance),
+    };
   }
 
   has(id) {
-    return this.bodies.has(id);
+    return this.systems.has(id) || !!this.bodies.get(id)?.data.clickable;
   }
 
   setVisible(v) {
@@ -299,62 +588,100 @@ export class CosmosView {
     else this.hideTimer = setTimeout(() => !this.visible && (this.active = false), 1100);
   }
 
-  /** Viaje de cámara. Con `dur` 0 salta directo. */
+  /* ---------- Cámara ---------- */
+
+  /** Viaje de cámara. `pos` y `target` pueden ser funciones (para seguir algo que se mueve). Con `dur` 0 salta directo. */
   animateTo(pos, target, dur) {
     if (this.anim) this.anim.finish();
     this.controls.enabled = false;
     if (dur <= 0) {
-      this.camera.position.copy(pos);
-      this.controls.target.copy(target);
+      this.camera.position.copy(val(pos));
+      this.controls.target.copy(val(target));
       this.controls.enabled = true;
       this.controls.update();
+      this.syncFollow();
       return Promise.resolve();
     }
     return new Promise((resolve) => {
       this.anim = {
         fromPos: this.camera.position.clone(),
-        toPos: pos.clone(),
+        toPos: pos,
         fromT: this.controls.target.clone(),
-        toT: target.clone(),
+        toT: target,
         t: 0,
         dur,
         finish: () => {
           this.anim = null;
           this.controls.enabled = true;
+          this.syncFollow();
           resolve();
         },
       };
     });
   }
 
-  focus(id, dur = 1.6) {
-    const body = this.bodies.get(id);
-    if (!body) return Promise.resolve();
-    this.focusId = id;
-    const target = body.group.position.clone();
+  syncFollow() {
+    const b = this.follow && this.bodies.get(this.follow);
+    if (b) this.lastFollow.copy(b.group.position);
+  }
+
+  viewDir(target, minY) {
     const dir = this.camera.position.clone().sub(target);
-    if (dir.lengthSq() < 1e-6) dir.set(0, 0.3, 1);
+    if (dir.lengthSq() < 1e-6) dir.set(0, 0.5, 1);
     dir.normalize();
-    dir.y = Math.max(dir.y, 0.12);
-    dir.normalize();
-    const pos = target.clone().add(dir.multiplyScalar(body.radius * 3.6));
-    this.controls.autoRotate = false;
-    this.setDistanceLimits(body.radius * 1.6, body.radius * 14);
-    return this.animateTo(pos, target, dur);
+    dir.y = Math.max(dir.y, minY);
+    return dir.normalize();
   }
 
   home(dur = 1.8) {
+    this.level = 'cosmos';
+    this.focusSystemId = null;
     this.focusId = null;
+    this.follow = null;
     this.controls.autoRotate = true;
-    this.setDistanceLimits(40, 420);
-    return this.animateTo(HOME_POS, HOME_TARGET, dur);
+    this.controls.autoRotateSpeed = 0.12;
+    this.setDistanceLimits(300, 3600);
+    return this.animateTo(this.homePos, this.homeTarget, dur);
   }
 
   intro() {
-    this.camera.position.copy(INTRO_POS);
-    this.controls.target.copy(HOME_TARGET);
-    return this.home(3.4);
+    this.camera.position.copy(this.homeTarget).add(new THREE.Vector3(-900, 3000, 5200));
+    this.controls.target.copy(this.homeTarget);
+    return this.home(3.8);
   }
+
+  focusSystem(id, dur = 1.8) {
+    const sys = this.systems.get(id);
+    if (!sys) return this.home(dur);
+    this.level = 'system';
+    this.focusSystemId = id;
+    this.focusId = null;
+    this.follow = null;
+    const target = sys.group.position.clone();
+    const pos = target.clone().add(this.viewDir(target, 0.5).multiplyScalar(sys.extent * 2.1));
+    this.controls.autoRotate = true;
+    this.controls.autoRotateSpeed = 0.18;
+    this.setDistanceLimits(sys.extent * 0.15, sys.extent * 5);
+    return this.animateTo(pos, target, dur);
+  }
+
+  focus(id, dur = 1.6) {
+    const body = this.bodies.get(id);
+    if (!body) return Promise.resolve();
+    this.level = 'body';
+    this.focusSystemId = body.data.system;
+    this.focusId = id;
+    this.follow = id;
+    const r = body.radius;
+    const far = Math.max(r * 5.6, ...body.moons.map((m) => m.def.distance * 1.9));
+    const at = body.group.position;
+    const offset = this.viewDir(at, 0.18).multiplyScalar(far);
+    this.controls.autoRotate = false;
+    this.setDistanceLimits(r * 1.5, Math.max(far * 6, 60));
+    return this.animateTo(() => at.clone().add(offset), () => at.clone(), dur);
+  }
+
+  /* ---------- Interacción ---------- */
 
   bindEvents() {
     const c = this.canvas;
@@ -390,23 +717,56 @@ export class CosmosView {
     if (!this.pointerInside || this.anim) return null;
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const targets = [];
-    for (const b of this.bodies.values()) targets.push(b.mesh, b.halo);
+    for (const s of this.systems.values()) if (s.id !== this.focusSystemId) targets.push(s.proxy);
+    if (this.focusSystemId) {
+      for (const b of this.bodies.values()) {
+        if (b.data.system === this.focusSystemId && b.data.clickable) targets.push(b.mesh, b.halo);
+      }
+    }
     const hit = this.raycaster.intersectObjects(targets, false)[0];
     return hit ? hit.object.userData.id : null;
   }
+
+  /* ---------- Cuadro a cuadro ---------- */
 
   loop() {
     requestAnimationFrame(this.loop);
     const dt = Math.min(this.clock.getDelta(), 0.05);
     if (!this.active) return;
     this.time += dt;
+    const t = this.time;
+
+    // Planetas en sus órbitas
+    for (const b of this.bodies.values()) {
+      const sys = this.systems.get(b.data.system);
+      if (!sys) continue;
+      const a = b.phase + t * b.speed;
+      const p = sys.group.position;
+      b.group.position.set(p.x + Math.cos(a) * b.orbit, p.y + Math.sin(a) * b.orbit * b.incl, p.z + Math.sin(a) * b.orbit);
+      if (b.data.faceStar) b.mesh.rotation.y = -a;
+      else b.mesh.rotation.y += dt * b.spin;
+      for (const m of b.moons) m.spinner.rotation.y = m.def.lock ? b.mesh.rotation.y + m.phase : m.phase + t * m.speed;
+    }
+    for (const s of this.systems.values()) {
+      for (const c of s.group.children) if (c.isPoints && c.userData.spin) c.rotation.y += dt * c.userData.spin;
+      s.core.rotation.y += dt * 0.02;
+    }
+
+    // La cámara acompaña al planeta elegido
+    const fb = this.follow && this.bodies.get(this.follow);
+    if (fb && !this.anim) {
+      const d = fb.group.position.clone().sub(this.lastFollow);
+      this.camera.position.add(d);
+      this.controls.target.add(d);
+      this.lastFollow.copy(fb.group.position);
+    }
 
     if (this.anim) {
       const a = this.anim;
       a.t = Math.min(1, a.t + dt / a.dur);
       const k = ease(a.t);
-      this.camera.position.lerpVectors(a.fromPos, a.toPos, k);
-      this.controls.target.lerpVectors(a.fromT, a.toT, k);
+      this.camera.position.lerpVectors(a.fromPos, val(a.toPos), k);
+      this.controls.target.lerpVectors(a.fromT, val(a.toT), k);
       this.camera.lookAt(this.controls.target);
       if (a.t >= 1) {
         a.finish();
@@ -419,36 +779,72 @@ export class CosmosView {
     this.hovered = this.labelHover ?? this.pick();
     this.canvas.style.cursor = this.hovered ? 'pointer' : 'grab';
 
+    for (const s of this.systems.values()) {
+      const target = this.hovered === s.id ? 1 : 0;
+      s.hoverT += (target - s.hoverT) * Math.min(1, dt * 8);
+      // De lejos la estrella brilla mucho para verse; de cerca, menos, para no tapar los planetas.
+      const near = s.id === this.focusSystemId ? 1 : 0;
+      s.nearT = (s.nearT ?? 0) + (near - (s.nearT ?? 0)) * Math.min(1, dt * 2);
+      s.outer.material.opacity = (0.28 + s.hoverT * 0.35) * (1 - s.nearT * 0.75);
+      s.inner.scale.setScalar(s.data.star.size * ((6 + s.hoverT * 3) * (1 - s.nearT * 0.3) + Math.sin(t * 1.3) * 0.25));
+    }
     for (const b of this.bodies.values()) {
-      b.mesh.rotation.y += dt * b.spin;
       const target = this.hovered === b.id ? 1 : 0;
       b.hoverT += (target - b.hoverT) * Math.min(1, dt * 8);
-      b.flash = Math.max(0, b.flash - dt * 0.8);
-      const s = 1 + b.hoverT * 0.07;
-      b.group.scale.setScalar(s);
-      b.glow.material.opacity = 0.2 + b.hoverT * 0.3 + b.flash * 0.6;
-      b.halo.material.uniforms.uIntensity.value = 1.1 + b.hoverT * 0.8 + b.flash * 1.5;
+      b.tilt.scale.setScalar(1 + b.hoverT * 0.07);
+      b.halo.material.uniforms.uIntensity.value = b.baseHalo + b.hoverT * 0.8;
+      b.orbitLine.material.opacity = (b.data.system === this.focusSystemId ? 0.2 : 0.1) + b.hoverT * 0.3 + (this.focusId === b.id ? 0.15 : 0);
     }
-    for (const m of this.starMats) m.uniforms.uTime.value = this.time;
+    for (const m of this.starMats) m.uniforms.uTime.value = t;
 
     this.renderer.render(this.scene, this.camera);
     this.updateLabels();
   }
 
+  placeLabel(el, pos, w, h, show, below = false) {
+    if (!show) {
+      el.classList.add('off');
+      return false;
+    }
+    const v = pos.clone().project(this.camera);
+    const on = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+    el.classList.toggle('off', !on);
+    if (!on) return false;
+    const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${below ? '0%' : '-100%'})`;
+    return true;
+  }
+
   updateLabels() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-    const v = new THREE.Vector3();
-    for (const b of this.bodies.values()) {
-      v.copy(b.group.position);
-      v.y += b.radius * 1.3 + 1.5;
-      v.project(this.camera);
-      const visible = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
-      b.label.classList.toggle('off', !visible);
-      if (!visible) continue;
-      const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
-      b.label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
-      b.label.classList.toggle('hover', this.hovered === b.id);
-      b.label.classList.toggle('dim', !!this.focusId && this.focusId !== b.id);
+    const up = new THREE.Vector3();
+    const lvl = this.level;
+    for (const s of this.systems.values()) {
+      const mine = s.id === this.focusSystemId;
+      up.copy(s.group.position).y += s.data.star.size * 3.2;
+      const show = lvl === 'cosmos' || (lvl === 'system' && !mine);
+      if (this.placeLabel(s.label, up, w, h, show)) {
+        s.label.classList.toggle('hover', this.hovered === s.id);
+        s.label.classList.toggle('dim', lvl !== 'cosmos');
+      }
+      up.copy(s.group.position).y -= s.data.star.size * 1.4;
+      this.placeLabel(s.starLabel, up, w, h, lvl === 'system' && mine, true);
     }
+    for (const b of this.bodies.values()) {
+      const mine = b.data.system === this.focusSystemId && lvl !== 'cosmos';
+      up.copy(b.group.position).y += b.radius * 1.3 + 0.4;
+      if (this.placeLabel(b.label, up, w, h, mine && (lvl === 'system' || b.data.clickable || this.focusId === b.id))) {
+        b.label.classList.toggle('hover', this.hovered === b.id);
+        b.label.classList.toggle('dim', !!this.focusId && this.focusId !== b.id);
+      }
+      const showMoons = this.focusId === b.id;
+      for (const m of b.moons) {
+        if (!m.label) continue;
+        m.mesh.getWorldPosition(up);
+        up.y += m.def.radius * 1.4 + 0.15;
+        this.placeLabel(m.label, up, w, h, showMoons);
+      }
+    }
+    for (const d of this.decor) this.placeLabel(d.label, d.group.position, w, h, lvl === 'cosmos');
   }
 }

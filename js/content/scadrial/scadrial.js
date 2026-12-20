@@ -224,7 +224,8 @@ function basinArt() {
 
 export default {
   id: 'scadrial',
-  parent: 'cosmere',
+  parent: 'sistema-scadrial',
+  space: { orbit: 16, radius: 1.8 },
   kind: 'planeta',
   view: 'map',
   name: 'Scadrial',
@@ -234,6 +235,8 @@ export default {
   states: [
     {
       to: 'imperio-final',
+      // Rashek acercó el planeta al sol para quemar la Profundidad; Armonía corrigió la órbita.
+      space: { orbit: 11, radius: 1.8 },
       summary:
         'El Imperio Final del Lord Legislador: cielo rojizo, lluvia de ceniza de los montes de ceniza y brumas cada noche. Las plantas son marrones y los skaa viven esclavizados.',
       facts: [
@@ -241,6 +244,7 @@ export default {
         'Gobernante: el Lord Legislador, desde Luthadel',
         'Dividido en dominios: Central, Norte, Sur, Este, Oeste y Terris',
         'Los Pozos de Hathsin, al norte de Luthadel, son la única fuente de atium',
+        'Rashek acercó el planeta al sol; los montes de ceniza tapan su luz',
         'Magia: alomancia, feruquimia y hemalurgia',
       ],
       books: ['El Imperio Final', 'El Pozo de la Ascensión', 'El Héroe de las Eras'],

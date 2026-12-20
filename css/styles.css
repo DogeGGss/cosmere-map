@@ -78,6 +78,16 @@ body.ready #topbar, body.ready #info-panel, body.ready #timeline { opacity: 1; }
 .cosmos-label.hover .cl-name { color: var(--gold); }
 .cosmos-label.dim { opacity: 0.2; }
 .cosmos-label.off { opacity: 0; pointer-events: none; }
+.cosmos-label.sys .cl-name { font-size: 15px; letter-spacing: 0.22em; }
+.cosmos-label.minor, .cosmos-label.moon, .cosmos-label.decor, .cosmos-label.star-name { pointer-events: none; }
+.cosmos-label.minor .cl-name { font-size: 10.5px; letter-spacing: 0.14em; color: var(--muted); }
+.cosmos-label.minor .cl-sub { font-size: 11px; }
+.cosmos-label.moon { padding: 2px 6px; }
+.cosmos-label.moon .cl-name { font-size: 10px; letter-spacing: 0.12em; color: #cfd8e8; }
+.cosmos-label.moon .cl-sub { font-size: 10.5px; }
+.cosmos-label.star-name .cl-name { font-size: 11px; color: #ffe8c0; letter-spacing: 0.2em; }
+.cosmos-label.decor .cl-name { color: #ff9a8a; font-size: 13px; }
+.cosmos-label.decor .cl-sub { color: #d88a80; }
 
 #stub-badge {
   position: absolute;

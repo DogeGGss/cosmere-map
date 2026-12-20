@@ -4,7 +4,7 @@
  */
 import { parseHash, setHash } from './core/router.js';
 import { getMoment, setMoment, onMomentChange, isMoment, setActiveTimeline } from './core/timeline.js';
-import { resolve, ancestry, getPlace, planetOf, hasMap, timelineOf } from './core/registry.js';
+import { resolve, ancestry, getPlace, planetOf, hasMap, timelineOf, placesOfKind } from './core/registry.js';
 import { MapView } from './views/map.js';
 import { createLoading } from './ui/loading.js';
 import { createTooltip } from './ui/tooltip.js';
@@ -39,18 +39,28 @@ const state = { id: null, mode: null };
 let cosmos = null;
 let cosmosStale = false;
 
-function cosmosBodies() {
-  return (resolve('cosmere').bodies ?? [])
-    .map((b) => ({ ...b, place: resolve(b.place) }))
-    .filter((b) => b.place?.exists && b.place.globe)
-    .map((b) => ({
-      id: b.place.id,
-      name: b.place.name,
-      tagline: b.place.tagline,
-      position: b.position,
-      globe: b.place.globe,
-      hasMap: hasMap(b.place),
-    }));
+/** Lo que dibuja la vista espacial: sistemas, cuerpos y adornos, tal como son en el momento actual. */
+function cosmosUniverse() {
+  const systems = [];
+  const bodies = [];
+  for (const raw of placesOfKind('sistema')) {
+    const sys = resolve(raw.id);
+    if (!sys.exists || !sys.system) continue;
+    systems.push({ id: sys.id, name: sys.short ?? sys.name, tagline: sys.tagline, ...sys.system });
+    (sys.system.bodies ?? []).forEach((b, i) => {
+      if (b.place) {
+        const p = resolve(b.place);
+        if (!p?.exists || !p.space) return;
+        bodies.push({
+          ...p.space, id: p.id, system: sys.id, name: p.name, tagline: p.tagline, globe: p.globe,
+          clickable: true, hasMap: hasMap(p),
+        });
+      } else {
+        bodies.push({ ...b, id: `${sys.id}:${i}`, system: sys.id, tagline: b.note, clickable: false });
+      }
+    });
+  }
+  return { systems, bodies, decor: resolve('cosmere').decor ?? [] };
 }
 
 /** Se muestra en la vista espacial: el Cosmere y los planetas sin mapa. */
@@ -82,13 +92,14 @@ function relation(fromId, toId) {
 async function showCosmos(place, instant) {
   if (cosmosStale) {
     cosmosStale = false;
-    await cosmos.setBodies(cosmosBodies());
+    await cosmos.setUniverse(cosmosUniverse());
   }
   if (state.mode === 'map') mapView.hide();
   state.mode = 'cosmos';
   renderChrome();
   cosmos.setVisible(true);
-  if (place.view === 'cosmos') await cosmos.home(instant ? 0 : 1.8);
+  if (place.kind === 'cosmos') await cosmos.home(instant ? 0 : 1.8);
+  else if (place.kind === 'sistema') await cosmos.focusSystem(place.id, instant ? 0 : 1.8);
   else await cosmos.focus(place.id, instant ? 0 : 1.6);
 }
 
@@ -142,7 +153,7 @@ onMomentChange(async () => {
   renderChrome();
   if (!cosmos) return;
   if (state.mode === 'cosmos') {
-    await cosmos.setBodies(cosmosBodies());
+    await cosmos.setUniverse(cosmosUniverse());
   } else {
     cosmosStale = true;
     await mapView.refresh(resolve(state.id));
@@ -163,7 +174,7 @@ async function start() {
     loading.progress(0.15);
     cosmos = new CosmosView({ canvas: $('#cosmos'), labels: $('#cosmos-labels'), onSelect: go });
     await cosmos.init((p) => loading.progress(0.15 + p * 0.2));
-    await cosmos.setBodies(cosmosBodies(), (p) => loading.progress(0.35 + p * 0.65));
+    await cosmos.setUniverse(cosmosUniverse(), (p) => loading.progress(0.35 + p * 0.65));
     await minTime;
   } catch (err) {
     console.error(err);

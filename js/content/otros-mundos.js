@@ -6,7 +6,8 @@
 export default [
   {
     id: 'yolen',
-    parent: 'cosmere',
+    parent: 'sistema-yolen',
+    space: { orbit: 16, radius: 1.8 },
     kind: 'planeta',
     name: 'Yolen',
     tagline: 'El origen',
@@ -20,7 +21,8 @@ export default [
   },
   {
     id: 'nalthis',
-    parent: 'cosmere',
+    parent: 'sistema-nalthis',
+    space: { orbit: 14, radius: 1.7, moons: [{ name: 'Rrendos', radius: 0.36, distance: 3.6, color: '#c8c0b8' }] },
     kind: 'planeta',
     name: 'Nalthis',
     summary:
@@ -34,7 +36,8 @@ export default [
   },
   {
     id: 'sel',
-    parent: 'cosmere',
+    parent: 'sistema-sel',
+    space: { orbit: 16, radius: 1.9, moons: [{ name: 'Oem', radius: 0.42, distance: 3.8, color: '#d8e8ff' }] },
     kind: 'planeta',
     name: 'Sel',
     summary: 'Un mundo cuya magia depende de la forma y del lugar. Allí está Elantris, la ciudad de los dioses caída en desgracia.',
@@ -47,7 +50,8 @@ export default [
   },
   {
     id: 'taldain',
-    parent: 'cosmere',
+    parent: 'sistema-taldain',
+    space: { orbit: 24, radius: 1.7, spin: 0, faceStar: true, moons: [{ name: 'Nizh Da', radius: 0.34, distance: 3.6, color: '#d0d4dc', polar: true }] },
     kind: 'planeta',
     name: 'Taldain',
     summary: 'Una mitad del planeta vive en un día perpetuo sobre desiertos de arena blanca; la otra, en noche eterna.',
@@ -60,7 +64,8 @@ export default [
   },
   {
     id: 'threnody',
-    parent: 'cosmere',
+    parent: 'sistema-threnody',
+    space: { orbit: 24, radius: 1.6 },
     kind: 'planeta',
     name: 'Threnody',
     summary: 'Un mundo sombrío marcado por el choque entre Odium y Ambición. En sus bosques acechan las Sombras.',
@@ -73,7 +78,8 @@ export default [
   },
   {
     id: 'primero-del-sol',
-    parent: 'cosmere',
+    parent: 'sistema-drominad',
+    space: { orbit: 12, radius: 1.5, moons: [{ name: 'Primero del Primero', radius: 0.34, distance: 3.2, color: '#c8ccd4' }] },
     kind: 'planeta',
     name: 'Primero del Sol',
     summary: 'Un archipiélago selvático y letal. Los tramperos sobreviven gracias a las aves aviar, que otorgan dones a quien las lleva.',
@@ -86,7 +92,8 @@ export default [
   },
   {
     id: 'lumar',
-    parent: 'cosmere',
+    parent: 'sistema-lumar',
+    space: { orbit: 16, radius: 1.8, lunar: true },
     kind: 'planeta',
     name: 'Lumar',
     summary: 'Un mundo de mares de esporas bajo doce lunas. Las esporas reaccionan violentamente con el agua.',
@@ -100,7 +107,8 @@ export default [
   },
   {
     id: 'komashi',
-    parent: 'cosmere',
+    parent: 'sistema-utol',
+    space: { orbit: 22, radius: 1.6, moons: [{ name: 'UTol', radius: 1.5, distance: 6, colors: ['#0c3a6a', '#3a8ac8'], planet: true, note: 'Planeta gemelo, casi todo océano' }] },
     kind: 'planeta',
     name: 'Komashi',
     summary: 'El mundo de Yumi, la joven que invoca espíritus, y del pintor que enfrenta pesadillas.',
@@ -113,7 +121,8 @@ export default [
   },
   {
     id: 'canticle',
-    parent: 'cosmere',
+    parent: 'sistema-canticle',
+    space: { orbit: 12, radius: 0.8, rings: '#ffb070', ringScale: 3.4 },
     kind: 'planeta',
     name: 'Canticle',
     summary: 'Un planeta abrasado por un sol mortal. Sus habitantes deben moverse sin descanso para escapar del amanecer.',
@@ -122,6 +131,50 @@ export default [
     globe: {
       radius: 5, seed: 'canticle', sea: ['#110402', '#3a1206'], land: ['#2a0e06', '#7a3010'],
       seaLevel: 0.4, cracks: '#ff8a2a', darkside: true, atmosphere: '#ff9a3c',
+    },
+  },
+  {
+    id: 'ashyn',
+    parent: 'sistema-roshar',
+    kind: 'planeta',
+    name: 'Ashyn',
+    tagline: 'Las Salas Tranquilinas',
+    timeline: 'roshar',
+    space: { orbit: 13, radius: 1.5, tilt: 0.45 },
+    summary:
+      'El planeta más cercano al sol de Roshar, antes llamado Alaswha. Un cataclismo, probablemente causado por el mal uso de las Potencias, arrasó su superficie: la mayoría de sus habitantes huyó a Roshar y el resto vive en ciudades flotantes en el cielo.',
+    facts: [
+      'En la mitología vorin, son las Salas Tranquilinas',
+      'Su superficie quedó muy volcánica',
+      'Su Investidura se manifiesta en enfermedades que otorgan Potencias',
+      'Se ve en el cielo de Roshar',
+    ],
+    books: ['El Archivo de las Tormentas'],
+    globe: {
+      radius: 6, seed: 'ashyn', sea: ['#1a0c08', '#4a2214'], land: ['#5a4a40', '#a08a70'],
+      seaLevel: 0.42, cracks: '#ff7a2a', clouds: { color: '#c8b8a8', amount: 0.32 }, atmosphere: '#ffb488',
+    },
+  },
+  {
+    id: 'braize',
+    parent: 'sistema-roshar',
+    kind: 'planeta',
+    name: 'Braize',
+    tagline: 'La Condenación',
+    timeline: 'roshar',
+    space: { orbit: 28, radius: 1.5 },
+    summary:
+      'El tercer planeta, frío, yermo y barrido por el viento. Ningún humano vive allí, pero es la morada de Odium y de los Fusionados entre Desolaciones. En la mitología vorin es la Condenación, adonde volvían los Heraldos.',
+    facts: [
+      'Su nombre viene de Rayse, el primer Recipiente de Odium',
+      'Su atmósfera es mucho más tenue que la de Roshar',
+      'Tiene un núcleo de un metal que atrae la Investidura y las almas',
+      'Se ve en el cielo de Roshar',
+    ],
+    books: ['El Archivo de las Tormentas'],
+    globe: {
+      radius: 6, seed: 'braize', sea: ['#14121c', '#2e2a3c'], land: ['#4a4656', '#8a8498'],
+      seaLevel: 0.35, ice: 0.2, clouds: { color: '#8a7a9a', amount: 0.18, stormy: true }, atmosphere: '#b48aff',
     },
   },
 ];
