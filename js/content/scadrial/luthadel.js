@@ -9,25 +9,25 @@ import { rng, coast, trail, label, scatter, speckle, compass, cartouche, frame, 
  * Retorcidos, el Distrito Industrial...). Las coordenadas se escriben en el
  * marco del plano oficial y se convierten con L(); el dibujo es propio.
  */
-const L = (x, y) => [30 + x * 0.94, 8 + y * 0.8];
-const ls = (pts) => pts.map(([x, y]) => L(x, y));
+export const L = (x, y) => [30 + x * 0.94, 8 + y * 0.8];
+export const ls = (pts) => pts.map(([x, y]) => L(x, y));
 
-const WALL = ls([
+export const WALL = ls([
   [55, 204], [118, 165], [243, 157], [368, 141], [462, 110], [541, 125], [603, 157], [682, 149], [807, 133],
   [886, 172], [948, 266], [956, 376], [948, 470], [933, 549], [901, 627], [870, 674], [807, 690], [745, 705],
   [682, 713], [603, 690], [525, 705], [415, 697], [306, 690], [180, 674], [86, 658], [55, 596], [47, 470], [47, 345],
 ]);
-const RIVER = ls([[440, -20], [470, 63], [509, 188], [556, 313], [603, 439], [682, 549], [713, 658], [726, 737], [740, 830]]);
-const KREDIK = L(650, 405);
-const FOUNTAIN = L(400, 310);
+export const RIVER = ls([[440, -20], [470, 63], [509, 188], [556, 313], [603, 439], [682, 549], [713, 658], [726, 737], [740, 830]]);
+export const KREDIK = L(650, 405);
+export const FOUNTAIN = L(400, 310);
 
 /* Avenidas principales: de cada puerta hacia el centro. */
-const GATES = [
+export const GATES = [
   ['Puerta de Acero', 219, 150], ['Puerta de Estaño', 666, 150], ['Puerta de Peltre', 905, 215],
   ['Puerta de Zinc', 952, 423], ['Puerta de Latón', 818, 692], ['Puerta de Cobre', 572, 705],
   ['Puerta de Bronce', 313, 692], ['Puerta de Hierro', 50, 389],
 ];
-const AVENUES = [
+export const AVENUES = [
   [[219, 150], [300, 230], [400, 310], [520, 360], [650, 405]],
   [[666, 150], [660, 260], [650, 405]],
   [[905, 215], [780, 300], [650, 405]],
@@ -55,7 +55,7 @@ const DISTRICTS = [
 ];
 
 /* [nombre, x, y, dx, dy, ancla] lugares de los libros */
-const SPOTS = [
+export const SPOTS = [
   ['Fortaleza Venture', 596, 266, 0, -9, 'middle'],
   ['Fortaleza Lekal', 776, 337, 0, -9, 'middle'],
   ['Fortaleza Erikeller', 580, 517, -7, 4, 'end'],
@@ -83,7 +83,7 @@ function spires([kx, ky]) {
 }
 
 /** Punto dentro del polígono de la muralla (ray casting). */
-function inside(x, y, poly = WALL) {
+export function inside(x, y, poly = WALL) {
   let ok = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, yi] = poly[i], [xj, yj] = poly[j];
@@ -92,7 +92,7 @@ function inside(x, y, poly = WALL) {
   return ok;
 }
 
-function nearRiver(x, y) {
+export function nearRiver(x, y) {
   for (let i = 0; i < RIVER.length - 1; i++) {
     const [ax, ay] = RIVER[i], [bx, by] = RIVER[i + 1];
     const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
@@ -131,7 +131,6 @@ function art() {
       const out = gy < 200 ? [0, -12, 'middle'] : gy > 520 ? [0, 22, 'middle'] : gx < 300 ? [-10, 4, 'end'] : [10, 4, 'start'];
       return label(gx + out[0], gy + out[1], n, { cls: 'lbl lbl-small', size: 10, anchor: out[2] });
     }).join(''),
-    label(KREDIK[0], KREDIK[1] + 44, 'Kredik Shaw', { cls: 'lbl lbl-town', size: 14 }),
     label(FOUNTAIN[0], FOUNTAIN[1] + 32, 'Plaza de la Fuente', { cls: 'lbl lbl-town', size: 11 }),
     label(...L(560, 232), 'Puente de la Muralla Vieja', { cls: 'lbl lbl-small', size: 9.5 }),
     label(...L(470, 40), 'Río Channerel', { cls: 'lbl lbl-sea', size: 13, rotate: 68 }),
@@ -158,5 +157,14 @@ export default {
     'Atravesada por el río Channerel',
   ],
   books: ['El Imperio Final', 'El Pozo de la Ascensión', 'El Héroe de las Eras'],
-  map: { width: 1000, height: 640, maxZoom: 8, theme: THEMES.scadrialAsh, art, hotspots: [] },
+  map: {
+    width: 1000,
+    height: 640,
+    maxZoom: 8,
+    theme: THEMES.scadrialAsh,
+    art,
+    hotspots: [{ place: 'kredik-shaw', x: Math.round(KREDIK[0]), y: Math.round(KREDIK[1] + 12), label: 'Kredik Shaw' }],
+    // modelo 3D (js/content/scadrial/3d/luthadel.js): la vista que se abre primero
+    scene: { load: () => import('./3d/luthadel.js'), options: {} },
+  },
 };

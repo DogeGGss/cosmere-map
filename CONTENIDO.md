@@ -159,8 +159,8 @@ const ZONES = [
 
 ### Estructuras en 3D
 
-Algunas estructuras importantes (Urithiru y el palacio de Kholinar) se
-entienden mejor en volumen que desde arriba. Para esas, el mapa lleva un
+Algunas estructuras importantes (Urithiru, el palacio de Kholinar, Luthadel y
+Kredik Shaw) se entienden mejor en volumen que desde arriba. Para esas, el mapa lleva un
 modelo 3D que se abre primero; el botón **2D / 3D** pasa al plano y vuelve.
 
 ```js
@@ -177,6 +177,10 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   lugar (las Puertas Juramentadas de Urithiru). Los nombres que quedan detrás
   del modelo se atenúan y los que se pisan se corren o se ocultan.
 - Las piezas con `userData.occludes = true` son las que tapan nombres.
+- Si el plano y el modelo tienen que coincidir, conviene una planta compartida
+  sin Three.js (como `js/content/scadrial/kredik-layout.js`), que usan los dos.
+- `js/content/scadrial/3d/kredik-shaw.js` exporta también el aire del Imperio
+  Final (`lights`, `ashfall`, `mists`), que reutiliza Luthadel.
 - Cada época puede pasar otras opciones (`look`): Urithiru abandonada,
   habitada u ocupada; el palacio en paz u ocupado.
 - La vista está en `js/views/scene3d.js` (cámara, giro, nombres y limpieza).

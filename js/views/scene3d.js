@@ -136,7 +136,7 @@ export class Scene3D {
     this.labels.sort((a, b) => b.prio - a.prio);
   }
 
-  /** Ubica los nombres; los que se pisan con uno más importante se ocultan, y los que quedan detrás del modelo se atenúan. */
+  /** Ubica los nombres: los que se pisan con uno más importante se ocultan y los que quedan detrás del modelo se atenúan. */
   placeLabels(checkOcclusion) {
     const { w: W, h: H } = this.size;
     const placed = [];
@@ -170,7 +170,8 @@ export class Scene3D {
       }
       l.el.style.transform = `translate(${x.toFixed(1)}px, ${(y + dy).toFixed(1)}px) translate(-50%, -50%)`;
       const hit = !off && clash(box);
-      const hide = off || (hit && l.prio < 90) || (l.occluded && l.prio < 90);
+      // los que quedan detrás del modelo no se ocultan: se atenúan
+      const hide = off || (hit && l.prio < 90);
       l.el.classList.toggle('hidden', hide);
       l.el.classList.toggle('occluded', !hide && l.occluded);
       if (!hide) placed.push(box);

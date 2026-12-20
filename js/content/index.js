@@ -19,6 +19,7 @@ import kharbranth from './roshar/kharbranth.js';
 
 import scadrial from './scadrial/scadrial.js';
 import luthadel from './scadrial/luthadel.js';
+import kredikShaw from './scadrial/kredik-shaw.js';
 import elendel from './scadrial/elendel.js';
 
 export const PLACES = [
@@ -37,5 +38,6 @@ export const PLACES = [
   kharbranth,
   scadrial,
   luthadel,
+  kredikShaw,
   elendel,
 ];
