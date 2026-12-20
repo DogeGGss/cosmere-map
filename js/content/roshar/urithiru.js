@@ -167,6 +167,8 @@ const GATE_LINKS = [
 ];
 
 const base = { width: 1000, height: 640, maxZoom: 6 };
+/** Modelo 3D (js/content/roshar/3d/urithiru.js): la vista que se abre primero. */
+const scene = (options) => ({ load: () => import('./3d/urithiru.js'), options });
 
 export default {
   id: 'urithiru',
@@ -184,7 +186,7 @@ export default {
     'La torre es la manifestación física de un spren vinculador',
   ],
   books: ['El Archivo de las Tormentas'],
-  map: { ...base, theme: THEMES.urithiruAbandoned, art: () => art(), hotspots: [] },
+  map: { ...base, theme: THEMES.urithiruAbandoned, art: () => art(), hotspots: [], scene: scene({ look: 'abandoned' }) },
   states: [
     {
       to: 'era-soledad',
@@ -209,6 +211,7 @@ export default {
         ...base,
         theme: THEMES.urithiru,
         art: () => art({ inhabited: true }),
+        scene: scene({ look: 'inhabited', links: GATE_LINKS }),
         hotspots: GATE_LINKS.map(({ place, label: l, i }) => ({ place, label: l, x: GATES[i].x, y: GATES[i].y, labelPos: GATES[i].y < PLAZA.y ? 'above' : 'below' })),
       },
     },
@@ -221,7 +224,7 @@ export default {
         'Sólo Kaladin queda despierto entre los Radiantes',
         'Navani se vuelve la Vinculadora del Hermano',
       ],
-      map: { ...base, theme: THEMES.rosharOccupied, art: () => art({ inhabited: true, occupied: true }), hotspots: [] },
+      map: { ...base, theme: THEMES.rosharOccupied, art: () => art({ inhabited: true, occupied: true }), hotspots: [], scene: scene({ look: 'occupied' }) },
     },
   ],
 };

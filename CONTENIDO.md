@@ -157,6 +157,31 @@ const ZONES = [
   `THEMES.rosharTerrain`): les pone un borde oscuro a los nombres para que se
   lean sobre cualquier color.
 
+### Estructuras en 3D
+
+Algunas estructuras importantes (Urithiru y el palacio de Kholinar) se
+entienden mejor en volumen que desde arriba. Para esas, el mapa lleva un
+modelo 3D que se abre primero; el botón **2D / 3D** pasa al plano y vuelve.
+
+```js
+const scene = (options) => ({ load: () => import('./3d/urithiru.js'), options });
+map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
+```
+
+- El modelo es un módulo en `js/content/<mundo>/3d/` que exporta
+  `build(THREE, options)` y devuelve `{ root, target, radius, view, labels, sky, fog, update? }`:
+  `target` es el punto que mira la cámara, `radius` el tamaño que tiene que
+  entrar en pantalla y `view` la dirección desde la que se lo ve al entrar.
+- `labels`: `{ at: [x, y, z], text, sub?, kind }` con `kind` `title`,
+  `major`, `small` o `note`. Con `place` el nombre es un botón que lleva a ese
+  lugar (las Puertas Juramentadas de Urithiru). Los nombres que quedan detrás
+  del modelo se atenúan y los que se pisan se corren o se ocultan.
+- Las piezas con `userData.occludes = true` son las que tapan nombres.
+- Cada época puede pasar otras opciones (`look`): Urithiru abandonada,
+  habitada u ocupada; el palacio en paz u ocupado.
+- La vista está en `js/views/scene3d.js` (cámara, giro, nombres y limpieza).
+  Sólo carga Three.js cuando hace falta y libera todo al salir del mapa.
+
 ### Textos que no se pisan
 
 Cuando dos textos del mapa se tocan, el menos importante se oculta y vuelve a aparecer al acercar. El orden de importancia es: título, nombres de los puntos clicables, avisos (`lbl-alert`), regiones, mares, pueblos, textos chicos (`lbl-small`) y notas (`lbl-note`).

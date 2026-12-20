@@ -1,0 +1,273 @@
+/**
+ * Vista 3D de una estructura (Urithiru, el palacio de Kholinar…): un modelo
+ * que se gira arrastrando y se acerca con la rueda o pellizcando, con nombres
+ * que siguen a cada parte. Cada modelo es un módulo con
+ *   build(THREE, opciones) → { root, radius, target, view, labels, sky, fog, update? }
+ * y lo pide el contenido con `map.scene = { load: () => import(…), options }`.
+ */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { esc } from '../art/svg.js';
+
+const css = (name) => parseFloat(getComputedStyle(document.body).getPropertyValue(name)) || 0;
+
+export class Scene3D {
+  /**
+   * @param {HTMLElement} host  contenedor (ocupa todo el cuadro del mapa)
+   * @param {{ onNavigate: (id: string) => void, tooltip: any }} opts
+   */
+  constructor(host, { onNavigate, tooltip }) {
+    this.host = host;
+    this.onNavigate = onNavigate;
+    this.tooltip = tooltip;
+    this.running = false;
+    this.disposed = false;
+  }
+
+  async init(scene, cameraState) {
+    const mod = await scene.load();
+    if (this.disposed) return;
+    const model = (this.model = mod.build(THREE, scene.options ?? {}));
+
+    const canvas = document.createElement('canvas');
+    canvas.className = 'scene3d-canvas';
+    const labels = (this.labelsEl = document.createElement('div'));
+    labels.className = 'scene3d-labels';
+    const hint = (this.hint = document.createElement('p'));
+    hint.className = 'scene3d-hint';
+    hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Deslizá para girar · pellizcá para acercar' : 'Arrastrá para girar · rueda para acercar';
+    this.host.append(canvas, labels, hint);
+
+    const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = model.exposure ?? 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const s = (this.scene = new THREE.Scene());
+    s.add(model.root);
+    if (model.sky) s.background = model.sky;
+    if (model.fog) s.fog = model.fog;
+
+    const camera = (this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 4000));
+    const controls = (this.controls = new OrbitControls(camera, canvas));
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = false;
+    controls.rotateSpeed = 0.6;
+    controls.zoomSpeed = 0.8;
+    controls.minPolarAngle = model.minPolar ?? 0.15;
+    controls.maxPolarAngle = model.maxPolar ?? 1.42;
+    controls.autoRotate = !cameraState;
+    controls.autoRotateSpeed = 0.35;
+    controls.target.copy(model.target);
+    controls.addEventListener('start', () => {
+      controls.autoRotate = false;
+      this.hint.classList.add('gone');
+    });
+
+    this.resize();
+    this.home = this.fitView(model.view);
+    if (cameraState) {
+      camera.position.fromArray(cameraState.position);
+      this.hint.classList.add('gone');
+    } else camera.position.copy(this.home);
+    controls.update();
+
+    this.buildLabels(model.labels ?? []);
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(this.host);
+    this.raycaster = new THREE.Raycaster();
+    this.occluders = [];
+    model.root.traverse((o) => o.isMesh && o.userData.occludes && this.occluders.push(o));
+    this.clock = new THREE.Clock();
+    this.frame = 0;
+    this.start();
+  }
+
+  /** Posición inicial de la cámara: dirección del modelo, a la distancia en la que entra entero en el espacio libre. */
+  fitView(dir) {
+    const { radius } = this.model;
+    const free = this.freeArea();
+    const vFov = THREE.MathUtils.degToRad(this.camera.fov) * (free.h / this.size.h);
+    const hFov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * this.camera.aspect) * (free.w / this.size.w);
+    const d = radius / Math.sin(Math.min(vFov, hFov) / 2);
+    this.controls.minDistance = radius * 0.55;
+    this.controls.maxDistance = d * 1.6;
+    return new THREE.Vector3(...dir).normalize().multiplyScalar(d).add(this.model.target);
+  }
+
+  /** El rectángulo que no tapan la barra de ubicación, el panel ni la línea del tiempo. */
+  freeArea() {
+    const { w: W, h: H } = this.size;
+    const t = css('--inset-t'), r = css('--inset-r') + css('--controls-w'), b = css('--inset-b');
+    return { x: 0, y: t, w: Math.max(120, W - r), h: Math.max(120, H - t - b) };
+  }
+
+  resize() {
+    const W = this.host.clientWidth || 1, H = this.host.clientHeight || 1;
+    this.size = { w: W, h: H };
+    this.renderer.setSize(W, H, false);
+    this.camera.aspect = W / H;
+    // el centro de la vista va al centro del espacio libre
+    const f = this.freeArea();
+    this.camera.setViewOffset(W, H, W / 2 - (f.x + f.w / 2), H / 2 - (f.y + f.h / 2), W, H);
+    this.camera.updateProjectionMatrix();
+  }
+
+  buildLabels(list) {
+    this.labels = list.map((l) => {
+      const el = document.createElement(l.place ? 'button' : 'div');
+      el.className = `s3-label s3-${l.kind ?? 'small'}${l.place ? ' s3-link' : ''}`;
+      el.innerHTML = esc(l.text) + (l.sub ? `<small>${esc(l.sub)}</small>` : '');
+      if (l.place) {
+        el.type = 'button';
+        el.addEventListener('click', () => this.onNavigate(l.place));
+        el.addEventListener('pointerenter', (e) => this.tooltip.show(`<strong>${esc(l.text)}</strong><span>${esc(l.tip ?? '')}</span><em>Clic para viajar</em>`, e.clientX, e.clientY));
+        el.addEventListener('pointermove', (e) => this.tooltip.move(e.clientX, e.clientY));
+        el.addEventListener('pointerleave', () => this.tooltip.hide());
+      }
+      this.labelsEl.appendChild(el);
+      const prio = { title: 100, link: 90, major: 70, small: 40, note: 20 }[l.place ? 'link' : l.kind ?? 'small'] ?? 40;
+      return { ...l, el, prio, pos: new THREE.Vector3(...l.at), hidden: false, occluded: false };
+    });
+    this.labels.sort((a, b) => b.prio - a.prio);
+  }
+
+  /** Ubica los nombres; los que se pisan con uno más importante se ocultan, y los que quedan detrás del modelo se atenúan. */
+  placeLabels(checkOcclusion) {
+    const { w: W, h: H } = this.size;
+    const placed = [];
+    const v = new THREE.Vector3();
+    const camPos = this.camera.position;
+    for (const l of this.labels) {
+      v.copy(l.pos).project(this.camera);
+      const x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H;
+      const behind = v.z > 1;
+      if (checkOcclusion && this.occluders.length) {
+        const dir = l.pos.clone().sub(camPos);
+        const dist = dir.length();
+        this.raycaster.set(camPos, dir.normalize());
+        this.raycaster.far = dist - 1.5;
+        l.occluded = this.raycaster.intersectObjects(this.occluders, false).length > 0;
+      }
+      l.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+      const w = l.el.offsetWidth, h = l.el.offsetHeight;
+      const off = behind || x < -40 || x > W + 40 || y < -20 || y > H + 20;
+      const boxAt = (dy) => [x - w / 2 - 3, y + dy - h / 2 - 2, x + w / 2 + 3, y + dy + h / 2 + 2];
+      const clash = (b) => placed.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+      // si choca con otro nombre, prueba un poco más arriba o más abajo
+      let dy = 0, box = boxAt(0);
+      for (const tryDy of [-(h + 4), h + 4]) {
+        if (off || !clash(box)) break;
+        const b = boxAt(tryDy);
+        if (!clash(b)) {
+          dy = tryDy;
+          box = b;
+        }
+      }
+      l.el.style.transform = `translate(${x.toFixed(1)}px, ${(y + dy).toFixed(1)}px) translate(-50%, -50%)`;
+      const hit = !off && clash(box);
+      const hide = off || (hit && l.prio < 90) || (l.occluded && l.prio < 90);
+      l.el.classList.toggle('hidden', hide);
+      l.el.classList.toggle('occluded', !hide && l.occluded);
+      if (!hide) placed.push(box);
+    }
+  }
+
+  start() {
+    if (this.running || this.disposed) return;
+    this.running = true;
+    const loop = () => {
+      if (!this.running) return;
+      this.raf = requestAnimationFrame(loop);
+      const dt = Math.min(0.05, this.clock.getDelta());
+      this.controls.update();
+      this.model.update?.(dt, this.camera);
+      this.renderer.render(this.scene, this.camera);
+      this.placeLabels(this.frame++ % 6 === 0);
+    };
+    loop();
+  }
+
+  stop() {
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+  }
+
+  /** Acercar (`in`), alejar (`out`) o volver al encuadre inicial (`reset`). */
+  zoom(kind) {
+    const c = this.controls;
+    this.controls.autoRotate = false;
+    const from = this.camera.position.clone();
+    let to;
+    if (kind === 'reset') to = this.home.clone();
+    else {
+      const off = from.clone().sub(c.target);
+      const d = THREE.MathUtils.clamp(off.length() * (kind === 'in' ? 0.7 : 1.4), c.minDistance, c.maxDistance);
+      to = off.setLength(d).add(c.target);
+    }
+    const t0 = performance.now(), ms = kind === 'reset' ? 700 : 350;
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / ms);
+      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      this.camera.position.lerpVectors(from, to, e);
+      if (t < 1 && !this.disposed) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  cameraState() {
+    return this.camera ? { position: this.camera.position.toArray() } : null;
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.stop();
+    this.ro?.disconnect();
+    this.controls?.dispose();
+    this.tooltip?.hide();
+    this.scene?.traverse((o) => {
+      o.geometry?.dispose();
+      for (const m of [].concat(o.material ?? [])) {
+        for (const v of Object.values(m)) if (v?.isTexture) v.dispose();
+        m.dispose();
+      }
+    });
+    if (this.scene?.background?.isTexture) this.scene.background.dispose();
+    this.renderer?.dispose();
+    this.renderer?.forceContextLoss();
+  }
+}
+
+/* ---------- ayudas para los modelos ---------- */
+
+/** Textura dibujada en un lienzo. */
+export function canvasTexture(THREE, w, h, draw, { repeat = null, color = true } = {}) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  if (color) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  if (repeat) {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(...repeat);
+  }
+  return t;
+}
+
+/** Cielo: degradé vertical de arriba hacia el horizonte. */
+export function skyTexture(THREE, top, mid, bottom) {
+  return canvasTexture(THREE, 4, 256, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, top);
+    gr.addColorStop(0.55, mid);
+    gr.addColorStop(1, bottom);
+    g.fillStyle = gr;
+    g.fillRect(0, 0, w, h);
+  });
+}

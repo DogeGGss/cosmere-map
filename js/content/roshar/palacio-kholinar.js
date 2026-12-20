@@ -152,6 +152,8 @@ function art({ occupied = false } = {}) {
 }
 
 const base = { width: 1000, height: 640, hotspots: [] };
+/** Modelo 3D (js/content/roshar/3d/palacio-kholinar.js): la vista que se abre primero. */
+const scene = (options) => ({ load: () => import('./3d/palacio-kholinar.js'), options });
 
 
 export default {
@@ -169,7 +171,7 @@ export default {
     'Aposentos reales en los pisos altos; muelles de carga en los sótanos',
   ],
   books: ['El Archivo de las Tormentas'],
-  map: { ...base, theme: THEMES.rosharTerrain, art: () => art() },
+  map: { ...base, theme: THEMES.rosharTerrain, art: () => art(), scene: scene({ look: 'peace' }) },
   states: [
     {
       to: 'era-soledad',
@@ -185,7 +187,7 @@ export default {
       from: 'tormenta-eterna',
       summary: 'Durante el asedio de Juramentada, un Deshecho se instala en el palacio. Tras la caída de la ciudad, pasa a manos de los Fusionados.',
       facts: ['Ocupado por los Fusionados', 'La Puerta Juramentada, bajo control enemigo'],
-      map: { ...base, theme: THEMES.rosharOccupied, art: () => art({ occupied: true }) },
+      map: { ...base, theme: THEMES.rosharOccupied, art: () => art({ occupied: true }), scene: scene({ look: 'occupied' }) },
     },
   ],
 };

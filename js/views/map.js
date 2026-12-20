@@ -11,6 +11,8 @@ const ZOOM_TRANSITION = 5;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const artCache = new WeakMap();
+// Si el lugar tiene modelo 3D, se abre en 3D salvo que se haya elegido el plano.
+let prefer3D = true;
 
 function renderArt(map) {
   if (typeof map.art !== 'function') return map.art ?? '';
@@ -100,7 +102,8 @@ export class MapView {
       `<svg class="map-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa de ${esc(place.name)}">` +
       `<g class="viewport"><rect class="sea" width="${W}" height="${H}"/>${renderArt(map)}` +
       `<g class="hotspots">${spots.map((s) => this.hotspotSvg(s)).join('')}</g></g></svg>` +
-      `<div class="map-controls"><button type="button" data-zoom="in" aria-label="Acercar">+</button><button type="button" data-zoom="out" aria-label="Alejar">−</button><button type="button" data-zoom="reset" aria-label="Ver todo">⤢</button></div>`;
+      `<div class="scene3d"></div>` +
+      `<div class="map-controls">${map.scene ? `<button type="button" class="mode-toggle" data-mode aria-label="Cambiar entre 3D y plano"></button>` : ''}<button type="button" data-zoom="in" aria-label="Acercar">+</button><button type="button" data-zoom="out" aria-label="Alejar">−</button><button type="button" data-zoom="reset" aria-label="Ver todo">⤢</button></div>`;
 
     f.svg = f.el.querySelector('svg');
     f.viewport = f.el.querySelector('.viewport');
@@ -109,6 +112,10 @@ export class MapView {
     this.apply(f);
     f.ro = new ResizeObserver(() => this.scheduleDeclutter(f));
     f.ro.observe(f.svg);
+    if (map.scene) {
+      f.sceneDef = map.scene;
+      this.setMode(f, prefer3D ? '3d' : 'plan');
+    }
   }
 
   hotspotSvg({ h, target }) {
@@ -281,8 +288,13 @@ export class MapView {
     });
 
     f.el.querySelector('.map-controls').addEventListener('click', (e) => {
+      if (e.target.closest('[data-mode]')) {
+        prefer3D = f.mode !== '3d';
+        return this.setMode(f, prefer3D ? '3d' : 'plan');
+      }
       const b = e.target.closest('[data-zoom]');
       if (!b || this.busy) return;
+      if (f.mode === '3d') return f.scene?.zoom(b.dataset.zoom);
       const center = { x: f.W / 2, y: f.H / 2 };
       const mp = { x: (center.x - f.view.x) / f.view.k, y: (center.y - f.view.y) / f.view.k };
       const zoom = b.dataset.zoom;
@@ -358,6 +370,51 @@ export class MapView {
     return { k, x: f.W / 2 - p.x * k, y: f.H / 2 - p.y * k };
   }
 
+  /* ---------- vista 3D ---------- */
+
+  /** Pasa un mapa con modelo entre la vista 3D y el plano. */
+  async setMode(f, mode) {
+    f.mode = mode;
+    f.el.classList.toggle('mode-3d', mode === '3d');
+    const btn = f.el.querySelector('[data-mode]');
+    if (btn) {
+      btn.textContent = mode === '3d' ? '2D' : '3D';
+      btn.title = mode === '3d' ? 'Ver el plano, desde arriba' : 'Ver en 3D';
+      btn.setAttribute('aria-label', btn.title);
+    }
+    if (mode !== '3d') {
+      f.scene?.stop();
+      this.scheduleDeclutter(f, 0);
+      return;
+    }
+    if (f.scene) return f.scene.start();
+    // el modelo se arma cuando el cuadro ya está en la página (hace falta su tamaño)
+    for (let i = 0; i < 120 && !f.el.isConnected && !f.disposed; i++) await new Promise((r) => requestAnimationFrame(r));
+    if (f.disposed || f.scene) return;
+    f.el.classList.add('scene-loading');
+    const { Scene3D } = await import('./scene3d.js');
+    if (f.disposed) return;
+    f.scene = new Scene3D(f.el.querySelector('.scene3d'), { onNavigate: this.onNavigate, tooltip: this.tooltip });
+    try {
+      await f.scene.init(f.sceneDef, f.cameraState);
+    } catch (err) {
+      console.error(err);
+      f.scene.dispose();
+      f.scene = null;
+      this.setMode(f, 'plan');
+    } finally {
+      f.el.classList.remove('scene-loading');
+    }
+    if (f.mode !== '3d') f.scene?.stop();
+  }
+
+  disposeFrame(f) {
+    if (!f) return;
+    f.disposed = true;
+    f.ro?.disconnect();
+    f.scene?.dispose();
+  }
+
   /* ---------- transiciones ---------- */
 
   enter(f, cls) {
@@ -418,6 +475,7 @@ export class MapView {
     const old = this.frame;
     if (!old) return;
     const next = this.build(place);
+    next.cameraState = old.scene?.cameraState() ?? null;
     if (next.viewport && old.viewport && next.W === old.W && next.H === old.H) {
       next.view = { ...old.view };
       this.apply(next);
@@ -437,6 +495,7 @@ export class MapView {
     this.tooltip.hide();
     f.el.classList.add('leave-out');
     await wait(700);
+    this.disposeFrame(f);
     f.el.remove();
   }
 
@@ -490,7 +549,7 @@ export class MapView {
   cleanup() {
     for (const el of [...this.layer.children]) {
       if (el !== this.frame?.el) {
-        el._frame?.ro?.disconnect();
+        this.disposeFrame(el._frame);
         el.remove();
       }
     }
