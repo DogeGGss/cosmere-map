@@ -14,6 +14,7 @@ export function createBreadcrumbs(el, { onNavigate }) {
             : `<button type="button" class="bc-link" data-place="${esc(p.id)}">${esc(p.name)}</button><span class="bc-sep" aria-hidden="true">›</span>`,
         )
         .join('');
+      el.scrollLeft = el.scrollWidth; // en el celular entra en una línea: que se vea el final
     },
   };
 }

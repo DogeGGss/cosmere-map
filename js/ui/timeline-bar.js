@@ -6,11 +6,18 @@ import { esc } from '../art/svg.js';
  * Barra inferior para viajar en el tiempo. Muestra la línea del mundo en el
  * que se está; en el espacio (el Cosmere y los sistemas) no aparece: cada mundo
  * tiene sus épocas y no hay un momento que valga para todos. Responde a ← y →.
+ *
+ * Se puede plegar en una pastilla chica (‹ Era 1 · El Imperio Final ›) que
+ * deja casi toda la pantalla al mapa. En el celular empieza plegada.
  */
 export function createTimelineBar(el, { onChange }) {
+  let compact = matchMedia('(max-width: 760px)').matches;
+
   el.addEventListener('click', (e) => {
+    if (e.target.closest('.tl-open')) return setCompact(false);
+    if (e.target.closest('.tl-close')) return setCompact(true);
     const b = e.target.closest('[data-moment]');
-    if (b) onChange(b.dataset.moment);
+    if (b && !b.disabled) onChange(b.dataset.moment);
   });
   window.addEventListener('keydown', (e) => {
     if (e.target.closest?.('input, textarea, [contenteditable]')) return;
@@ -21,7 +28,14 @@ export function createTimelineBar(el, { onChange }) {
     if (moments[i]) onChange(moments[i].id);
   });
 
-  return {
+  let api;
+  function setCompact(c) {
+    compact = c;
+    api.render();
+    el.querySelector(c ? '.tl-open' : '.tl-close')?.focus({ preventScroll: true });
+  }
+
+  api = {
     render() {
       el.hidden = activeTimeline() === DEFAULT_TIMELINE;
       if (el.hidden) {
@@ -32,10 +46,21 @@ export function createTimelineBar(el, { onChange }) {
       const n = moments.length;
       const cur = order(getMoment());
       const m = momentInfo();
+      const prev = moments[cur - 1], next = moments[cur + 1];
+      el.dataset.timeline = activeTimeline();
+      el.classList.toggle('compact', compact);
+      if (compact) {
+        el.innerHTML =
+          `<button type="button" class="tl-step" ${prev ? `data-moment="${esc(prev.id)}" title="${esc(prev.label)}"` : 'disabled'} aria-label="Época anterior">‹</button>` +
+          `<button type="button" class="tl-open" aria-expanded="false" title="Abrir la línea del tiempo de ${esc(timelineName())}">` +
+          `<span class="tl-c-short">${esc(moments[cur].short)}</span><span class="tl-c-name">${esc(m.label)}</span><span class="tl-chev" aria-hidden="true"></span></button>` +
+          `<button type="button" class="tl-step" ${next ? `data-moment="${esc(next.id)}" title="${esc(next.label)}"` : 'disabled'} aria-label="Época siguiente">›</button>`;
+        return;
+      }
       const pct = n > 1 ? (cur / (n - 1)) * 100 : 0;
       const scope = `Línea del tiempo de ${timelineName()}`;
-      el.dataset.timeline = activeTimeline();
       el.innerHTML =
+        `<button type="button" class="tl-close" aria-expanded="true" aria-label="Plegar la línea del tiempo" title="Plegar"><span class="tl-chev" aria-hidden="true"></span></button>` +
         `<div class="tl-head"><span class="tl-kicker">${esc(scope)}</span><span class="tl-name">${esc(m.label)}</span></div>` +
         `<div class="tl-track"><div class="tl-rail"><div class="tl-progress" style="width:${pct}%"></div></div>` +
         moments
@@ -47,4 +72,5 @@ export function createTimelineBar(el, { onChange }) {
         `</div><p class="tl-desc">${esc(m.description)}</p>`;
     },
   };
+  return api;
 }

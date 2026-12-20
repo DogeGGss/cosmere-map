@@ -25,8 +25,13 @@ export function watchLayout() {
     let t = top.height ? top.bottom + GAP : 0;
     let b = tl.height ? H - tl.top + GAP : 0;
     let r = 0;
-    // En el celular el panel (abierto o cerrado) va abajo, justo arriba de la línea del tiempo.
-    if (mobile.matches && pr.height) b = Math.max(b, H - pr.top + GAP);
+    // En el celular el panel es una hoja abajo, justo arriba de la línea del tiempo. Abierta se
+    // pone encima del mapa: el mapa sólo deja lugar para la parte que asoma (el nombre del lugar).
+    if (mobile.matches && pr.height) {
+      const peek = panel.querySelector('.ip-peek');
+      const top = pr.bottom - (peek?.offsetHeight ?? pr.height) - 2;
+      b = Math.max(b, H - top + GAP);
+    }
     else if (open && pr.height) r = W - pr.left + GAP;
     else if (pr.height && pr.top < H / 2) {
       // Cerrado arriba a la derecha: es un botón a la altura de la barra de ubicación.

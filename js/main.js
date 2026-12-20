@@ -11,6 +11,7 @@ import { createTooltip } from './ui/tooltip.js';
 import { createBreadcrumbs } from './ui/breadcrumbs.js';
 import { createInfoPanel } from './ui/info-panel.js';
 import { createTimelineBar } from './ui/timeline-bar.js';
+import { createSearch } from './ui/search.js';
 import { watchLayout } from './ui/layout.js';
 
 const $ = (s) => document.querySelector(s);
@@ -34,6 +35,8 @@ const breadcrumbs = createBreadcrumbs($('#breadcrumbs'), { onNavigate: go });
 const info = createInfoPanel($('#info-panel'), { onNavigate: go, onSetMoment: setMoment });
 const timeline = createTimelineBar($('#timeline'), { onChange: setMoment });
 const stubBadge = $('#stub-badge');
+// el buscador: si el lugar no existe en la época que se está mirando, se abre en la primera en la que existe
+createSearch($('#search-open'), { onNavigate: go, onGo: (id, t) => (location.hash = `#/${id}?t=${t}`) });
 watchLayout();
 
 /** mode: 'cosmos' (vista espacial) o 'map'. */

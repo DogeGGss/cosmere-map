@@ -10,19 +10,69 @@ function childLinks(place) {
   return [...new Set(ids)].map((id) => resolve(id)).filter((p) => p?.exists);
 }
 
-/** Panel lateral con la información del lugar en la época elegida. */
+/**
+ * Panel con la información del lugar en la época elegida. En la computadora
+ * es una columna a la derecha que se pliega en un botón; en el celular es una
+ * hoja que asoma abajo con el nombre del lugar y se abre tocándola o
+ * deslizándola hacia arriba (y se cierra deslizándola hacia abajo).
+ */
 export function createInfoPanel(el, { onNavigate, onSetMoment }) {
-  el.innerHTML = `<button type="button" class="ip-toggle" aria-expanded="true">Información</button><div class="ip-body"></div>`;
+  const mobile = matchMedia('(max-width: 760px)');
+  el.innerHTML =
+    `<button type="button" class="ip-toggle" aria-expanded="true">Información</button>` +
+    `<button type="button" class="ip-peek" aria-expanded="false"><span class="ip-grip" aria-hidden="true"></span>` +
+    `<span class="ip-peek-text"><span class="ip-peek-kind"></span><span class="ip-peek-name"></span></span>` +
+    `<span class="ip-peek-more"><span class="ip-peek-hint">Info</span><span class="ip-chev" aria-hidden="true"></span></span></button>` +
+    `<div class="ip-body"></div>`;
   const body = el.querySelector('.ip-body');
   const toggle = el.querySelector('.ip-toggle');
+  const peek = el.querySelector('.ip-peek');
   const setCollapsed = (c) => {
     el.classList.toggle('collapsed', c);
     document.body.classList.toggle('panel-open', !c);
     toggle.setAttribute('aria-expanded', String(!c));
+    peek.setAttribute('aria-expanded', String(!c));
+    if (!c) body.scrollTop = 0;
   };
   setCollapsed(false);
   toggle.addEventListener('click', () => setCollapsed(!el.classList.contains('collapsed')));
-  if (matchMedia('(max-width: 760px)').matches) setCollapsed(true);
+  if (mobile.matches) setCollapsed(true);
+
+  // La hoja del celular: tocarla la abre o la cierra; deslizarla hacia arriba la abre y hacia abajo la cierra.
+  let drag = null;
+  let skipClick = false;
+  peek.addEventListener('pointerdown', (e) => {
+    drag = { y: e.clientY, moved: false };
+    peek.setPointerCapture(e.pointerId);
+  });
+  peek.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dy = e.clientY - drag.y;
+    if (Math.abs(dy) > 6) drag.moved = true;
+    // la hoja sigue un poco al dedo, para que se sienta que se arrastra
+    const open = !el.classList.contains('collapsed');
+    el.style.transform = `translateY(${open ? Math.max(0, dy) : Math.min(0, dy) * 0.3}px)`;
+  });
+  const endDrag = (e) => {
+    if (!drag) return;
+    const dy = e.clientY - drag.y;
+    el.style.transform = '';
+    skipClick = drag.moved;
+    if (drag.moved && Math.abs(dy) > 24) setCollapsed(dy > 0);
+    drag = null;
+  };
+  peek.addEventListener('pointerup', endDrag);
+  peek.addEventListener('pointercancel', endDrag);
+  peek.addEventListener('click', () => {
+    if (skipClick) return (skipClick = false);
+    setCollapsed(!el.classList.contains('collapsed'));
+  });
+  // en el celular, Esc cierra la hoja antes de volver al lugar anterior
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !mobile.matches || el.classList.contains('collapsed') || document.body.classList.contains('search-open')) return;
+    e.stopImmediatePropagation();
+    setCollapsed(true);
+  }, true);
 
   el.addEventListener('click', (e) => {
     const p = e.target.closest('.ip-body [data-place]');
@@ -38,6 +88,8 @@ export function createInfoPanel(el, { onNavigate, onSetMoment }) {
       const timed = activeTimeline() !== DEFAULT_TIMELINE;
       const where = new Set(momentsWhereExists(place.id));
       const links = place.exists ? childLinks(place) : [];
+      el.querySelector('.ip-peek-kind').textContent = KIND[place.kind] ?? '';
+      el.querySelector('.ip-peek-name').textContent = place.name;
       body.innerHTML =
         `<p class="ip-kind">${esc(KIND[place.kind] ?? '')}</p>` +
         `<h2 class="ip-name">${esc(place.name)}</h2>` +
@@ -47,7 +99,7 @@ export function createInfoPanel(el, { onNavigate, onSetMoment }) {
           : `<p class="ip-summary ip-warn">No existe en esta época.</p>`) +
         (place.exists && place.facts?.length ? `<ul class="ip-facts">${place.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : '') +
         (links.length
-          ? `<h3>Lugares</h3><div class="ip-links">${links
+          ? `<h3>Lugares adentro</h3><div class="ip-links">${links
               .map((p) => `<button type="button" class="ip-link${hasMap(p) ? '' : ' soon'}" data-place="${esc(p.id)}">${esc(p.name)}${hasMap(p) ? '' : ' <small>próximamente</small>'}</button>`)
               .join('')}</div>`
           : '') +
