@@ -1,0 +1,48 @@
+# Mapa del Cosmere
+
+Atlas interactivo del Cosmere de Brandon Sanderson. Empezás en el espacio, con todos los planetas, y podés ir entrando: planeta → región → ciudad → edificio. Una **línea del tiempo** cambia todo según la época: Scadrial no es el mismo en la Era del Imperio Final que en la Era 2, y Kholinar cambia cuando cae ante los cantores.
+
+> Proyecto de fans, no oficial. El Cosmere y sus obras pertenecen a Brandon Sanderson y Dragonsteel. Los mapas son ilustraciones propias y estilizadas: no copian los mapas oficiales.
+
+## Cómo se usa
+
+- **Espacio:** arrastrá para girar, rueda para acercar, clic en un planeta para viajar.
+- **Mapas:** arrastrá para mover, rueda o pellizco para hacer zoom, clic en un punto brillante para entrar.
+- **Volver:** las migas de pan de arriba, o la tecla `Esc`.
+- **Línea del tiempo:** clic en una época, o las flechas `←` `→`.
+- Cada vista tiene su dirección propia, para compartirla: `#/kholinar?t=tormenta-eterna`.
+
+## Estructura
+
+```
+index.html              Página y pantalla de carga
+css/styles.css          Estilos (interfaz y dibujo de los mapas)
+js/main.js              Coordina vistas, navegación y línea del tiempo
+js/core/                Línea del tiempo, registro de lugares, direcciones
+js/views/cosmos.js      Vista espacial en 3D (Three.js)
+js/views/map.js         Mapas 2D en SVG: zoom, arrastre, transiciones
+js/ui/                  Panel de información, migas, línea del tiempo, carga
+js/art/                 Herramientas de dibujo (costas, montañas, texturas)
+js/content/             TODO el contenido: épocas, planetas, mapas
+tools/servidor.ps1      Servidor local para probar
+```
+
+No hay que compilar nada: es HTML, CSS y JavaScript con módulos. Three.js se carga desde un CDN.
+
+## Probarlo en tu compu
+
+Los módulos de JavaScript no funcionan abriendo el archivo directamente: hace falta un servidor local. Con el que viene incluido (no requiere instalar nada):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/servidor.ps1
+```
+
+y abrí <http://localhost:8080>.
+
+## Agregar contenido
+
+Mirá [CONTENIDO.md](CONTENIDO.md): explica cómo sumar un lugar, una época o un planeta.
+
+## Publicación
+
+El sitio se publica con GitHub Pages desde la rama `main`. Cada `git push` actualiza la versión en línea.

@@ -1,0 +1,192 @@
+/**
+ * Punto de entrada: coordina la vista espacial, los mapas, la línea del tiempo
+ * y la navegación por la dirección (#/lugar?t=momento).
+ */
+import { parseHash, setHash } from './core/router.js';
+import { getMoment, setMoment, onMomentChange, isMoment } from './core/timeline.js';
+import { resolve, ancestry, getPlace, planetOf, hasMap } from './core/registry.js';
+import { MapView } from './views/map.js';
+import { createLoading } from './ui/loading.js';
+import { createTooltip } from './ui/tooltip.js';
+import { createBreadcrumbs } from './ui/breadcrumbs.js';
+import { createInfoPanel } from './ui/info-panel.js';
+import { createTimelineBar } from './ui/timeline-bar.js';
+
+const $ = (s) => document.querySelector(s);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const initial = parseHash();
+if (initial.t && isMoment(initial.t)) setMoment(initial.t);
+
+const go = (id) => setHash(id);
+const loading = createLoading($('#loading'));
+const tooltip = createTooltip($('#tooltip'));
+const mapView = new MapView($('#map-layer'), { onNavigate: go, onSetMoment: setMoment, tooltip });
+const breadcrumbs = createBreadcrumbs($('#breadcrumbs'), { onNavigate: go });
+const info = createInfoPanel($('#info-panel'), { onNavigate: go, onSetMoment: setMoment });
+const timeline = createTimelineBar($('#timeline'), { onChange: setMoment });
+const stubBadge = $('#stub-badge');
+
+/** mode: 'cosmos' (vista espacial) o 'map'. */
+const state = { id: null, mode: null };
+let cosmos = null;
+let cosmosStale = false;
+
+function cosmosBodies() {
+  return (resolve('cosmere').bodies ?? [])
+    .map((b) => ({ ...b, place: resolve(b.place) }))
+    .filter((b) => b.place?.exists && b.place.globe)
+    .map((b) => ({
+      id: b.place.id,
+      name: b.place.name,
+      tagline: b.place.tagline,
+      position: b.position,
+      globe: b.place.globe,
+      hasMap: hasMap(b.place),
+    }));
+}
+
+/** Se muestra en la vista espacial: el Cosmere y los planetas sin mapa. */
+function inSpace(place) {
+  return place.exists && (place.view === 'cosmos' || (place.kind === 'planeta' && !place.map));
+}
+
+function renderChrome() {
+  const place = resolve(state.id);
+  breadcrumbs.render(ancestry(state.id).map((p) => resolve(p.id)));
+  info.render(place);
+  timeline.render();
+  document.title = place.id === 'cosmere' ? 'Mapa del Cosmere' : `${place.name} · Mapa del Cosmere`;
+  stubBadge.hidden = !(state.mode === 'cosmos' && place.kind === 'planeta' && !place.map);
+}
+
+/** Relación entre dos lugares para elegir la transición. */
+function relation(fromId, toId) {
+  if (!fromId) return { direction: 'fade' };
+  const to = ancestry(toId).map((p) => p.id);
+  const from = ancestry(fromId).map((p) => p.id);
+  const i = to.indexOf(fromId);
+  if (i >= 0 && i < to.length - 1) return { direction: 'in', focusId: to[i + 1] };
+  const j = from.indexOf(toId);
+  if (j >= 0 && j < from.length - 1) return { direction: 'out', focusId: from[j + 1] };
+  return { direction: 'fade' };
+}
+
+async function showCosmos(place, instant) {
+  if (cosmosStale) {
+    cosmosStale = false;
+    await cosmos.setBodies(cosmosBodies());
+  }
+  if (state.mode === 'map') mapView.hide();
+  state.mode = 'cosmos';
+  renderChrome();
+  cosmos.setVisible(true);
+  if (place.view === 'cosmos') await cosmos.home(instant ? 0 : 1.8);
+  else await cosmos.focus(place.id, instant ? 0 : 1.6);
+}
+
+async function navigate(id, { instant = false } = {}) {
+  if (!getPlace(id)) id = 'cosmere';
+  setHash(id, true);
+  const place = resolve(id);
+  const prev = state.id;
+  state.id = id;
+  renderChrome();
+
+  if (inSpace(place)) return showCosmos(place, instant);
+
+  if (state.mode !== 'map') {
+    const planet = planetOf(id);
+    if (!instant && state.mode === 'cosmos' && planet && cosmos.has(planet.id)) {
+      await cosmos.focus(planet.id, 1.5);
+    }
+    state.mode = 'map';
+    renderChrome();
+    cosmos.setVisible(false);
+    await mapView.show(place, { direction: instant ? 'fade' : 'space' });
+  } else {
+    renderChrome();
+    await mapView.show(place, relation(prev, id));
+  }
+}
+
+/* Las navegaciones se encolan: si llegan varias seguidas, gana la última. */
+let busy = false;
+let pending = null;
+async function request(id) {
+  pending = id;
+  if (busy) return;
+  busy = true;
+  try {
+    while (pending !== null) {
+      const next = pending;
+      pending = null;
+      if (next !== state.id) await navigate(next);
+    }
+  } finally {
+    busy = false;
+  }
+}
+
+onMomentChange(async () => {
+  if (!state.id) return;
+  setHash(state.id, true);
+  renderChrome();
+  if (!cosmos) return;
+  if (state.mode === 'cosmos') {
+    await cosmos.setBodies(cosmosBodies());
+  } else {
+    cosmosStale = true;
+    await mapView.refresh(resolve(state.id));
+  }
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !state.id) return;
+  const parent = getPlace(state.id)?.parent;
+  if (parent) go(parent);
+});
+
+async function start() {
+  try {
+    loading.progress(0.05);
+    const minTime = sleep(1800);
+    const { CosmosView } = await import('./views/cosmos.js');
+    loading.progress(0.15);
+    cosmos = new CosmosView({ canvas: $('#cosmos'), labels: $('#cosmos-labels'), onSelect: go });
+    await cosmos.init((p) => loading.progress(0.15 + p * 0.2));
+    await cosmos.setBodies(cosmosBodies(), (p) => loading.progress(0.35 + p * 0.65));
+    await minTime;
+  } catch (err) {
+    console.error(err);
+    loading.error('No se pudo iniciar el mapa. Revisá tu conexión o probá con otro navegador (hace falta WebGL).');
+    return;
+  }
+
+  await loading.ready();
+  document.body.classList.add('ready');
+  loading.hide();
+
+  const startId = initial.id && getPlace(initial.id) ? initial.id : 'cosmere';
+  if (startId === 'cosmere') {
+    state.id = 'cosmere';
+    state.mode = 'cosmos';
+    setHash('cosmere', true);
+    renderChrome();
+    cosmos.setVisible(true);
+    await cosmos.intro();
+  } else {
+    setHash(startId, true);
+    await navigate(startId, { instant: true });
+  }
+  window.addEventListener('hashchange', () => {
+    const { id, t } = parseHash();
+    if (t && isMoment(t) && t !== getMoment()) setMoment(t);
+    request(id ?? 'cosmere');
+  });
+}
+
+start();
+
+// Atajo para depurar desde la consola del navegador.
+window.cosmere = { go, setMoment, getMoment, resolve };

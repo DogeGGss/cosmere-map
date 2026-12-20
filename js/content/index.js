@@ -1,0 +1,29 @@
+/**
+ * Índice de todo el contenido. Para sumar un lugar: creá su archivo y
+ * agregalo acá. Ver CONTENIDO.md para el formato completo.
+ */
+import cosmere from './cosmere.js';
+import otrosMundos from './otros-mundos.js';
+
+import roshar from './roshar/roshar.js';
+import alezkar from './roshar/alezkar.js';
+import kholinar from './roshar/kholinar.js';
+import palacioKholinar from './roshar/palacio-kholinar.js';
+import llanurasQuebradas from './roshar/llanuras-quebradas.js';
+
+import scadrial from './scadrial/scadrial.js';
+import luthadel from './scadrial/luthadel.js';
+import elendel from './scadrial/elendel.js';
+
+export const PLACES = [
+  cosmere,
+  ...otrosMundos,
+  roshar,
+  alezkar,
+  kholinar,
+  palacioKholinar,
+  llanurasQuebradas,
+  scadrial,
+  luthadel,
+  elendel,
+];

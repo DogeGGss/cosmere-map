@@ -1,0 +1,266 @@
+/**
+ * Herramientas para dibujar mapas en SVG.
+ *
+ * Todas devuelven texto SVG. Los colores no van acá: cada elemento lleva una
+ * clase (`land`, `mtn`, `road`…) y el tema del mapa los pinta desde CSS.
+ */
+import { rng } from './random.js';
+
+export { rng };
+
+export const fmt = (v) => String(Math.round(v * 10) / 10);
+
+export function esc(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/** Puntos alrededor de una elipse. */
+export function circlePts(cx, cy, rx, ry = rx, n = 14, rot = 0) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = rot + (i / n) * Math.PI * 2;
+    pts.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]);
+  }
+  return pts;
+}
+
+/** Vuelve irregular un polígono (desplazamiento del punto medio): costas, bordes. */
+export function roughen(points, { seed = 'coast', depth = 3, amount = 0.2, closed = true } = {}) {
+  const r = rng(seed);
+  let pts = points.map((p) => [p[0], p[1]]);
+  let amt = amount;
+  for (let d = 0; d < depth; d++) {
+    const next = [];
+    const n = closed ? pts.length : pts.length - 1;
+    for (let i = 0; i < n; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const len = Math.hypot(dx, dy) || 1;
+      const off = (r() - 0.5) * 2 * amt * len;
+      next.push(a, [(a[0] + b[0]) / 2 - (dy / len) * off, (a[1] + b[1]) / 2 + (dx / len) * off]);
+    }
+    if (!closed) next.push(pts[pts.length - 1]);
+    pts = next;
+    amt *= 0.62;
+  }
+  return pts;
+}
+
+/** Curva suave (Catmull-Rom) que pasa por todos los puntos. */
+export function smooth(points, closed = true) {
+  const n = points.length;
+  if (n < 2) return '';
+  const p = (i) => (closed ? points[(i + n) % n] : points[Math.max(0, Math.min(n - 1, i))]);
+  let d = `M${fmt(points[0][0])},${fmt(points[0][1])}`;
+  const segs = closed ? n : n - 1;
+  for (let i = 0; i < segs; i++) {
+    const p0 = p(i - 1), p1 = p(i), p2 = p(i + 1), p3 = p(i + 2);
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += `C${fmt(c1[0])},${fmt(c1[1])} ${fmt(c2[0])},${fmt(c2[1])} ${fmt(p2[0])},${fmt(p2[1])}`;
+  }
+  return closed ? `${d}Z` : d;
+}
+
+/** Contorno orgánico cerrado (tierra, islas, mesetas). */
+export function coast(points, opts = {}) {
+  return smooth(roughen(points, { ...opts, closed: true }), true);
+}
+
+/** Línea orgánica abierta (ríos, caminos, fronteras). */
+export function trail(points, opts = {}) {
+  return smooth(roughen(points, { depth: 2, amount: 0.12, ...opts, closed: false }), false);
+}
+
+export function polyPath(points) {
+  return `M${points.map((p) => `${fmt(p[0])},${fmt(p[1])}`).join(' L')}Z`;
+}
+
+/** Una masa de tierra con su halo luminoso de costa. */
+export function landmass(d, cls = 'land') {
+  return `<g class="landmass"><path class="coast-h3" d="${d}"/><path class="coast-h2" d="${d}"/><path class="coast-h1" d="${d}"/><path class="${cls}" d="${d}"/></g>`;
+}
+
+export function label(x, y, text, { size = 16, cls = 'lbl', anchor = 'middle', rotate = 0, spacing = 0, upper = false } = {}) {
+  const t = rotate ? ` transform="rotate(${fmt(rotate)} ${fmt(x)} ${fmt(y)})"` : '';
+  const str = upper ? text.toUpperCase() : text;
+  return `<text class="${cls}" x="${fmt(x)}" y="${fmt(y)}" font-size="${size}" text-anchor="${anchor}" letter-spacing="${spacing}"${t}>${esc(str)}</text>`;
+}
+
+/** Nombre de región: mayúsculas espaciadas. */
+export function regionLabel(x, y, text, opts = {}) {
+  return label(x, y, text, { size: 15, spacing: 4, upper: true, cls: 'lbl lbl-region', ...opts });
+}
+
+export function seaLabel(x, y, text, opts = {}) {
+  return label(x, y, text, { size: 15, spacing: 1, cls: 'lbl lbl-sea', ...opts });
+}
+
+/** Punto de una ciudad o lugar sin página propia. */
+export function townDot(x, y, text, { size = 12, dx = 0, dy = 16, anchor = 'middle' } = {}) {
+  return `<g class="town"><circle class="town-dot" cx="${fmt(x)}" cy="${fmt(y)}" r="3.2"/>${text ? label(x + dx, y + dy, text, { size, cls: 'lbl lbl-town', anchor }) : ''}</g>`;
+}
+
+function peak(x, y, s) {
+  return (
+    `<path class="mtn" d="M${fmt(x - s)},${fmt(y)} L${fmt(x - s * 0.08)},${fmt(y - s * 1.25)} L${fmt(x + s)},${fmt(y)}Z"/>` +
+    `<path class="mtn-shade" d="M${fmt(x - s * 0.08)},${fmt(y - s * 1.25)} L${fmt(x + s * 0.3)},${fmt(y)} L${fmt(x + s)},${fmt(y)}Z"/>`
+  );
+}
+
+/** Grupo de montañas alrededor de un punto. */
+export function mountains(cx, cy, { count = 7, spreadX = 60, spreadY = 25, size = 12, seed = 'mtn' } = {}) {
+  const r = rng(seed);
+  const peaks = [];
+  for (let i = 0; i < count; i++) {
+    peaks.push([cx + (r() - 0.5) * 2 * spreadX, cy + (r() - 0.5) * 2 * spreadY, size * (0.7 + r() * 0.6)]);
+  }
+  peaks.sort((a, b) => a[1] - b[1]);
+  return `<g class="mtns">${peaks.map(([x, y, s]) => peak(x, y, s)).join('')}</g>`;
+}
+
+/** Cordillera a lo largo de una línea. */
+export function mountainChain(points, { step = 16, size = 11, seed = 'chain', jitter = 8, closed = false } = {}) {
+  const r = rng(seed);
+  const peaks = [];
+  const pts = closed ? [...points, points[0]] : points;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+    const len = Math.hypot(bx - ax, by - ay);
+    const n = Math.max(1, Math.round(len / step));
+    for (let k = 0; k < n; k++) {
+      const t = k / n;
+      peaks.push([
+        ax + (bx - ax) * t + (r() - 0.5) * jitter,
+        ay + (by - ay) * t + (r() - 0.5) * jitter,
+        size * (0.65 + r() * 0.7),
+      ]);
+    }
+  }
+  peaks.sort((a, b) => a[1] - b[1]);
+  return `<g class="mtns">${peaks.map(([x, y, s]) => peak(x, y, s)).join('')}</g>`;
+}
+
+/** Colinas suaves. */
+export function hills(cx, cy, { count = 10, spreadX = 60, spreadY = 30, size = 7, seed = 'hills' } = {}) {
+  const r = rng(seed);
+  let d = '';
+  for (let i = 0; i < count; i++) {
+    const x = cx + (r() - 0.5) * 2 * spreadX, y = cy + (r() - 0.5) * 2 * spreadY, s = size * (0.7 + r() * 0.6);
+    d += `M${fmt(x - s)},${fmt(y)} Q${fmt(x)},${fmt(y - s * 1.1)} ${fmt(x + s)},${fmt(y)} `;
+  }
+  return `<path class="hill" d="${d}"/>`;
+}
+
+/** Volcán con humo (los Montes de Ceniza de Scadrial). */
+export function volcano(x, y, s = 14) {
+  return (
+    `<g class="volcano"><path class="mtn" d="M${fmt(x - s)},${fmt(y)} L${fmt(x - s * 0.25)},${fmt(y - s * 1.1)} L${fmt(x + s * 0.25)},${fmt(y - s * 1.1)} L${fmt(x + s)},${fmt(y)}Z"/>` +
+    `<ellipse class="crater" cx="${fmt(x)}" cy="${fmt(y - s * 1.1)}" rx="${fmt(s * 0.26)}" ry="${fmt(s * 0.09)}"/>` +
+    `<path class="smoke" d="M${fmt(x)},${fmt(y - s * 1.2)} q-7,-10 0,-19 q7,-9 0,-18 q-6,-8 2,-15"/></g>`
+  );
+}
+
+/** Forma de media luna alargada: las "cuchillas de viento" de Kholinar. */
+export function crescent(cx, cy, len, width, angle) {
+  const pts = [];
+  for (let i = 0; i <= 10; i++) {
+    const t = -1 + i / 5;
+    pts.push([(t * len) / 2, -(1 - t * t) * width]);
+  }
+  for (let i = 9; i >= 1; i--) {
+    const t = -1 + i / 5;
+    pts.push([(t * len) / 2, -(1 - t * t) * width * 0.22]);
+  }
+  const c = Math.cos(angle), s = Math.sin(angle);
+  return smooth(pts.map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]), true);
+}
+
+/** Rectángulos dispersos (edificios) donde `accept(x, y)` lo permita. */
+export function scatter(seed, count, accept, { w = [4, 9], h = [4, 9], rot = 18, cls = 'bldg', box = [0, 0, 1000, 640] } = {}) {
+  const r = rng(seed);
+  let out = '';
+  let n = 0, tries = 0;
+  while (n < count && tries < count * 10) {
+    tries++;
+    const x = box[0] + r() * (box[2] - box[0]);
+    const y = box[1] + r() * (box[3] - box[1]);
+    if (!accept(x, y)) continue;
+    const ww = w[0] + r() * (w[1] - w[0]);
+    const hh = h[0] + r() * (h[1] - h[0]);
+    const a = (r() - 0.5) * 2 * rot;
+    out += `<rect class="${cls}" x="${fmt(x - ww / 2)}" y="${fmt(y - hh / 2)}" width="${fmt(ww)}" height="${fmt(hh)}" transform="rotate(${fmt(a)} ${fmt(x)} ${fmt(y)})"/>`;
+    n++;
+  }
+  return out;
+}
+
+/** Puntitos dispersos (ceniza, estrellas, vegetación). */
+export function speckle(seed, count, accept, { r: radius = [0.6, 1.8], cls = 'ash', box = [0, 0, 1000, 640] } = {}) {
+  const r = rng(seed);
+  let out = '';
+  let n = 0, tries = 0;
+  while (n < count && tries < count * 10) {
+    tries++;
+    const x = box[0] + r() * (box[2] - box[0]);
+    const y = box[1] + r() * (box[3] - box[1]);
+    if (!accept(x, y)) continue;
+    out += `<circle cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(radius[0] + r() * (radius[1] - radius[0]))}"/>`;
+    n++;
+  }
+  return `<g class="${cls}">${out}</g>`;
+}
+
+export function insideEllipse(x, y, cx, cy, rx, ry) {
+  return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1;
+}
+
+/** Retícula de meridianos y paralelos, tenue. */
+export function graticule(W, H) {
+  let d = '';
+  for (let i = 1; i < 8; i++) {
+    const x = (W * i) / 8;
+    d += `M${fmt(x)},0 Q${fmt(x + (x - W / 2) * 0.18)},${fmt(H / 2)} ${fmt(x)},${fmt(H)} `;
+  }
+  for (let j = 1; j < 6; j++) {
+    const y = (H * j) / 6;
+    d += `M0,${fmt(y)} Q${fmt(W / 2)},${fmt(y + (y - H / 2) * 0.12)} ${fmt(W)},${fmt(y)} `;
+  }
+  return `<path class="grid" d="${d}"/>`;
+}
+
+export function compass(x, y, r = 36) {
+  const pts = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI) / 8 - Math.PI / 2;
+    const rr = i % 4 === 0 ? r : i % 2 === 0 ? r * 0.5 : r * 0.17;
+    pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]);
+  }
+  return (
+    `<g class="compass"><circle class="compass-ring" cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(r * 0.72)}"/>` +
+    `<circle class="compass-ring thin" cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(r * 0.8)}"/>` +
+    `<path class="compass-star" d="${polyPath(pts)}"/>` +
+    `<text class="lbl compass-n" x="${fmt(x)}" y="${fmt(y - r - 6)}" font-size="13" text-anchor="middle">N</text></g>`
+  );
+}
+
+/** Título decorado del mapa. */
+export function cartouche(x, y, title, subtitle) {
+  return (
+    `<g class="cartouche"><text class="ct-title" x="${fmt(x)}" y="${fmt(y)}" font-size="30" text-anchor="middle" letter-spacing="6">${esc(title.toUpperCase())}</text>` +
+    `<path class="ct-line" d="M${fmt(x - 120)},${fmt(y + 13)} L${fmt(x - 12)},${fmt(y + 13)} M${fmt(x + 12)},${fmt(y + 13)} L${fmt(x + 120)},${fmt(y + 13)}"/>` +
+    `<path class="ct-diamond" d="M${fmt(x)},${fmt(y + 7)} L${fmt(x + 6)},${fmt(y + 13)} L${fmt(x)},${fmt(y + 19)} L${fmt(x - 6)},${fmt(y + 13)}Z"/>` +
+    (subtitle ? `<text class="ct-sub" x="${fmt(x)}" y="${fmt(y + 36)}" font-size="13" text-anchor="middle">${esc(subtitle)}</text>` : '') +
+    `</g>`
+  );
+}
+
+/** Marco doble alrededor del mapa. */
+export function frame(W, H) {
+  return `<g class="mapframe"><rect x="10" y="10" width="${W - 20}" height="${H - 20}"/><rect class="thin" x="17" y="17" width="${W - 34}" height="${H - 34}"/></g>`;
+}

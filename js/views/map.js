@@ -1,0 +1,399 @@
+/**
+ * Vista de mapa 2D (SVG): arrastrar para mover, rueda o pellizco para acercar,
+ * clic en un punto para entrar. Las transiciones hacen zoom hacia el lugar
+ * elegido (al entrar) o desde él (al volver).
+ */
+import { getMoment, momentInfo, order } from '../core/timeline.js';
+import { resolve, hasMap, momentsWhereExists, visibleHotspots } from '../core/registry.js';
+import { esc } from '../art/svg.js';
+
+const ZOOM_TRANSITION = 5;
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const artCache = new WeakMap();
+
+function renderArt(map) {
+  if (typeof map.art !== 'function') return map.art ?? '';
+  if (!artCache.has(map)) artCache.set(map, map.art());
+  return artCache.get(map);
+}
+
+const KIND_ARTICLE = { ciudad: 'Esta ciudad', edificio: 'Este edificio', region: 'Esta región', planeta: 'Este planeta' };
+
+export class MapView {
+  constructor(layer, { onNavigate, onSetMoment, tooltip }) {
+    this.layer = layer;
+    this.onNavigate = onNavigate;
+    this.onSetMoment = onSetMoment;
+    this.tooltip = tooltip;
+    this.frame = null;
+  }
+
+  get visible() {
+    return !!this.frame;
+  }
+
+  /* ---------- construcción ---------- */
+
+  build(place) {
+    const el = document.createElement('div');
+    el.className = 'map-frame';
+    const f = { el, placeId: place.id, view: { k: 1, x: 0, y: 0 }, hotspots: new Map(), W: 1000, H: 640 };
+    if (!place.exists) this.buildMissing(f, place);
+    else if (!place.map) this.buildStub(f, place);
+    else this.buildMap(f, place);
+    return f;
+  }
+
+  buildMap(f, place) {
+    const { map } = place;
+    const W = (f.W = map.width ?? 1000);
+    const H = (f.H = map.height ?? 640);
+    f.maxZoom = map.maxZoom ?? 6;
+    for (const [k, v] of Object.entries(map.theme ?? {})) f.el.style.setProperty(`--${k}`, v);
+
+    const spots = visibleHotspots(place).map((h) => ({ h, target: resolve(h.place) }));
+    for (const { h, target } of spots) f.hotspots.set(target.id, { x: h.x, y: h.y });
+
+    f.el.innerHTML =
+      `<svg class="map-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa de ${esc(place.name)}">` +
+      `<g class="viewport"><rect class="sea" width="${W}" height="${H}"/>${renderArt(map)}` +
+      `<g class="hotspots">${spots.map((s) => this.hotspotSvg(s)).join('')}</g></g></svg>` +
+      `<div class="map-controls"><button type="button" data-zoom="in" aria-label="Acercar">+</button><button type="button" data-zoom="out" aria-label="Alejar">−</button><button type="button" data-zoom="reset" aria-label="Ver todo">⤢</button></div>`;
+
+    f.svg = f.el.querySelector('svg');
+    f.viewport = f.el.querySelector('.viewport');
+    f.scalers = [...f.el.querySelectorAll('.hs-scale')];
+    this.bindMap(f);
+    this.apply(f);
+  }
+
+  hotspotSvg({ h, target }) {
+    const ready = hasMap(target);
+    const name = h.label ?? target.name;
+    const ly = h.labelPos === 'above' ? -17 : 27;
+    return (
+      `<g class="hs${ready ? '' : ' hs-soon'}" data-place="${esc(target.id)}" tabindex="0" role="link" aria-label="${esc(name)}">` +
+      (h.area ? `<path class="hs-region" d="${h.area}"/>` : '') +
+      `<g transform="translate(${h.x} ${h.y})"><g class="hs-scale">` +
+      `<circle class="hs-hit" r="24"/>` +
+      (ready ? `<circle class="hs-pulse" r="9"/>` : '') +
+      `<circle class="hs-halo" r="10"/><circle class="hs-dot" r="4.5"/>` +
+      `<text class="hs-label" y="${ly}">${esc(name)}</text>` +
+      `</g></g></g>`
+    );
+  }
+
+  buildStub(f, place) {
+    f.el.classList.add('map-message');
+    const parent = place.parent ? resolve(place.parent) : null;
+    f.el.innerHTML =
+      `<div class="msg-card"><p class="msg-kicker">Próximamente</p><h2>${esc(place.name)}</h2>` +
+      `<p>Este mapa todavía no fue dibujado.</p>` +
+      (place.summary ? `<p class="msg-summary">${esc(place.summary)}</p>` : '') +
+      (parent ? `<div class="msg-actions"><button type="button" class="ghost" data-place="${esc(parent.id)}">Volver a ${esc(parent.name)}</button></div>` : '') +
+      `</div>`;
+    this.bindMessage(f);
+  }
+
+  buildMissing(f, place) {
+    f.el.classList.add('map-message');
+    const now = order(getMoment());
+    const where = momentsWhereExists(place.id);
+    let nearest = null;
+    for (const id of where) {
+      if (!nearest || Math.abs(order(id) - now) < Math.abs(order(nearest) - now)) nearest = id;
+    }
+    const later = nearest && order(nearest) > now;
+    const parent = place.parent ? resolve(place.parent) : null;
+    const subject = KIND_ARTICLE[place.kind] ?? 'Este lugar';
+    f.el.innerHTML =
+      `<div class="msg-card"><p class="msg-kicker">${esc(momentInfo().label)}</p><h2>${esc(place.name)}</h2>` +
+      `<p>${subject} ${later ? 'todavía no existe' : 'ya no existe'} en esta época.</p>` +
+      `<div class="msg-actions">` +
+      (nearest ? `<button type="button" data-moment="${esc(nearest)}">Viajar a: ${esc(momentInfo(nearest).label)}</button>` : '') +
+      (parent ? `<button type="button" class="ghost" data-place="${esc(parent.id)}">Volver a ${esc(parent.name)}</button>` : '') +
+      `</div></div>`;
+    this.bindMessage(f);
+  }
+
+  bindMessage(f) {
+    f.el.addEventListener('click', (e) => {
+      const p = e.target.closest('[data-place]');
+      if (p) this.onNavigate(p.dataset.place);
+      const m = e.target.closest('[data-moment]');
+      if (m) this.onSetMoment(m.dataset.moment);
+    });
+  }
+
+  /* ---------- interacción ---------- */
+
+  bindMap(f) {
+    const svg = f.svg;
+    const pointers = new Map();
+    let downHs = null, moved = false, start = null, pinch = null;
+
+    svg.addEventListener('pointerdown', (e) => {
+      if (this.busy) return;
+      svg.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) {
+        downHs = e.target.closest('.hs');
+        moved = false;
+        start = { x: e.clientX, y: e.clientY };
+      } else if (pointers.size === 2) {
+        downHs = null;
+        moved = true;
+        const [a, b] = [...pointers.values()];
+        pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), k: f.view.k };
+      }
+    });
+
+    svg.addEventListener('pointermove', (e) => {
+      if (!pointers.has(e.pointerId)) {
+        const hs = e.target.closest('.hs');
+        if (hs) this.tooltip.move(e.clientX, e.clientY);
+        return;
+      }
+      const prev = pointers.get(e.pointerId);
+      const cur = { x: e.clientX, y: e.clientY };
+      pointers.set(e.pointerId, cur);
+      if (pointers.size === 1) {
+        if (!moved && Math.hypot(cur.x - start.x, cur.y - start.y) > 5) {
+          moved = true;
+          f.el.classList.add('dragging');
+          this.tooltip.hide();
+        }
+        if (moved) {
+          const s = this.unitsPerPx(f);
+          f.view.x += (cur.x - prev.x) * s;
+          f.view.y += (cur.y - prev.y) * s;
+          this.clamp(f);
+          this.apply(f);
+        }
+      } else if (pointers.size === 2 && pinch) {
+        const [a, b] = [...pointers.values()];
+        const dist = Math.hypot(a.x - b.x, a.y - b.y);
+        const mid = this.toViewBox(f, (a.x + b.x) / 2, (a.y + b.y) / 2);
+        this.zoomAt(f, mid, (pinch.k * dist) / pinch.dist);
+      }
+    });
+
+    const end = (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinch = null;
+      if (pointers.size === 0) {
+        f.el.classList.remove('dragging');
+        if (!moved && downHs && !this.busy) this.onNavigate(downHs.dataset.place);
+        downHs = null;
+      }
+    };
+    svg.addEventListener('pointerup', end);
+    svg.addEventListener('pointercancel', end);
+
+    svg.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        if (this.busy) return;
+        this.zoomAt(f, this.toViewBox(f, e.clientX, e.clientY), f.view.k * Math.exp(-e.deltaY * 0.0016));
+      },
+      { passive: false },
+    );
+
+    svg.addEventListener('dblclick', (e) => {
+      if (e.target.closest('.hs') || this.busy) return;
+      const p = this.toViewBox(f, e.clientX, e.clientY);
+      const k = Math.min(f.maxZoom, f.view.k * 2);
+      const mp = { x: (p.x - f.view.x) / f.view.k, y: (p.y - f.view.y) / f.view.k };
+      this.animateView(f, this.clamped(f, { k, x: p.x - mp.x * k, y: p.y - mp.y * k }), 450);
+    });
+
+    svg.addEventListener('pointerover', (e) => {
+      const hs = e.target.closest('.hs');
+      if (!hs || pointers.size) return;
+      const target = resolve(hs.dataset.place);
+      if (!target) return;
+      const ready = hasMap(target);
+      this.tooltip.show(
+        `<strong>${esc(target.name)}</strong>${target.summary ? `<span>${esc(target.summary)}</span>` : ''}<em>${ready ? 'Clic para entrar' : 'Próximamente'}</em>`,
+        e.clientX,
+        e.clientY,
+      );
+    });
+    svg.addEventListener('pointerout', (e) => {
+      const hs = e.target.closest('.hs');
+      if (hs && !hs.contains(e.relatedTarget)) this.tooltip.hide();
+    });
+    svg.addEventListener('keydown', (e) => {
+      const hs = e.target.closest?.('.hs');
+      if (hs && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        this.onNavigate(hs.dataset.place);
+      }
+    });
+
+    f.el.querySelector('.map-controls').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-zoom]');
+      if (!b || this.busy) return;
+      const center = { x: f.W / 2, y: f.H / 2 };
+      const mp = { x: (center.x - f.view.x) / f.view.k, y: (center.y - f.view.y) / f.view.k };
+      const zoom = b.dataset.zoom;
+      if (zoom === 'reset') return this.animateView(f, { k: 1, x: 0, y: 0 }, 500);
+      const k = Math.max(1, Math.min(f.maxZoom, f.view.k * (zoom === 'in' ? 1.6 : 1 / 1.6)));
+      this.animateView(f, this.clamped(f, { k, x: center.x - mp.x * k, y: center.y - mp.y * k }), 350);
+    });
+  }
+
+  unitsPerPx(f) {
+    return 1 / f.svg.getScreenCTM().a;
+  }
+
+  /** Punto de la pantalla → coordenadas del viewBox (sin el zoom propio). */
+  toViewBox(f, cx, cy) {
+    const p = new DOMPoint(cx, cy).matrixTransform(f.svg.getScreenCTM().inverse());
+    return { x: p.x, y: p.y };
+  }
+
+  zoomAt(f, p, k) {
+    const k2 = Math.max(1, Math.min(f.maxZoom, k));
+    const mx = (p.x - f.view.x) / f.view.k, my = (p.y - f.view.y) / f.view.k;
+    f.view = { k: k2, x: p.x - mx * k2, y: p.y - my * k2 };
+    this.clamp(f);
+    this.apply(f);
+  }
+
+  clamped(f, v) {
+    return {
+      k: v.k,
+      x: Math.min(0, Math.max(f.W - f.W * v.k, v.x)),
+      y: Math.min(0, Math.max(f.H - f.H * v.k, v.y)),
+    };
+  }
+
+  clamp(f) {
+    f.view = this.clamped(f, f.view);
+  }
+
+  apply(f) {
+    if (!f.viewport) return;
+    const { k, x, y } = f.view;
+    f.viewport.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${k.toFixed(4)})`);
+    const s = (1 / Math.sqrt(k)).toFixed(4);
+    for (const el of f.scalers) el.setAttribute('transform', `scale(${s})`);
+  }
+
+  /** Zoom animado, interpolando el centro y el zoom en escala logarítmica. */
+  animateView(f, to, ms) {
+    if (!f.viewport) return wait(ms);
+    const from = { ...f.view };
+    const c0 = { x: (f.W / 2 - from.x) / from.k, y: (f.H / 2 - from.y) / from.k };
+    const c1 = { x: (f.W / 2 - to.x) / to.k, y: (f.H / 2 - to.y) / to.k };
+    const lk0 = Math.log(from.k), lk1 = Math.log(to.k);
+    return new Promise((res) => {
+      const t0 = performance.now();
+      const step = (now) => {
+        const t = Math.min(1, (now - t0) / ms);
+        const e = ease(t);
+        const k = Math.exp(lk0 + (lk1 - lk0) * e);
+        const cx = c0.x + (c1.x - c0.x) * e, cy = c0.y + (c1.y - c0.y) * e;
+        f.view = { k, x: f.W / 2 - cx * k, y: f.H / 2 - cy * k };
+        this.apply(f);
+        if (t < 1) requestAnimationFrame(step);
+        else res();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  focusView(f, p, k = ZOOM_TRANSITION) {
+    return { k, x: f.W / 2 - p.x * k, y: f.H / 2 - p.y * k };
+  }
+
+  /* ---------- transiciones ---------- */
+
+  enter(f, cls) {
+    f.el.classList.add(cls);
+    void f.el.offsetWidth;
+    requestAnimationFrame(() => f.el.classList.remove(cls));
+  }
+
+  /**
+   * Muestra un lugar. `direction`: 'in' (entrar a un hijo; `focusId` es el
+   * punto del mapa actual hacia el que se hace zoom), 'out' (volver a un
+   * ancestro; `focusId` es el punto del mapa nuevo desde el que se aleja),
+   * 'space' (llegar desde el espacio) o 'fade'.
+   */
+  async show(place, { direction = 'fade', focusId = null } = {}) {
+    this.busy = true;
+    this.tooltip.hide();
+    const old = this.frame;
+    const next = this.build(place);
+    this.frame = next;
+    try {
+      if (direction === 'in' && old?.hotspots.has(focusId)) {
+        const zoom = this.animateView(old, this.focusView(old, old.hotspots.get(focusId)), 950);
+        await wait(480);
+        this.layer.appendChild(next.el);
+        this.enter(next, 'enter-in');
+        old.el.classList.add('leave-in');
+        await zoom;
+        await wait(350);
+      } else if (direction === 'out' && old) {
+        const p = next.hotspots.get(focusId);
+        this.layer.insertBefore(next.el, old.el);
+        if (p) {
+          next.view = this.focusView(next, p);
+          this.apply(next);
+        }
+        this.enter(next, 'enter-out');
+        old.el.classList.add('leave-out');
+        await (p ? this.animateView(next, { k: 1, x: 0, y: 0 }, 1000) : wait(800));
+      } else if (direction === 'space') {
+        this.layer.appendChild(next.el);
+        this.enter(next, 'enter-space');
+        await wait(1150);
+      } else {
+        this.layer.appendChild(next.el);
+        this.enter(next, 'enter-fade');
+        await wait(700);
+      }
+    } finally {
+      this.cleanup();
+      this.busy = false;
+    }
+  }
+
+  /** Vuelve a dibujar el lugar actual (cambio de época) sin perder el encuadre. */
+  async refresh(place) {
+    const old = this.frame;
+    if (!old) return;
+    const next = this.build(place);
+    if (next.viewport && old.viewport && next.W === old.W && next.H === old.H) {
+      next.view = { ...old.view };
+      this.apply(next);
+    }
+    this.frame = next;
+    this.layer.appendChild(next.el);
+    this.enter(next, 'enter-fade');
+    await wait(700);
+    this.cleanup();
+  }
+
+  async hide() {
+    const f = this.frame;
+    if (!f) return;
+    this.frame = null;
+    this.tooltip.hide();
+    f.el.classList.add('leave-out');
+    await wait(700);
+    f.el.remove();
+  }
+
+  cleanup() {
+    for (const el of [...this.layer.children]) {
+      if (el !== this.frame?.el) el.remove();
+    }
+  }
+}

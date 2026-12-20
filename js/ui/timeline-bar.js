@@ -1,0 +1,35 @@
+import { moments, getMoment, momentInfo, order } from '../core/timeline.js';
+import { esc } from '../art/svg.js';
+
+/** Barra inferior para viajar en el tiempo. También responde a ← y →. */
+export function createTimelineBar(el, { onChange }) {
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-moment]');
+    if (b) onChange(b.dataset.moment);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.target.closest?.('input, textarea, [contenteditable]')) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const i = order(getMoment()) + (e.key === 'ArrowRight' ? 1 : -1);
+    if (moments[i]) onChange(moments[i].id);
+  });
+
+  const n = moments.length;
+  return {
+    render() {
+      const cur = order(getMoment());
+      const m = momentInfo();
+      const pct = n > 1 ? (cur / (n - 1)) * 100 : 0;
+      el.innerHTML =
+        `<div class="tl-head"><span class="tl-kicker">Línea del tiempo</span><span class="tl-name">${esc(m.label)}</span></div>` +
+        `<div class="tl-track"><div class="tl-rail"><div class="tl-progress" style="width:${pct}%"></div></div>` +
+        moments
+          .map(
+            (mo, i) =>
+              `<button type="button" class="tl-node${i === cur ? ' active' : ''}${i < cur ? ' past' : ''}" data-moment="${esc(mo.id)}" style="left:${n > 1 ? (i / (n - 1)) * 100 : 50}%" aria-pressed="${i === cur}" title="${esc(mo.label)}"><span class="tl-dot"></span><span class="tl-short">${esc(mo.short)}</span></button>`,
+          )
+          .join('') +
+        `</div><p class="tl-desc">${esc(m.description)}</p>`;
+    },
+  };
+}

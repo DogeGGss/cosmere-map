@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mapa del Cosmere</title>
+  <meta name="description" content="Atlas interactivo del Cosmere: viajá entre planetas, regiones, ciudades y épocas.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Ccircle r='46' fill='%2305060c' stroke='%23d8b46a' stroke-width='4'/%3E%3Ccircle r='28' fill='none' stroke='%23d8b46a' stroke-width='3'/%3E%3Ccircle r='9' fill='%238fe6ff'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <main id="stage">
+      <canvas id="cosmos" aria-label="Vista espacial del Cosmere"></canvas>
+      <div id="cosmos-labels"></div>
+      <div id="map-layer"></div>
+      <p id="stub-badge" hidden>Mapa en construcción · arrastrá para girar el planeta</p>
+    </main>
+
+    <header id="topbar">
+      <nav id="breadcrumbs" aria-label="Ubicación"></nav>
+    </header>
+
+    <aside id="info-panel" aria-label="Información del lugar"></aside>
+    <footer id="timeline" aria-label="Línea del tiempo"></footer>
+    <div id="tooltip" role="tooltip"></div>
+  </div>
+
+  <div id="loading">
+    <div class="loading-sky"></div>
+    <div class="loading-center">
+      <svg class="sigil" viewBox="-100 -100 200 200" aria-hidden="true">
+        <circle class="s-ring" r="88"/>
+        <circle class="s-ring s2" r="62"/>
+        <circle class="s-ring s3" r="36"/>
+        <g class="s-orbit o1"><circle cx="88" r="4.5"/></g>
+        <g class="s-orbit o2"><circle cx="-62" r="3.5"/></g>
+        <g class="s-orbit o3"><circle cy="36" r="3"/></g>
+        <circle class="s-core" r="10"/>
+      </svg>
+      <h1 class="loading-title">Cosmere</h1>
+      <p class="loading-sub">Atlas interactivo</p>
+      <div class="loading-bar"><div class="loading-fill"></div></div>
+      <p class="loading-msg" aria-live="polite">Reuniendo los fragmentos de Adonalsium…</p>
+      <button type="button" class="loading-enter" hidden>Entrar al Cosmere</button>
+    </div>
+    <p class="loading-legal">Proyecto de fans, no oficial. El Cosmere y sus obras pertenecen a Brandon Sanderson y Dragonsteel. Mapas estilizados, hechos para este sitio.</p>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
