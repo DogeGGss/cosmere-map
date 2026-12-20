@@ -10,6 +10,35 @@ function childLinks(place) {
   return [...new Set(ids)].map((id) => resolve(id)).filter((p) => p?.exists);
 }
 
+/** Los otros lugares que se abren desde el mismo mapa que este (sus vecinos). */
+function siblingLinks(place) {
+  if (!place.parent || place.kind === 'sistema' || place.kind === 'cosmos') return [];
+  const parent = resolve(place.parent);
+  return parent?.exists ? childLinks(parent).filter((p) => p.id !== place.id) : [];
+}
+
+/** Una línea que cuenta qué es: su lema, o el comienzo de su resumen (sumando frases si la primera es muy corta). */
+function blurb(p) {
+  let text = p.tagline ?? '';
+  if (!text) for (const s of (p.summary ?? '').split(/(?<=\.)\s/)) if ((text = text ? `${text} ${s}` : s).length >= 40) break;
+  return text.length > 90 ? `${text.slice(0, 88).replace(/\s+\S*$/, '')}…` : text;
+}
+
+function linkList(list) {
+  return `<div class="ip-links">${list
+    .map((p) => {
+      const ready = hasMap(p);
+      const tag = p.map?.scene ? '<span class="ip-tag">3D</span>' : ready ? '' : '<span class="ip-tag ip-soon">pronto</span>';
+      return (
+        `<button type="button" class="ip-link${ready ? '' : ' soon'}" data-place="${esc(p.id)}">` +
+        `<span class="ip-link-main"><span class="ip-link-name">${esc(p.name)}${tag}</span>` +
+        `${blurb(p) ? `<span class="ip-link-sub">${esc(blurb(p))}</span>` : ''}</span>` +
+        `${ready ? '<span class="ip-link-go" aria-hidden="true">›</span>' : ''}</button>`
+      );
+    })
+    .join('')}</div>`;
+}
+
 /**
  * Panel con la información del lugar en la época elegida. En la computadora
  * es una columna a la derecha que se pliega en un botón; en el celular es una
@@ -88,8 +117,10 @@ export function createInfoPanel(el, { onNavigate, onSetMoment }) {
       const timed = activeTimeline() !== DEFAULT_TIMELINE;
       const where = new Set(momentsWhereExists(place.id));
       const links = place.exists ? childLinks(place) : [];
+      const near = siblingLinks(place);
       el.querySelector('.ip-peek-kind').textContent = KIND[place.kind] ?? '';
       el.querySelector('.ip-peek-name').textContent = place.name;
+      // Orden: qué es, a dónde se puede ir desde acá, los datos, y después libros y épocas.
       body.innerHTML =
         `<p class="ip-kind">${esc(KIND[place.kind] ?? '')}</p>` +
         `<h2 class="ip-name">${esc(place.name)}</h2>` +
@@ -97,12 +128,9 @@ export function createInfoPanel(el, { onNavigate, onSetMoment }) {
         (place.exists
           ? `<p class="ip-summary">${esc(place.summary ?? '')}</p>`
           : `<p class="ip-summary ip-warn">No existe en esta época.</p>`) +
-        (place.exists && place.facts?.length ? `<ul class="ip-facts">${place.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : '') +
-        (links.length
-          ? `<h3>Lugares adentro</h3><div class="ip-links">${links
-              .map((p) => `<button type="button" class="ip-link${hasMap(p) ? '' : ' soon'}" data-place="${esc(p.id)}">${esc(p.name)}${hasMap(p) ? '' : ' <small>próximamente</small>'}</button>`)
-              .join('')}</div>`
-          : '') +
+        (links.length ? `<h3>Lugares adentro</h3>${linkList(links)}` : '') +
+        (place.exists && place.facts?.length ? `<h3>Datos</h3><ul class="ip-facts">${place.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : '') +
+        (near.length ? `<h3>Cerca de acá</h3>${linkList(near)}` : '') +
         (place.books?.length ? `<h3>Libros</h3><div class="ip-books">${place.books.map((b) => `<span class="chip">${esc(b)}</span>`).join('')}</div>` : '') +
         (timed ? `<h3>En la línea del tiempo</h3><div class="ip-moments">${momentsOf()
           .map(

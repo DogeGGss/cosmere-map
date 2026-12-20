@@ -207,7 +207,7 @@ export class Scene3D {
     this.labels = list.map((l) => {
       const el = document.createElement(l.place ? 'button' : 'div');
       el.className = `s3-label s3-${l.kind ?? 'small'}${l.place ? ' s3-link' : ''}`;
-      el.innerHTML = esc(l.text) + (l.sub ? `<small>${esc(l.sub)}</small>` : '');
+      el.innerHTML = esc(l.text) + (l.place ? `<span class="s3-arrow" aria-hidden="true">›</span>` : '') + (l.sub ? `<small>${esc(l.sub)}</small>` : '');
       if (l.place) {
         el.type = 'button';
         el.addEventListener('click', () => this.onNavigate(l.place));

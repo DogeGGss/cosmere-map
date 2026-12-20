@@ -33,6 +33,25 @@ const LABEL_PRIORITY = [
 ];
 const KEEP = 90; // desde esta prioridad la etiqueta nunca se oculta
 
+/** Ajusta la pastilla de un punto clicable al tamaño y lugar de su nombre. */
+function fitPill(label) {
+  const pill = label.previousElementSibling;
+  if (!pill?.classList.contains('hs-pill')) return;
+  let b;
+  try {
+    b = label.getBBox();
+  } catch {
+    return;
+  }
+  if (!b.width) return;
+  const px = 9, py = 3;
+  pill.setAttribute('x', (b.x - px).toFixed(1));
+  pill.setAttribute('y', (b.y - py).toFixed(1));
+  pill.setAttribute('width', (b.width + px * 2).toFixed(1));
+  pill.setAttribute('height', (b.height + py * 2).toFixed(1));
+  pill.setAttribute('rx', ((b.height + py * 2) / 2).toFixed(1));
+}
+
 /** Las cuatro esquinas de un texto en la pantalla (sirve también para textos girados). */
 function corners(el) {
   const b = el.getBBox();
@@ -112,6 +131,7 @@ export class MapView {
     this.apply(f);
     f.ro = new ResizeObserver(() => this.scheduleDeclutter(f));
     f.ro.observe(f.svg);
+    document.fonts?.ready.then(() => this.scheduleDeclutter(f)); // las pastillas se miden con la letra ya cargada
     if (map.scene) {
       f.sceneDef = map.scene;
       this.setMode(f, prefer3D ? '3d' : 'plan');
@@ -132,7 +152,9 @@ export class MapView {
       `<circle class="hs-hit" r="24"/>` +
       (ready ? `<circle class="hs-pulse" r="9"/>` : '') +
       `<circle class="hs-halo" r="10"/><circle class="hs-dot" r="4.5"/>` +
-      `<text class="hs-label" x="${lx}" y="${ly}"${anchor}${side ? ' data-side="1"' : ''}>${esc(name)}</text>` +
+      // el nombre va en una pastilla (la mide fitPill cuando el mapa ya está en la página), con ›  si se puede entrar
+      `<rect class="hs-pill"/>` +
+      `<text class="hs-label" x="${lx}" y="${ly}"${anchor}${side ? ' data-side="1"' : ''}>${esc(name)}${ready ? `<tspan class="hs-arrow" dx="5">›</tspan>` : ''}</text>` +
       `</g></g></g>`
     );
   }
@@ -540,6 +562,7 @@ export class MapView {
           if (hits(r2)) el.setAttribute('y', el.dataset.y0);
           else r = r2;
         }
+        fitPill(el);
         if (r) placed.push(r);
         continue;
       }
