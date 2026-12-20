@@ -1,6 +1,8 @@
 import { momentsOf, getMoment, momentInfo, activeTimeline } from '../core/timeline.js';
 import { DEFAULT_TIMELINE } from '../content/timeline.js';
 import { resolve, hasMap, momentsWhereExists, visibleHotspots, spaceChildren } from '../core/registry.js';
+import { allowed } from '../core/reading.js';
+import { LOCK } from './timeline-bar.js';
 import { esc } from '../art/svg.js';
 
 const KIND = { cosmos: 'Universo', sistema: 'Sistema estelar', planeta: 'Planeta', region: 'Región', ciudad: 'Ciudad', edificio: 'Edificio' };
@@ -135,7 +137,9 @@ export function createInfoPanel(el, { onNavigate, onSetMoment }) {
         (timed ? `<h3>En la línea del tiempo</h3><div class="ip-moments">${momentsOf()
           .map(
             (m) =>
-              `<button type="button" class="chip${m.id === cur ? ' active' : ''}${where.has(m.id) ? '' : ' absent'}" data-moment="${esc(m.id)}" title="${where.has(m.id) ? esc(m.label) : 'No existe en esta época'}">${esc(m.short)}</button>`,
+              allowed(m.id, activeTimeline())
+                ? `<button type="button" class="chip${m.id === cur ? ' active' : ''}${where.has(m.id) ? '' : ' absent'}" data-moment="${esc(m.id)}" title="${where.has(m.id) ? esc(m.label) : 'No existe en esta época'}">${esc(m.short)}</button>`
+                : `<button type="button" class="chip locked" data-moment="${esc(m.id)}" title="Todavía no la leíste">${LOCK}${esc(m.short)}</button>`,
           )
           .join('')}</div>` : '');
     },

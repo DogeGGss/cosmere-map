@@ -24,6 +24,10 @@ Los momentos de la línea global llevan además `worlds`, que dice en qué momen
 
 Un lugar usa la línea de su planeta (o la global, si el planeta no tiene una). Por eso los `from`/`to` de un lugar se escriben con los momentos de **su** mundo: en Roshar, `'tormenta-eterna'`; en Scadrial, `'era-2'`. Para agregar un mundo con línea propia, sumá una entrada a `TIMELINES` con el `id` del planeta.
 
+### Sin spoilers: `saga` y `books`
+
+Cada línea de un mundo lleva `saga` ("El Archivo de las Tormentas") y cada momento, `books`: los libros que lo cuentan. Con eso, la primera vez que alguien entra a un mundo se le pregunta hasta dónde leyó (`js/ui/reading-dialog.js`; se guarda en el navegador, `js/core/reading.js`). Las épocas cuyos libros no leyó quedan con candado: para verlas se le pregunta si ya los leyó, y el buscador no muestra lugares que sólo existen en ellas. La primera época de cada mundo se ve siempre. Al sumar un libro nuevo, agregalo a los `books` de su momento (o creá un momento nuevo).
+
 ## Mapas oficiales como guía
 
 Los mapas se orientan con los oficiales (formas, nombres y ubicaciones), pero el dibujo es propio. En los archivos, las coordenadas se suelen escribir en el marco del mapa oficial y se convierten con una función corta (`FE()`, `BA()`, `L()`, `E()`, `O()`), así es fácil corregir un lugar.

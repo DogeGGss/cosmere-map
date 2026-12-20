@@ -3,8 +3,10 @@
  * y la navegación por la dirección (#/lugar?t=momento).
  */
 import { parseHash, setHash } from './core/router.js';
-import { getMoment, setMoment, onMomentChange, isMoment, setActiveTimeline } from './core/timeline.js';
+import { getMoment, setMoment, onMomentChange, isMoment, setActiveTimeline, activeTimeline, momentsOf } from './core/timeline.js';
 import { resolve, ancestry, getPlace, planetOf, hasMap, timelineOf, placesOfKind } from './core/registry.js';
+import { allowed, answered, limitOrder, onLimitChange } from './core/reading.js';
+import { DEFAULT_TIMELINE } from './content/timeline.js';
 import { MapView } from './views/map.js';
 import { createLoading } from './ui/loading.js';
 import { createTooltip } from './ui/tooltip.js';
@@ -12,15 +14,37 @@ import { createBreadcrumbs } from './ui/breadcrumbs.js';
 import { createInfoPanel } from './ui/info-panel.js';
 import { createTimelineBar } from './ui/timeline-bar.js';
 import { createSearch } from './ui/search.js';
+import { createReadingDialog } from './ui/reading-dialog.js';
 import { watchLayout } from './ui/layout.js';
 
 const $ = (s) => document.querySelector(s);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/*
+ * Sin spoilers: se puede viajar a una época sólo si ya se leyeron sus libros
+ * (js/core/reading.js). Si no, se pregunta antes.
+ */
+const reading = createReadingDialog();
+async function requestMoment(id, tl = activeTimeline()) {
+  if (!isMoment(id, tl)) return;
+  if (allowed(id, tl) || (await reading.ask(tl, { wanted: id }))) setMoment(id, tl);
+}
+
+/** La primera vez que se entra a un mundo, se pregunta hasta dónde se leyó (una vez por visita). */
+const askedNow = new Set();
+function askReadingOnce(tl) {
+  if (tl === DEFAULT_TIMELINE || answered(tl) || askedNow.has(tl) || reading.open) return;
+  askedNow.add(tl);
+  reading.ask(tl);
+}
+
 /** El `t` de la dirección es un momento de la línea del lugar al que apunta. */
 function applyHashMoment(id, t) {
   const tl = timelineOf(getPlace(id) ? id : 'cosmere');
-  if (t && isMoment(t, tl) && t !== getMoment(tl)) setMoment(t, tl);
+  if (t && isMoment(t, tl) && t !== getMoment(tl)) {
+    if (!allowed(t, tl)) askedNow.add(tl); // la pregunta de esa época ya alcanza
+    requestMoment(t, tl);
+  }
 }
 
 const initial = parseHash();
@@ -30,10 +54,18 @@ applyHashMoment(initial.id, initial.t);
 const go = (id) => setHash(id);
 const loading = createLoading($('#loading'));
 const tooltip = createTooltip($('#tooltip'));
-const mapView = new MapView($('#map-layer'), { onNavigate: go, onSetMoment: setMoment, tooltip });
+const mapView = new MapView($('#map-layer'), { onNavigate: go, onSetMoment: requestMoment, tooltip });
 const breadcrumbs = createBreadcrumbs($('#breadcrumbs'), { onNavigate: go });
-const info = createInfoPanel($('#info-panel'), { onNavigate: go, onSetMoment: setMoment });
-const timeline = createTimelineBar($('#timeline'), { onChange: setMoment });
+const info = createInfoPanel($('#info-panel'), { onNavigate: go, onSetMoment: requestMoment });
+const timeline = createTimelineBar($('#timeline'), { onChange: requestMoment, onReading: () => reading.ask(activeTimeline()) });
+
+// Si baja lo leído y la época que se mira queda bloqueada, se vuelve a la última leída.
+onLimitChange((tl) => {
+  const max = limitOrder(tl);
+  const cur = momentsOf(tl).findIndex((m) => m.id === getMoment(tl));
+  if (cur > max) setMoment(momentsOf(tl)[max].id, tl);
+  else if (state.id) renderChrome();
+});
 const stubBadge = $('#stub-badge');
 // el buscador: si el lugar no existe en la época que se está mirando, se abre en la primera en la que existe
 createSearch($('#search-open'), { onNavigate: go, onGo: (id, t) => (location.hash = `#/${id}?t=${t}`) });
@@ -111,6 +143,7 @@ async function showCosmos(place, instant) {
 async function navigate(id, { instant = false } = {}) {
   if (!getPlace(id)) id = 'cosmere';
   setActiveTimeline(timelineOf(id));
+  askReadingOnce(timelineOf(id));
   setHash(id, true);
   const place = resolve(id);
   const prev = state.id;

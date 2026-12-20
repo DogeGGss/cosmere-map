@@ -12,6 +12,10 @@
  * aproximada.
  *
  * El orden de cada arreglo ES el orden cronológico.
+ *
+ * `books`: los libros que cuentan ese momento. Con ellos se pregunta hasta
+ * dónde leyó cada uno (ver js/core/reading.js): las épocas cuyos libros no
+ * leyó quedan bloqueadas. La primera época de cada mundo siempre se ve.
  */
 export const TIMELINES = {
   cosmere: {
@@ -46,6 +50,7 @@ export const TIMELINES = {
 
   roshar: {
     name: 'Roshar',
+    saga: 'El Archivo de las Tormentas',
     moments: [
       {
         id: 'era-soledad',
@@ -58,6 +63,7 @@ export const TIMELINES = {
         id: 'guerra-venganza',
         label: 'Guerra de la Venganza',
         short: 'Guerra',
+        books: ['El camino de los reyes', 'Palabras radiantes'],
         description:
           'Tras el asesinato del rey Gavilar, los altos príncipes alezi pelean contra los parshendi en las Llanuras Quebradas (El camino de los reyes, Palabras radiantes).',
       },
@@ -65,6 +71,7 @@ export const TIMELINES = {
         id: 'tormenta-eterna',
         label: 'La Tormenta Eterna',
         short: 'Tormenta Eterna',
+        books: ['Juramentada'],
         description:
           'Llega la Tormenta Eterna, los parshmenios despiertan como cantores y comienza la Desolación Verdadera. Cae Kholinar y se libra la Batalla del Campo de Thaylen (Juramentada).',
       },
@@ -72,6 +79,7 @@ export const TIMELINES = {
         id: 'ritmo-guerra',
         label: 'La ocupación de Urithiru',
         short: 'Ritmo de la guerra',
+        books: ['El ritmo de la guerra'],
         description:
           'Un año después, la guerra se estanca en Emul. Los Fusionados toman Urithiru y dejan a los Radiantes sin su torre (El ritmo de la guerra).',
       },
@@ -80,11 +88,13 @@ export const TIMELINES = {
 
   scadrial: {
     name: 'Scadrial',
+    saga: 'Nacidos de la Bruma',
     moments: [
       {
         id: 'imperio-final',
         label: 'El Imperio Final',
         short: 'Era 1',
+        books: ['El Imperio Final', 'El Pozo de la Ascensión', 'El Héroe de las Eras'],
         description:
           'Mil años de gobierno del Lord Legislador. Cae ceniza del cielo, la bruma cubre las noches y los skaa viven esclavizados (Nacidos de la Bruma, Era 1).',
       },
@@ -92,6 +102,7 @@ export const TIMELINES = {
         id: 'era-2',
         label: 'La Cuenca de Elendel',
         short: 'Era 2',
+        books: ['Aleación de ley', 'Sombras de identidad', 'Brazales de duelo'],
         description:
           'Más de tres siglos después de que Sazed rehiciera el mundo. Ferrocarriles, electricidad y pistolas en la Cuenca de Elendel (Aleación de ley, Sombras de identidad, Brazales de duelo).',
       },
@@ -99,6 +110,7 @@ export const TIMELINES = {
         id: 'metal-perdido',
         label: 'El metal perdido',
         short: 'Metal perdido',
+        books: ['El metal perdido'],
         description: 'El cierre de la Era 2 de Nacidos de la Bruma (El metal perdido).',
       },
     ],

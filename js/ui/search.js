@@ -2,6 +2,7 @@ import { PLACES } from '../content/index.js';
 import { DEFAULT_TIMELINE } from '../content/timeline.js';
 import { ancestry, hasMap, momentsWhereExists, timelineOf } from '../core/registry.js';
 import { getMoment, momentInfo, momentsOf } from '../core/timeline.js';
+import { allowed } from '../core/reading.js';
 import { esc } from '../art/svg.js';
 
 /**
@@ -63,13 +64,19 @@ function highlight(name, q) {
   return `${esc(name.slice(0, i))}<mark>${esc(name.slice(i, i + q.length))}</mark>${esc(name.slice(i + q.length))}`;
 }
 
-/** La época en la que conviene abrir un lugar: la actual de su mundo, o la primera en la que existe. */
-function momentFor(id) {
+/** Las épocas (ya leídas) en las que existe un lugar. Si no existe en ninguna, el buscador no lo muestra: sería un spoiler. */
+function readableMoments(id) {
   const tl = timelineOf(id);
-  if (tl === DEFAULT_TIMELINE) return null;
-  const where = momentsWhereExists(id);
-  if (!where.length || where.includes(getMoment(tl))) return null;
-  return momentsOf(tl).find((m) => where.includes(m.id)) ?? null;
+  if (tl === DEFAULT_TIMELINE) return null; // en el espacio no hay épocas
+  return momentsWhereExists(id).filter((m) => allowed(m, tl));
+}
+const visible = (e) => readableMoments(e.id)?.length !== 0;
+
+/** La época en la que conviene abrir un lugar: la actual de su mundo, o la primera (ya leída) en la que existe. */
+function momentFor(id) {
+  const where = readableMoments(id);
+  if (!where?.length || where.includes(getMoment(timelineOf(id)))) return null;
+  return momentsOf(timelineOf(id)).find((m) => where.includes(m.id)) ?? null;
 }
 
 export function createSearch(openBtn, { onNavigate, onGo }) {
@@ -113,14 +120,15 @@ export function createSearch(openBtn, { onNavigate, onGo }) {
     let html = '';
     if (!q) {
       // sin nada escrito: los mundos con mapa y las estructuras en 3D
-      const worlds = all.filter((e) => e.kind === 'Mundo' && e.drawn);
-      const s3d = all.filter((e) => e.scene);
+      const worlds = all.filter((e) => e.kind === 'Mundo' && e.drawn && visible(e));
+      const s3d = all.filter((e) => e.scene && visible(e));
       results = [...worlds, ...s3d];
       html =
         `<li class="sr-group" role="presentation">Mundos</li>` + worlds.map((e, i) => row(e, i, '')).join('') +
         `<li class="sr-group" role="presentation">Estructuras en 3D</li>` + s3d.map((e, i) => row(e, worlds.length + i, '')).join('');
     } else {
       results = all
+        .filter(visible)
         .map((e) => ({ e, s: score(e, q, words) }))
         .filter((r) => r.s > 0)
         // lo que coincide sólo por la ficha aparece cuando ningún nombre coincide
