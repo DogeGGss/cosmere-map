@@ -25,6 +25,7 @@ js/ui/                  Panel de información, migas, línea del tiempo, carga
 js/art/                 Herramientas de dibujo (costas, montañas, texturas)
 js/content/             TODO el contenido: épocas, planetas, mapas
 tools/servidor.ps1      Servidor local para probar
+tools/relieves.html     Pinta los terrenos y los guarda en img/terreno/
 ```
 
 No hay que compilar nada: es HTML, CSS y JavaScript con módulos. Three.js se carga desde un CDN.

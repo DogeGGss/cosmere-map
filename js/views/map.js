@@ -6,7 +6,7 @@
 import { getMoment, momentInfo, order } from '../core/timeline.js';
 import { resolve, hasMap, momentsWhereExists, visibleHotspots } from '../core/registry.js';
 import { esc } from '../art/svg.js';
-import { freshen } from '../art/terrain.js';
+import { freshen, settle } from '../art/terrain.js';
 
 const ZOOM_TRANSITION = 5;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -504,6 +504,7 @@ export class MapView {
         const zoom = fly3d ? old.scene.flyTo(focusId, 1000) : this.animateView(old, this.focusView(old, old.hotspots.get(focusId)), 950);
         await wait(fly3d ? 600 : 480);
         this.layer.appendChild(next.el);
+        settle(next.el);
         this.home(next);
         this.enter(next, 'enter-in');
         old.el.classList.add('leave-in');
@@ -512,6 +513,7 @@ export class MapView {
       } else if (direction === 'out' && old) {
         const p = next.hotspots.get(focusId);
         this.layer.insertBefore(next.el, old.el);
+        settle(next.el);
         this.home(next);
         if (p) {
           next.view = this.focusView(next, p);
@@ -522,11 +524,13 @@ export class MapView {
         await (p ? this.animateView(next, this.homeView(next), 1000) : wait(800));
       } else if (direction === 'space') {
         this.layer.appendChild(next.el);
+        settle(next.el);
         this.home(next);
         this.enter(next, 'enter-space');
         await wait(1150);
       } else {
         this.layer.appendChild(next.el);
+        settle(next.el);
         this.home(next);
         this.enter(next, 'enter-fade');
         await wait(700);
@@ -550,6 +554,7 @@ export class MapView {
     }
     this.frame = next;
     this.layer.appendChild(next.el);
+    settle(next.el);
     this.enter(next, 'enter-fade');
     await wait(700);
     this.cleanup();

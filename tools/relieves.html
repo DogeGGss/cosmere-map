@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8" />
+<meta name="robots" content="noindex" />
+<title>Relieves</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; background: #10151d; color: #e6e9ef; }
+  button { font: inherit; padding: 0.4rem 1rem; }
+  td { padding: 0.2rem 1rem 0.2rem 0; }
+  code { color: #f0c96a; }
+</style>
+<h1>Relieves ya pintados</h1>
+<p>
+  Pinta los terrenos de los mapas y los guarda en <code>img/terreno/</code>, con la lista en <code>js/art/baked.js</code>.
+  Hay que abrir esta página desde el servidor local con permiso para guardar:
+</p>
+<p><code>powershell -ExecutionPolicy Bypass -File tools/servidor.ps1 -Port 8081 -Guardar</code></p>
+<p><button id="go">Generar los que cambiaron</button> <button id="all">Generar todos</button> <span id="status"></span></p>
+<table id="list"></table>
+<!-- los mapas 3D importan three por nombre -->
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<script type="module">
+  import { PLACES } from '../js/content/index.js';
+  import { collect, bake, fingerprint } from '../js/art/terrain.js';
+  import BAKED from '../js/art/baked.js';
+
+  const QUALITY = 0.88;
+  const list = document.getElementById('list'), status = document.getElementById('status');
+
+  // todos los terrenos que usa algún mapa, en alguna época
+  const terrains = collect(() => {
+    for (const p of PLACES) {
+      for (const map of [p.map, ...(p.states ?? []).map((s) => s.map)]) if (typeof map?.art === 'function') map.art();
+    }
+  });
+  const rows = new Map([...terrains].map(([key, opts]) => {
+    const tr = list.insertRow();
+    tr.insertCell().textContent = key;
+    const cell = tr.insertCell();
+    const mark = fingerprint(opts);
+    cell.textContent = BAKED[key] === mark ? 'al día' : 'falta generar';
+    return [key, { opts, mark, cell }];
+  }));
+
+  const put = async (path, body) => {
+    const r = await fetch(`../${path}`, { method: 'PUT', headers: { 'X-Relieves': '1' }, body });
+    if (!r.ok) throw new Error(`no se pudo guardar ${path} (${r.status}): ¿el servidor se abrió con -Guardar?`);
+  };
+
+  async function run(all) {
+    // los que ya no usa ningún mapa se caen de la lista
+    const marks = Object.fromEntries(Object.entries(BAKED).filter(([k]) => rows.has(k)));
+    let n = 0;
+    try {
+      for (const [key, { opts, mark, cell }] of rows) {
+        status.textContent = `${++n} de ${rows.size}`;
+        if (!all && marks[key] === mark) continue;
+        cell.textContent = 'pintando…';
+        const file = await bake(opts, QUALITY);
+        await put(`img/terreno/${key}.webp`, file);
+        marks[key] = mark;
+        cell.textContent = `listo, ${Math.round(file.size / 1024)} KB`;
+        const body = Object.keys(marks).sort().map((k) => `  '${k}': '${marks[k]}',\n`).join('');
+        await put('js/art/baked.js', `/* Terrenos ya pintados en img/terreno/, con la huella de sus datos. Lo escribe tools/relieves.html. */\nexport default {\n${body}};\n`);
+      }
+      status.textContent = 'terminado';
+    } catch (e) {
+      status.textContent = e.message;
+    }
+  }
+  document.getElementById('go').onclick = () => run(false);
+  document.getElementById('all').onclick = () => run(true);
+</script>
+</html>

@@ -273,7 +273,7 @@ const TERRAIN = {
     { d: COAST.rathalas, color: '#2b7f9c' },
   ],
 };
-// Se pinta de antemano, en un momento libre, para que el mapa ya esté listo al entrar.
+// Se pide de antemano, en un momento libre, para que el mapa ya esté listo al entrar.
 (window.requestIdleCallback ?? ((fn) => setTimeout(fn, 1500)))(() => prepaint(TERRAIN), { timeout: 4000 });
 
 function terrainLayer() {

@@ -1,0 +1,21 @@
+/* Terrenos ya pintados en img/terreno/, con la huella de sus datos. Lo escribe tools/relieves.html. */
+export default {
+  'alezkar': '7623233c',
+  'azimir': 'd852aacd',
+  'azir': '39e6da41',
+  'bilming': 'd02bb5f5',
+  'ciudad-thaylen': 'ee4fd421',
+  'elendel': 'eeef93b1',
+  'fadrex': 'bed727e9',
+  'kharbranth': '668a5985',
+  'kholinar': '59b50072',
+  'llanuras': '1adcd7ba',
+  'luthadel': '711fdfb6',
+  'nueva-seran': 'ce9ea0ec',
+  'palacio-kholinar': '1318e24a',
+  'roshar': 'f8d2b1ef',
+  'scadrial-cuenca': 'cd2d52ab',
+  'scadrial-imperio': 'fb0021ef',
+  'urithiru': '75ecbac4',
+  'urteau': 'ec411fba',
+};

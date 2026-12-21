@@ -147,6 +147,12 @@ const ZONES = [
   aproximado. Las últimas de la lista pisan a las primeras: las montañas van
   al final.
 - La tierra que no cae en ninguna zona usa `base`.
+- Los terrenos vienen ya pintados en `img/terreno/`, para que el mapa aparezca
+  enseguida. Si cambiás los datos de un terreno (o `js/art/terrain.js`), en local
+  se pinta en vivo y la consola avisa que quedó viejo. Para regenerarlo: abrí el
+  servidor con `powershell -ExecutionPolicy Bypass -File tools/servidor.ps1 -Port 8081 -Guardar`,
+  entrá a `http://localhost:8081/tools/relieves.html` y tocá "Generar los que
+  cambiaron". Hacelo antes de publicar: el sitio usa siempre la imagen guardada.
 - Relieve: `relief` es una lista de cordilleras y macizos. Se pinta como un
   mapa sombreado, con luz desde el noroeste y nieve en las cumbres; no se
   dibujan montañas de perfil.

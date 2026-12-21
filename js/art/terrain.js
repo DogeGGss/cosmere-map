@@ -22,9 +22,14 @@
  * 'forest' (pasto con bosques), 'sand' (seco, con ondas), 'ice' (escarcha
  * en vetas), 'mountain' (roca con relieve marcado), 'plateau' (mesetas
  * cortadas por abismos).
+ *
+ * Pintar tarda varios segundos, así que los terrenos vienen ya pintados en
+ * img/terreno/ (se generan con tools/relieves.html). El pintado en vivo queda
+ * de respaldo: si falta una imagen, o si en local cambió el dibujo.
  */
 import { rng } from './random.js';
 import { roughen } from './svg.js';
+import BAKED from './baked.js';
 
 const TEX = ['rock', 'grass', 'forest', 'sand', 'ice', 'mountain', 'plateau', 'fields'];
 const cache = new Map();
@@ -126,12 +131,16 @@ function soft(W, H, res, blur, paint) {
 }
 
 /**
- * Devuelve el <image> del terreno. La primera vez se pinta por partes, sin
- * trabar la pantalla: mientras tanto se ve la tierra lisa y la imagen aparece
- * con un fundido cuando está lista. Después queda guardada.
+ * Devuelve el <image> del terreno. La primera vez se pide la imagen (o se pinta
+ * por partes, sin trabar la pantalla): mientras tanto se ve la tierra lisa, y
+ * aparece con un fundido cuando está lista. Después queda guardada.
  */
 export function terrain(opts) {
   const { key, width: W = 1000, height: H = 640 } = opts;
+  if (collected) {
+    collected.set(key, opts);
+    return '';
+  }
   const ready = done.get(key);
   if (!ready) prepaint(opts);
   return `<image class="terrain${ready ? '' : ' painting'}" data-terrain="${key}"${ready ? ` href="${ready}"` : ''} x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/>`;
@@ -146,6 +155,20 @@ export function freshen(svg) {
     done.has(key) ? `class="terrain" data-terrain="${key}" href="${done.get(key)}"` : tag);
 }
 
+/**
+ * Pone los terrenos ya listos en un mapa recién agregado a la página. Hace falta
+ * porque la imagen puede llegar entre que se arma el dibujo y se lo agrega.
+ */
+export function settle(root) {
+  for (const im of root.querySelectorAll('image.terrain.painting')) {
+    if (done.has(im.dataset.terrain)) reveal(im, done.get(im.dataset.terrain));
+  }
+}
+function reveal(im, url) {
+  im.setAttribute('href', url);
+  requestAnimationFrame(() => im.classList.remove('painting'));
+}
+
 /** Tierra lisa (por si la textura todavía se está pintando) y, encima, el terreno. */
 export function ground(opts) {
   const { width: W = 1000, height: H = 640 } = opts;
@@ -154,15 +177,69 @@ export function ground(opts) {
   return `<svg x="0" y="0" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" overflow="hidden">${flat}</svg>` + terrain(opts);
 }
 
-/** Empieza a pintar un terreno de antemano (por ejemplo al acercarse al planeta). */
+/* ---------- terrenos ya pintados ---------- */
+
+const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+
+/** Huella de un terreno: cambia si cambian sus datos o la forma de pintar. */
+export function fingerprint(opts) {
+  const code = [paint, soft, boxBlur, shape, noise2, fbm2, smoothstep, roughen].map(String).join('').replace(/\s+/g, '');
+  const data = JSON.stringify(opts, (_, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v));
+  let h = 2166136261;
+  for (const ch of code + data) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+/** Dirección de la imagen ya pintada, si hay. En local, sólo si está al día. */
+function bakedUrl(opts) {
+  const mark = BAKED[opts.key];
+  if (!mark) return null;
+  if (LOCAL && mark !== fingerprint(opts)) {
+    console.warn(`El terreno «${opts.key}» cambió: hay que volver a generarlo con tools/relieves.html`);
+    return null;
+  }
+  return new URL(`../../img/terreno/${opts.key}.webp?v=${mark}`, import.meta.url).href;
+}
+
+const load = (url) => new Promise((ok, fail) => {
+  const im = new Image();
+  im.onload = () => ok(url);
+  im.onerror = fail;
+  im.src = url;
+});
+
+const live = async (opts) => {
+  const c = await paint(opts);
+  return URL.createObjectURL(await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88)));
+};
+
+/** Para tools/relieves.html: los terrenos que pide `draw`, sin pintarlos. */
+let collected = null;
+export function collect(draw) {
+  collected = new Map();
+  try {
+    draw();
+    return collected;
+  } finally {
+    collected = null;
+  }
+}
+
+/** Para tools/relieves.html: pinta un terreno y lo devuelve como archivo webp. */
+export async function bake(opts, quality) {
+  const c = await paint(opts);
+  return new Promise((r) => c.toBlob(r, 'image/webp', quality));
+}
+
+/** Pide (o empieza a pintar) un terreno de antemano, por ejemplo al acercarse al planeta. */
 export function prepaint(opts) {
   if (done.has(opts.key)) return Promise.resolve(done.get(opts.key));
   if (!cache.has(opts.key)) {
-    cache.set(opts.key, paint(opts).then((url) => {
+    const ready = bakedUrl(opts);
+    cache.set(opts.key, (ready ? load(ready).catch(() => live(opts)) : live(opts)).then((url) => {
       done.set(opts.key, url);
       for (const im of document.querySelectorAll(`image[data-terrain="${opts.key}"]`)) {
-        im.setAttribute('href', url);
-        requestAnimationFrame(() => im.classList.remove('painting'));
+        reveal(im, url);
       }
       return url;
     }));
@@ -420,6 +497,5 @@ async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terr
     }
   }
   ctx.putImageData(img, 0, 0);
-  const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.88));
-  return URL.createObjectURL(blob);
+  return out;
 }
