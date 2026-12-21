@@ -180,7 +180,7 @@ const ZONES = [
 
 ### Estructuras en 3D
 
-Algunas estructuras importantes (Urithiru, el palacio de Kholinar, Luthadel,
+Algunas estructuras importantes (Urithiru, Kholinar y su palacio, Luthadel,
 Kredik Shaw y Elendel) se entienden mejor en volumen que desde arriba. Para esas, el mapa lleva un
 modelo 3D que se abre primero; el botón **2D / 3D** pasa al plano y vuelve.
 
@@ -200,6 +200,13 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
 - Las piezas con `userData.occludes = true` son las que tapan nombres.
 - Si el plano y el modelo tienen que coincidir, conviene una planta compartida
   sin Three.js (como `js/content/scadrial/kredik-layout.js`), que usan los dos.
+- `js/art/piezas3d.js` tiene las herramientas para construir edificios por
+  piezas (paredes con esquinas cortadas, cornisas, techos, arcos, columnas,
+  escalinatas, cúpulas) y los materiales pintados. Cada `Pieza` se dibuja en
+  una malla por material y se puede repetir muchas veces (`instances`).
+- `js/content/roshar/3d/kholinar-piezas.js` son las piezas de Kholinar, que
+  comparten la ciudad (`kholinar.js`) y el palacio (`palacio-kholinar.js`).
+  Siguen una lámina de referencia hecha para el proyecto.
 - `js/content/scadrial/3d/kredik-shaw.js` exporta también el aire del Imperio
   Final (`lights`, `ashfall`, `mists`), que reutiliza Luthadel.
 - Cada época puede pasar otras opciones (`look`): Urithiru abandonada,

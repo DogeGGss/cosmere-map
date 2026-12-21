@@ -58,7 +58,7 @@ export class Scene3D {
     const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE, powerPreference: 'high-performance' }));
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_RATIO));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = model.toneMapping ?? THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = model.exposure ?? 1.05;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = LITE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;

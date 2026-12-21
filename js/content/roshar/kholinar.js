@@ -108,13 +108,13 @@ function free(x, y) {
   return !AVENUES.some((pts) => nearPath(x, y, pts, 6.6));
 }
 
-function town() {
+/** Dónde va cada casa `[x, y, largo, ancho, ángulo]` y cada árbol. */
+function townSpots() {
   const r = rng('kh-casas');
-  const spots = [];
-  let trees = '';
+  const spots = [], trees = [];
   const add = (x, y, a) => {
     if (!free(x, y)) return;
-    if (r() < 0.04) trees += `M${fmt(x - 3)},${fmt(y)}a3,3 0 1 0 6,0a3,3 0 1 0 -6,0`;
+    if (r() < 0.04) trees.push([x, y]);
     else spots.push([x, y, 6.8 + r() * 2, 5.4 + r() * 1.6, a + (r() - 0.5) * 0.12]);
   };
   // dentro de cada barrio, anillos alrededor de su plaza
@@ -142,7 +142,13 @@ function town() {
       left -= len;
     });
   }
-  return `<path class="garden" d="${trees}"/>${houses('kholinar-techos', spots, [['#9d6a55', '#744b3d'], ['#a8977c', '#7d6e59'], ['#8b949b', '#626b73'], ['#6f7f94', '#4d5a6d'], ['#b39a72', '#877253']])}`;
+  return { spots, trees };
+}
+
+function town() {
+  const { spots, trees } = townSpots();
+  const dots = trees.map(([x, y]) => `M${fmt(x - 3)},${fmt(y)}a3,3 0 1 0 6,0a3,3 0 1 0 -6,0`).join('');
+  return `<path class="garden" d="${dots}"/>${houses('kholinar-techos', spots, [['#9d6a55', '#744b3d'], ['#a8977c', '#7d6e59'], ['#8b949b', '#626b73'], ['#6f7f94', '#4d5a6d'], ['#b39a72', '#877253']])}`;
 }
 
 function streets() {
@@ -288,6 +294,11 @@ function art({ occupied = false } = {}) {
   ].join('');
 }
 
+/** La planta, para el modelo 3D (3d/kholinar.js). */
+export const PLAN = { C, WALL, GATES, WARDS, AVENUES, BLADES, PALACE, PARK, FALLS, LANACIN, BREACH, RIVER, FIELDS, townSpots };
+
+const scene = (options) => ({ load: () => import('./3d/kholinar.js'), options });
+
 const base = {
   width: 1000,
   height: 640,
@@ -310,7 +321,7 @@ export default {
     'Muralla de sesenta pies que incorpora las cuchillas de viento, con una puerta en el medio de cada lado',
   ],
   books: ['El Archivo de las Tormentas'],
-  map: { ...base, theme: THEMES.rosharTerrain, art: () => art() },
+  map: { ...base, theme: THEMES.rosharTerrain, art: () => art(), scene: scene({ look: 'peace' }) },
   states: [
     {
       to: 'era-soledad',
@@ -326,7 +337,7 @@ export default {
       summary:
         'Tras el asedio de Juramentada, un truenoclasto abre la muralla y la ciudad cae: es la primera vez en la historia moderna que Kholinar es tomada. Queda en manos de los cantores y los Fusionados.',
       facts: ['Ocupada por los cantores', 'La Puerta Juramentada, corrompida por Sja-anat, deja de funcionar'],
-      map: { ...base, theme: THEMES.rosharOccupied, art: () => art({ occupied: true }) },
+      map: { ...base, theme: THEMES.rosharOccupied, art: () => art({ occupied: true }), scene: scene({ look: 'occupied' }) },
     },
   ],
 };
