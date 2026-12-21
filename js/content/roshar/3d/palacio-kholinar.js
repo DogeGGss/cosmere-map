@@ -113,6 +113,7 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
     sky: skyTexture(THREE, ...look.sky),
     fog: new THREE.Fog(look.fog, 170, 480),
     toneMapping: THREE.NeutralToneMapping,
+    stillShadows: true,
     exposure: look.exposure,
     labels,
     update(dt) {

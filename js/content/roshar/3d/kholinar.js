@@ -221,6 +221,7 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
     fog: new THREE.Fog(look.fog, 95, 300),
     exposure: look.exposure,
     toneMapping: THREE.NeutralToneMapping,
+    stillShadows: true,
     labels,
     update(dt) {
       t += dt;

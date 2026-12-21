@@ -62,6 +62,11 @@ export class Scene3D {
     renderer.toneMappingExposure = model.exposure ?? 1.05;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = LITE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    if (model.stillShadows) {
+      // nada se mueve: las sombras se calculan una sola vez
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
+    }
     if (LITE) {
       model.root.traverse((o) => {
         if (o.isLight && o.castShadow) o.shadow.mapSize.set(1024, 1024);
@@ -73,6 +78,8 @@ export class Scene3D {
     s.add(model.root);
     if (model.sky) s.background = model.sky;
     if (model.fog) s.fog = model.fog;
+    // hasta esta distancia de la cámara la niebla queda como la define el modelo
+    this.fog = model.fog?.isFog ? { near: model.fog.near, far: model.fog.far, from: model.radius * 2.9 } : null;
 
     const camera = (this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 4000));
     const controls = (this.controls = new OrbitControls(camera, canvas));
@@ -241,7 +248,9 @@ export class Scene3D {
   }
 
   /** Ubica los nombres: los que se pisan con uno más importante se ocultan y los que quedan detrás del modelo se atenúan. */
-  placeLabels(checkOcclusion) {
+  placeLabels(frame) {
+    // saber si algo tapa un nombre es caro: se revisa uno por vez, cuadro por medio
+    const check = frame % 2 ? null : this.labels[(frame / 2) % this.labels.length];
     const { w: W, h: H } = this.size;
     const placed = [];
     const v = new THREE.Vector3();
@@ -250,7 +259,7 @@ export class Scene3D {
       v.copy(l.pos).project(this.camera);
       const x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H;
       const behind = v.z > 1;
-      if (checkOcclusion && this.occluders.length) {
+      if (l === check && this.occluders.length) {
         const dir = l.pos.clone().sub(camPos);
         const dist = dir.length();
         this.raycaster.set(camPos, dir.normalize());
@@ -293,9 +302,15 @@ export class Scene3D {
       const dt = Math.min(0.05, raw);
       this.watchSpeed(raw);
       this.controls.update();
+      // la niebla empieza detrás de lo que se mira, aunque la cámara esté lejos (pantallas angostas)
+      if (this.fog) {
+        const back = Math.max(0, this.camera.position.distanceTo(this.controls.target) - this.fog.from);
+        this.scene.fog.near = this.fog.near + back;
+        this.scene.fog.far = this.fog.far + back;
+      }
       this.model.update?.(dt, this.camera);
       this.renderer.render(this.scene, this.camera);
-      this.placeLabels(this.frame++ % 6 === 0);
+      this.placeLabels(this.frame++);
     };
     loop();
   }
@@ -389,6 +404,24 @@ export function canvasTexture(THREE, w, h, draw, { repeat = null, color = true }
 }
 
 /** Cielo: degradé vertical de arriba hacia el horizonte. */
+/** Cielo que rodea la escena: en el horizonte tiene el color de la niebla, así el suelo se funde con él. */
+export function skyDome(THREE, [top, mid, bottom], fog) {
+  const geo = new THREE.SphereGeometry(2400, 32, 48);
+  const stops = [[-1, fog], [0, fog], [0.1, bottom], [0.35, mid], [1, top]].map(([e, c]) => [e, new THREE.Color(c)]);
+  const pos = geo.attributes.position, colors = new Float32Array(pos.count * 3), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const e = pos.getY(i) / 2400;
+    let k = 0;
+    while (k < stops.length - 2 && stops[k + 1][0] < e) k++;
+    c.copy(stops[k][1]).lerp(stops[k + 1][1], Math.min(1, Math.max(0, (e - stops[k][0]) / (stops[k + 1][0] - stops[k][0]))));
+    colors.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+  mesh.renderOrder = -1;
+  return mesh;
+}
+
 export function skyTexture(THREE, top, mid, bottom) {
   return canvasTexture(THREE, 4, 256, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h);

@@ -263,7 +263,7 @@ const mix = (hex, k) => {
 };
 
 /** Hiladas de bloques con el canto de arriba iluminado; se repite sin costuras. */
-function blocks(THREE, color, seed, { rows = 6, cols = 4, vary = 0.1, gap = 3, size = 384, slate = false } = {}) {
+export function blocks(THREE, color, seed, { rows = 6, cols = 4, vary = 0.1, gap = 3, size = 384, slate = false } = {}) {
   const r = rng(seed);
   return canvasTexture(THREE, size, size, (g) => {
     g.fillStyle = mix(color, slate ? 0.6 : 0.76);
@@ -310,7 +310,7 @@ function pixels(THREE, size, fn) {
 }
 
 /** Losas irregulares. */
-function flagstones(THREE, color, seed, cells = 6) {
+export function flagstones(THREE, color, seed, cells = 6) {
   const r = rng(seed);
   const base = [16, 8, 0].map((s) => (parseInt(color.slice(1), 16) >> s) & 255);
   const pts = Array.from({ length: cells * cells }, (_, i) => [((i % cells) + 0.15 + r() * 0.7), (Math.floor(i / cells) + 0.15 + r() * 0.7), 0.9 + r() * 0.2]);
@@ -331,7 +331,7 @@ function flagstones(THREE, color, seed, cells = 6) {
 }
 
 /** Suelo o roca sin forma definida: manchas de ruido que se repiten sin costuras. */
-function earth(THREE, seed, dark, light, { layers = 0, size = 256 } = {}) {
+export function earth(THREE, seed, dark, light, { layers = 0, size = 256 } = {}) {
   const n = makeNoise3(seed);
   const rgb = (h) => [16, 8, 0].map((s) => (parseInt(h.slice(1), 16) >> s) & 255);
   const A = rgb(dark), B = rgb(light), TAU = Math.PI * 2;
@@ -354,10 +354,10 @@ function furrows(THREE) {
   });
 }
 
+const SANDSTONE = [[158, 100, 78], [180, 118, 90], [194, 138, 102], [206, 170, 140], [172, 108, 84], [214, 188, 160], [186, 124, 90], [164, 102, 82]];
 /** Vetas onduladas rojas, blancas y naranjas, como las de las cuchillas de viento. */
-function strata(THREE, seed) {
+export function strata(THREE, seed, tones = SANDSTONE) {
   const n = makeNoise3(seed), r = rng(seed);
-  const tones = [[158, 100, 78], [180, 118, 90], [194, 138, 102], [206, 170, 140], [172, 108, 84], [214, 188, 160], [186, 124, 90], [164, 102, 82]];
   // capas de grosor desparejo
   const bands = [];
   for (let at = 0, k = 0; at < 1; k++) {
@@ -377,13 +377,15 @@ function strata(THREE, seed) {
   });
 }
 
+/** Ajusta una textura para que mida `k` unidades. */
+export const scaled = (t, k) => {
+  t.repeat.set(1 / k, 1 / k);
+  return t;
+};
+
 /** Los materiales de Kholinar: la piedra clara, la pizarra azul y el bronce de la lámina de referencia. */
 export function kholinarMaterials(THREE) {
   const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.88, ...o });
-  const scaled = (t, k) => {
-    t.repeat.set(1 / k, 1 / k);
-    return t;
-  };
   return {
     piedra: std({ map: scaled(blocks(THREE, '#ccb28c', 'kh-piedra'), 3.6) }),
     claro: std({ map: scaled(blocks(THREE, '#e2cfac', 'kh-claro', { rows: 3, cols: 2, vary: 0.03, gap: 2, size: 256 }), 4) }),
@@ -410,4 +412,47 @@ export function kholinarMaterials(THREE) {
     tejado: std({ map: scaled(blocks(THREE, '#7b8a9b', 'kh-tejado', { rows: 6, cols: 5, vary: 0.1, slate: true, size: 192 }), 0.8), side: THREE.DoubleSide }),
     teja: std({ map: scaled(blocks(THREE, '#bd7a58', 'kh-teja', { rows: 6, cols: 6, vary: 0.12, slate: true, size: 192 }), 0.8) }),
   };
+}
+
+/**
+ * Roca pintada píxel por píxel según su lugar en el mundo: no se estira en
+ * las paredes verticales. `bands`: cuánto se notan las vetas; `snow`: altura
+ * desde la que se junta nieve (o null).
+ */
+export function rockMaterial(THREE, seed, { dark, light, tones, bands = 0.5, layer = 40, snow = null, relief = 1 }) {
+  const mat = new THREE.MeshLambertMaterial();
+  const grain = earth(THREE, `${seed}-grano`, '#000000', '#ffffff', { size: 256 });
+  const veins = strata(THREE, `${seed}-vetas`, tones);
+  mat.addEventListener('dispose', () => [grain, veins].forEach((t) => t.dispose()));
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, {
+      rkGrain: { value: grain }, rkVeins: { value: veins }, rkDark: { value: new THREE.Color(dark) }, rkLight: { value: new THREE.Color(light) },
+      rkBands: { value: bands }, rkLayer: { value: layer }, rkSnow: { value: snow ?? 1e6 }, rkRelief: { value: relief },
+    });
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 rkPos; varying vec3 rkNor;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nrkPos = (modelMatrix * vec4(position, 1.0)).xyz; rkNor = mat3(modelMatrix) * normal;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 rkPos; varying vec3 rkNor;
+        uniform sampler2D rkGrain, rkVeins; uniform vec3 rkDark, rkLight; uniform float rkBands, rkLayer, rkSnow, rkRelief;
+        float rkTri(vec3 p, vec3 w) { return texture2D(rkGrain, p.zy).r * w.x + texture2D(rkGrain, p.xz).r * w.y + texture2D(rkGrain, p.xy).r * w.z; }`)
+      .replace('#include <color_fragment>', `
+        vec3 rkN = normalize(rkNor), rkW = pow(abs(rkN), vec3(4.0)); rkW /= rkW.x + rkW.y + rkW.z;
+        float rkA = rkTri(rkPos / 47.0, rkW), rkB = rkTri(rkPos * vec3(1.0, 1.6, 1.0) / 13.0, rkW), rkC = texture2D(rkGrain, rkW.x > rkW.z ? rkPos.zy / 3.7 : rkPos.xy / 3.7).r;
+        float rkK = rkA * 0.4 + rkB * 0.4 + rkC * 0.2;
+        vec3 rock = mix(rkDark, rkLight, rkK);
+        vec3 vein = texture2D(rkVeins, vec2((rkPos.x * 0.8 + rkPos.z) / (rkLayer * 3.0), rkPos.y / rkLayer + rkA * 0.16)).rgb;
+        rock = mix(rock, vein * (0.72 + rkK * 0.5), rkBands);
+        float snowy = smoothstep(rkSnow - 14.0, rkSnow + 26.0, rkPos.y + (rkA - 0.5) * 40.0) * smoothstep(0.2, 0.36, rkN.y + (rkB - 0.5) * 0.45 + (rkC - 0.5) * 0.12);
+        diffuseColor.rgb = mix(rock, vec3(0.88, 0.92, 0.97), snowy);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          float hgt = (rkB * 2.4 + rkC * 0.3) * rkRelief * (1.0 - snowy * 0.6);
+          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+          float det = dot(sx, r1);
+          normal = normalize(abs(det) * normal - sign(det) * (dFdx(hgt) * r1 + dFdy(hgt) * r2));
+        }`);
+  };
+  return mat;
 }

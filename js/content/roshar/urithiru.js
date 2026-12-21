@@ -1,156 +1,146 @@
 import { THEMES } from '../themes.js';
 import { ground } from '../../art/terrain.js';
-import { rng, coast, jagged, circlePts, label, mountains, compass, cartouche, frame, fmt } from '../../art/svg.js';
+import { rng, jagged, label, compass, cartouche, frame, fmt } from '../../art/svg.js';
+import { TIERS, PIERS, GATES, GATE_R, PLATEAU, arc } from './urithiru-plano.js';
 
 /*
- * Urithiru desde arriba, con el norte arriba.
+ * Urithiru desde arriba, con el norte arriba. Las medidas están en
+ * urithiru-plano.js y son las mismas del modelo en 3D.
  *
- * Diez niveles de dieciocho pisos cada uno, cada nivel un poco más chico que
- * el de abajo. Desde el frente parecen círculos, pero son medias lunas: el
- * lado plano mira al este, hacia el Origen, y es una pared lisa y vertical,
- * sin balcones; sólo el centro se abre al este. Los otros lados están llenos
- * de balcones y los bordes de los niveles bajos se funden con las montañas,
- * al norte y al sur. Frente a la torre (al oeste) está la gran meseta con las
- * diez plataformas de las Puertas Juramentadas en círculo. Todo está tan alto
- * que las nubes y las tormentas pasan por debajo, del lado este.
+ * Diez niveles de dieciocho pisos: los dos de abajo, muy anchos y con
+ * terrazas de cultivo, y ocho que suben casi a plomo. El lado este es una
+ * pared lisa, sin balcones, abierta sólo en el ventanal del atrio. La montaña
+ * abraza la torre por el norte y el sur. Al oeste está la meseta y, pegadas a
+ * su borde, las diez columnas de roca con las Puertas Juramentadas. Todo está
+ * tan alto que las nubes y las tormentas pasan por debajo.
  */
-const T = { x: 640, y: 320 }; // centro del lado plano de la torre
-const TIERS = [250, 226, 203, 181, 160, 140, 121, 103, 86, 70];
-const PLAZA = { x: 225, y: 320, r: 138 };
-const GATES = Array.from({ length: 10 }, (_, i) => {
-  const a = (i / 10) * Math.PI * 2 + Math.PI / 10;
-  return { x: PLAZA.x + Math.cos(a) * PLAZA.r, y: PLAZA.y + Math.sin(a) * PLAZA.r * 0.92 };
-});
-/* Vetas de la piedra de la torre: rojas, blancas y naranjas, como las cuchillas de viento. */
+const T = { x: 700, y: 320 }; // el eje de la torre
+const K = 5.8; // una unidad de las medidas, en el plano
+const at = ([x, z]) => [T.x + x * K, T.y + z * K];
+const path = (pts, close = true) => `M${pts.map((p) => at(p).map(fmt).join(',')).join(' L')}${close ? 'Z' : ''}`;
+const EDGE = at([6, 0])[0]; // la pared este
+const PLAZA = { x: at([-60, 0])[0], y: T.y };
+const DOORS = GATES.map(({ name, x, z }) => ({ name, x: at([x, z])[0], y: at([x, z])[1] }));
+/* Vetas de la piedra de la torre, como las de las cuchillas de viento. */
 const STRATA = ['#8c6a58', '#a39482', '#93705a', '#b2a592', '#8f6650', '#a8988a', '#966f58', '#b6aa98', '#8e6c5c', '#ada08e'];
 
-/** Media luna de un nivel: semicírculo con el lado plano hacia el este. */
-function tier(r, cx = T.x) {
-  const pts = [];
-  for (let i = 0; i <= 40; i++) {
-    const a = Math.PI / 2 + (i / 40) * Math.PI;
-    pts.push([cx + Math.cos(a) * r, T.y + Math.sin(a) * r]);
-  }
-  return `M${pts.map(([x, y]) => `${fmt(x)},${fmt(y)}`).join(' L')}Z`;
-}
+const tier = (r) => path(arc(r, 48));
 
 /* Balcones: pequeñas salientes en el borde curvo de cada nivel. */
 function balconies(r, seed) {
   const rr = rng(seed);
-  let d = '';
-  const n = Math.round(r / 5);
-  for (let i = 1; i < n; i++) {
-    if (rr() < 0.35) continue;
-    const a = Math.PI / 2 + (i / n) * Math.PI;
-    const x0 = T.x + Math.cos(a) * r, y0 = T.y + Math.sin(a) * r;
-    const x1 = T.x + Math.cos(a) * (r + 4), y1 = T.y + Math.sin(a) * (r + 4);
-    d += `M${fmt(x0)},${fmt(y0)} L${fmt(x1)},${fmt(y1)} `;
-  }
-  return `<path class="balcony" d="${d}"/>`;
+  const n = Math.round(r * 1.6), pts = arc(r, n), out = arc(r + 0.6, n);
+  return `<path class="balcony" d="${pts.map((p, i) => (i && i < n && rr() > 0.35 ? path([p, out[i]], false) : '')).join(' ')}"/>`;
 }
 
-/* Nervaduras de la fachada: líneas radiales en cada nivel. */
-function ribs() {
-  let d = '';
-  for (let k = 0; k < TIERS.length - 1; k++) {
-    const r0 = TIERS[k + 1], r1 = TIERS[k];
-    const n = 12 + (9 - k);
-    for (let i = 1; i < n; i++) {
-      const a = Math.PI / 2 + (i / n) * Math.PI;
-      d += `M${fmt(T.x + Math.cos(a) * r0)},${fmt(T.y + Math.sin(a) * r0)} L${fmt(T.x + Math.cos(a) * r1)},${fmt(T.y + Math.sin(a) * r1)} `;
-    }
-  }
-  return `<path class="rib" d="${d}"/>`;
+/* Los arbotantes: diez pilares enormes unidos entre sí y con el segundo nivel. */
+function buttresses() {
+  const piers = PIERS.angles.map((a) => [-Math.cos(a) * PIERS.r, Math.sin(a) * PIERS.r]);
+  return (
+    `<path class="buttress" d="${path(piers, false)} ${PIERS.angles.map((a) => path([[-Math.cos(a) * TIERS[1], Math.sin(a) * TIERS[1]], [-Math.cos(a) * PIERS.r, Math.sin(a) * PIERS.r]], false)).join(' ')}"/>` +
+    piers.map((p, i) => {
+      const [x, y] = at(p);
+      return `<rect class="bldg-major" x="${fmt(x - 9)}" y="${fmt(y - 9)}" width="18" height="18" transform="rotate(${fmt((-PIERS.angles[i] * 180) / Math.PI)} ${fmt(x)} ${fmt(y)})"/>`;
+    }).join('')
+  );
 }
 
 function gatePlatform({ x, y }, active) {
+  const r = GATE_R * K, a = Math.atan2(T.y - y, PLAZA.x - x);
+  const p = (d) => `${fmt(x + Math.cos(a) * d)},${fmt(y + Math.sin(a) * d)}`;
   return (
-    `<circle class="oathgate" cx="${fmt(x)}" cy="${fmt(y)}" r="22"/>` +
-    `<circle class="oathgate-glyph" cx="${fmt(x)}" cy="${fmt(y)}" r="16"/>` +
-    `<rect class="bldg-major" x="${fmt(x - 5)}" y="${fmt(y - 5)}" width="10" height="10"/>` +
-    // rampa hacia la plaza
-    `<path class="ramp" d="M${fmt(x + (PLAZA.x - x) * 0.16)},${fmt(y + (PLAZA.y - y) * 0.16)} L${fmt(x + (PLAZA.x - x) * 0.3)},${fmt(y + (PLAZA.y - y) * 0.3)}"/>` +
-    (active ? `<circle class="glow-ring" cx="${fmt(x)}" cy="${fmt(y)}" r="28"/>` : '')
+    `<path class="ramp" d="M${p(r - 2)} L${p(r + 20)}"/>` +
+    `<circle class="oathgate" cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(r)}"/>` +
+    `<circle class="oathgate-glyph" cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(r * 0.72)}"/>` +
+    `<circle class="bldg-major" cx="${fmt(x)}" cy="${fmt(y)}" r="7"/>` +
+    (active ? `<circle class="glow-ring" cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(r + 5)}"/>` : '')
   );
 }
 
 /*
- * Geografía: la meseta es de piedra fría y clara; las montañas que la
- * rodean, nevadas. Del lado este, debajo, sólo hay un mar de nubes.
+ * Geografía: la montaña al norte y al sur, la base de la torre y la meseta.
+ * Todo lo demás es un mar de nubes.
  */
-const LAND = [[-40, -40], [1040, -40], [1040, 96], [900, 110], [760, 80], [660, 66], [646, 320], [660, 574], [760, 560], [900, 530], [1040, 544], [1040, 680], [-40, 680]];
-const LAND_D = jagged(LAND, { seed: 'ur-tierra', amount: 0.02, detail: 8, bite: 0.5 });
+const NORTH = [[-40, -40], [1040, -40], [1040, 56], [930, 96], [850, 168], [790, 250], [736, 290], [640, 290], [520, 170], [452, 84], [330, 70], [180, 104], [70, 80], [-40, 110]];
+const SOUTH = NORTH.map(([x, y], i) => [x, 640 - y + (i % 3) * 6]).reverse();
+const LAND = [
+  jagged(NORTH, { seed: 'ur-norte', amount: 0.03, detail: 8, bite: 0.6 }),
+  jagged(SOUTH, { seed: 'ur-sur', amount: 0.03, detail: 8, bite: 0.6 }),
+  jagged(arc(43.5, 40, 2).map(at), { seed: 'ur-base', amount: 0.02, detail: 5, bite: 0.4 }),
+  jagged(PLATEAU.map(([x, z]) => at([x * 1.01, z * 1.05])), { seed: 'ur-meseta', amount: 0.025, detail: 6, bite: 0.4 }),
+];
 const TERRAIN = {
   key: 'urithiru',
   seed: 'urithiru-terreno',
-  land: [LAND_D],
-  base: { color: '#5f5c56', tex: 'rock' },
+  land: LAND,
+  base: { color: '#7d6d60', tex: 'rock' },
   zones: [
-    { pts: [[-40, -40], [1040, -40], [1040, 110], [600, 96], [380, 110], [-40, 130]], color: '#74777a', tex: 'ice' },
-    { pts: [[-40, 520], [380, 530], [600, 548], [1040, 530], [1040, 680], [-40, 680]], color: '#74777a', tex: 'ice' },
-    { pts: [[640, 40], [1040, 40], [1040, 120], [660, 130]], color: '#6e6d69', tex: 'mountain' },
-    { pts: [[640, 520], [1040, 520], [1040, 600], [660, 600]], color: '#6e6d69', tex: 'mountain' },
-    { pts: [[-40, 140], [90, 140], [90, 500], [-40, 500]], color: '#67645e', tex: 'mountain' },
+    { pts: [[-40, -40], [1040, -40], [1040, 90], [480, 90], [-40, 120]], color: '#66686c', tex: 'ice' },
+    { pts: [[-40, 520], [480, 550], [1040, 550], [1040, 680], [-40, 680]], color: '#66686c', tex: 'ice' },
+    { pts: [[480, 60], [1040, 60], [860, 200], [736, 300], [560, 240]], color: '#76695f', tex: 'mountain' },
+    { pts: [[480, 580], [1040, 580], [860, 440], [736, 340], [560, 400]], color: '#76695f', tex: 'mountain' },
   ],
-  relief: [{ blob: [140, 10, 330, 95], height: 1.2 }, { blob: [140, 630, 330, 95], height: 1.2 }, { blob: [840, 20, 200, 85], height: 1.3 }, { blob: [840, 620, 200, 85], height: 1.3 }, { blob: [-10, 320, 70, 260], height: 1 }],
+  relief: [
+    { blob: [760, 70, 210, 130], height: 1.35 }, { blob: [760, 575, 210, 125], height: 1.25 },
+    { blob: [240, 10, 330, 70], height: 0.6 }, { blob: [240, 632, 330, 70], height: 0.6 },
+  ],
   sea: { deep: '#8e9db0', shelf: '#b9c5d3' },
 };
 
 function art({ inhabited = false, occupied = false } = {}) {
   const r = rng('urithiru');
-  const clouds = Array.from({ length: 12 }, (_, i) => [700 + r() * 320, 120 + r() * 420, i])
-    .map(([x, y, i]) => `<ellipse class="cloud" cx="${fmt(x)}" cy="${fmt(y)}" rx="${fmt(80 + r() * 60)}" ry="${fmt(30 + r() * 20)}" style="animation-delay:-${i * 1.3}s"/>`)
+  const clouds = [[860, 270], [960, 330], [900, 400], [820, 330], [80, 190], [40, 320], [90, 440], [200, 170], [220, 480], [360, 150], [370, 500], [980, 230]]
+    .map(([x, y], i) => `<ellipse class="cloud" cx="${fmt(x + r() * 30)}" cy="${fmt(y + r() * 20)}" rx="${fmt(60 + r() * 50)}" ry="${fmt(20 + r() * 16)}" style="animation-delay:-${i * 1.3}s"/>`)
     .join('');
 
   let rings = '';
   TIERS.forEach((rad, i) => {
     rings += `<path class="tower-tier" style="fill:${STRATA[i]}" d="${tier(rad)}"/>`;
-    // la cornisa de cada nivel: en los niveles bajos, campos de cultivo
-    if (i < 9) rings += `<path class="${inhabited ? 'tier-field' : 'tier-field dead'}" d="${tier((rad + TIERS[i + 1]) / 2)}"/>`;
+    // las terrazas anchas de abajo son campos de cultivo
+    if (i < 2) for (const k of i ? [0.22, 0.5, 0.78] : [0.3, 0.7]) rings += `<path class="${inhabited ? 'tier-field' : 'tier-field dead'}" d="${path(arc(rad + (TIERS[i + 1] - rad) * k, 48), false)}"/>`;
     rings += balconies(rad, `balc${i}`);
   });
 
   let windows = '';
   if (inhabited) {
     for (let i = 0; i < 110; i++) {
-      const rad = 74 + r() * 176, a = Math.PI / 2 + 0.08 + r() * (Math.PI - 0.16);
-      windows += `<circle class="window-light" cx="${fmt(T.x + Math.cos(a) * rad)}" cy="${fmt(T.y + Math.sin(a) * rad)}" r="${fmt(1 + r() * 1.4)}"/>`;
+      const [x, y] = at(arc(9 + r() * 25, 100)[4 + Math.floor(r() * 92)]);
+      windows += `<circle class="window-light" cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(1 + r() * 1.4)}"/>`;
     }
   }
 
   return [
     ground(TERRAIN),
     clouds,
-    `<path class="land-edge" d="${LAND_D}"/>`,
+    LAND.map((d) => `<path class="land-edge" d="${d}"/>`).join(''),
 
-    // la meseta de las Puertas y el camino a la torre
-    `<path class="court" d="${coast(circlePts(PLAZA.x, PLAZA.y, PLAZA.r - 34, (PLAZA.r - 34) * 0.92, 16), { seed: 'ur-plaza', depth: 1, amount: 0.03 })}"/>`,
-    inhabited ? `<g class="camp-dot-g">${Array.from({ length: 70 }, () => { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * (PLAZA.r - 44); return `<circle cx="${fmt(PLAZA.x + Math.cos(a) * d)}" cy="${fmt(PLAZA.y + Math.sin(a) * d * 0.92)}" r="${fmt(1.4 + r() * 1.6)}"/>`; }).join('')}</g>` : '',
-    `<path class="road-major" d="M${PLAZA.x + PLAZA.r - 30},${PLAZA.y} L${T.x - TIERS[0]},${T.y}"/>`,
-    GATES.map((g) => gatePlatform(g, inhabited)).join(''),
+    // la meseta, las columnas de las Puertas y el camino a la torre
+    `<path class="court" d="${path(PLATEAU)}"/>`,
+    inhabited ? `<g class="camp-dot-g">${Array.from({ length: 70 }, () => { const [x, y] = at([-46 - r() * 28, (r() < 0.5 ? -1 : 1) * (3 + r() * 9)]); return `<circle cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(1.4 + r() * 1.6)}"/>`; }).join('')}</g>` : '',
+    `<path class="road-major" d="${path([[-80, 0], [-34, 0]], false)}"/>`,
+    DOORS.map((g, i) => gatePlatform(g, inhabited && GATE_LINKS.some((l) => l.i === i))).join(''),
 
     // la torre
-    `<path class="tower-shadow" d="${tier(TIERS[0] + 6, T.x + 8)}"/>`,
+    `<path class="tower-shadow" d="${tier(TIERS[0] + 1.5)}"/>`,
     rings,
-    ribs(),
-    // la pared este, lisa, y el atrio que se abre al este en el centro
-    `<path class="tower-face" d="M${T.x},${T.y - TIERS[0]} L${T.x},${T.y + TIERS[0]}"/>`,
-    `<rect class="${inhabited ? 'atrium lit' : 'atrium'}" x="${T.x - 46}" y="${T.y - 9}" width="46" height="18"/>`,
-    `<path class="${inhabited ? 'crystal lit' : 'crystal'}" d="M${T.x - 30},${T.y - 9} l7,9 l-7,9 l-7,-9Z"/>`,
+    buttresses(),
+    // la pared este, lisa, y el atrio que se abre en el centro
+    `<path class="tower-face" d="${path([[6, -33.4], [6, 33.4]], false)}"/>`,
+    `<rect class="${inhabited ? 'atrium lit' : 'atrium'}" x="${fmt(EDGE - 40)}" y="${T.y - 13}" width="40" height="26"/>`,
+    `<path class="${inhabited ? 'crystal lit' : 'crystal'}" d="M${fmt(EDGE - 22)},${T.y - 10} l8,10 l-8,10 l-8,-10Z"/>`,
     windows,
-    occupied ? `<rect class="occupied-veil" width="1000" height="640"/><circle class="void-glow" cx="${T.x - 40}" cy="${T.y}" r="150"/>` : '',
+    occupied ? `<rect class="occupied-veil" width="1000" height="640"/><circle class="void-glow" cx="${T.x - 20}" cy="${T.y}" r="150"/>` : '',
 
-    label(T.x - 100, T.y + 4, 'Diez niveles en media luna', { cls: 'lbl lbl-small', size: 10, anchor: 'end' }),
-    label(T.x + 14, T.y - 30, 'Pared este: lisa,', { cls: 'lbl lbl-small', size: 11, anchor: 'start' }),
-    label(T.x + 14, T.y - 16, 'sin balcones, frente al Origen', { cls: 'lbl lbl-small', size: 11, anchor: 'start' }),
-    label(T.x + 14, T.y + 22, 'Atrio abierto al este', { cls: 'lbl lbl-small', size: 10, anchor: 'start' }),
-    label(T.x - 30, T.y + 32, 'Columna de cristal', { cls: 'lbl lbl-small', size: 9 }),
-    label(T.x - 200, T.y + TIERS[0] - 40, 'Mercado del Breakaway, en los niveles bajos', { cls: 'lbl lbl-note', size: 10, anchor: 'end' }),
-    label(PLAZA.x, PLAZA.y - 6, 'Meseta de las', { cls: 'lbl lbl-town', size: 13 }),
-    label(PLAZA.x, PLAZA.y + 11, 'Puertas Juramentadas', { cls: 'lbl lbl-town', size: 13 }),
-    label(PLAZA.x, PLAZA.y + 30, inhabited ? 'las puertas abiertas llevan a otras ciudades' : 'diez plataformas en círculo', { cls: 'lbl lbl-small', size: 10 }),
-    label(880, 330, 'Mar de nubes', { cls: 'lbl lbl-sea', size: 15 }),
-    label(880, 350, 'las tormentas pasan por debajo', { cls: 'lbl lbl-small', size: 11 }),
+    label(EDGE + 12, T.y - 40, 'Pared este, lisa,', { cls: 'lbl lbl-small', size: 11, anchor: 'start' }),
+    label(EDGE + 12, T.y - 22, 'frente al Origen', { cls: 'lbl lbl-small', size: 11, anchor: 'start' }),
+    label(EDGE + 12, T.y + 8, 'Ventanal del atrio', { cls: 'lbl lbl-small', size: 11, anchor: 'start' }),
+    label(...at([-13, 4.5]), 'Diez niveles', { cls: 'lbl lbl-town', size: 13 }),
+    label(PLAZA.x, PLAZA.y - 34, 'Meseta de las', { cls: 'lbl lbl-town', size: 13 }),
+    label(PLAZA.x, PLAZA.y - 14, 'Puertas Juramentadas', { cls: 'lbl lbl-town', size: 13 }),
+    label(PLAZA.x, PLAZA.y + 24, inhabited ? 'algunas vuelven a abrirse' : 'diez columnas de roca sobre el abismo', { cls: 'lbl lbl-small', size: 10 }),
+    inhabited ? DOORS.map((g, i) => (!occupied && GATE_LINKS.some((l) => l.i === i) ? '' : label(g.x, g.y + (g.y < T.y ? -38 : 46), g.name, { cls: 'lbl lbl-small', size: 10 }))).join('') : '',
+    label(905, 420, 'Mar de nubes', { cls: 'lbl lbl-sea', size: 15 }),
+    label(905, 440, 'las tormentas pasan por debajo', { cls: 'lbl lbl-small', size: 11 }),
     label(500, 622, occupied ? 'Ocupada por los Fusionados' : inhabited ? 'Habitada por la coalición de monarcas y los Caballeros Radiantes' : 'Abandonada: frío, silencio y nubes debajo', { cls: inhabited ? 'lbl lbl-alert' : 'lbl lbl-note', size: 13 }),
     compass(940, 600, 26),
     cartouche(150, 40, 'Urithiru', 'Por encima de las nubes'),
@@ -161,9 +151,9 @@ function art({ inhabited = false, occupied = false } = {}) {
 /* En la Tormenta Eterna las Puertas vuelven a funcionar: algunas llevan a otros mapas. */
 const GATE_LINKS = [
   { place: 'llanuras-quebradas', label: 'Narak', i: 6 },
-  { place: 'kholinar', label: 'Kholinar', i: 8 },
-  { place: 'ciudad-thaylen', label: 'Thaylen', i: 1 },
-  { place: 'azimir', label: 'Azimir', i: 3 },
+  { place: 'kholinar', label: 'Kholinar', i: 7 },
+  { place: 'ciudad-thaylen', label: 'Thaylen', i: 5 },
+  { place: 'azimir', label: 'Azimir', i: 4 },
 ];
 
 const base = { width: 1000, height: 640, maxZoom: 6 };
@@ -179,8 +169,8 @@ export default {
   summary:
     'La ciudad-torre de los Caballeros Radiantes y antiguo centro de los Reinos de Plata, en las montañas del centro de Roshar. Está tan alto que las tormentas pasan por debajo.',
   facts: [
-    'Diez niveles semicirculares de 18 pisos cada uno',
-    'Diez plataformas de Puertas Juramentadas en la meseta, frente a la torre',
+    'Diez niveles de 18 pisos cada uno: una base muy ancha, con arbotantes, y ocho que suben casi a plomo',
+    'Diez Puertas Juramentadas sobre columnas de roca, alrededor de la meseta',
     'La pared este es lisa y sin balcones; mira al Origen de las tormentas',
     'En las montañas de Ur, entre Emul y Hexi',
     'La torre es la manifestación física de un spren vinculador',
@@ -212,7 +202,7 @@ export default {
         theme: THEMES.urithiru,
         art: () => art({ inhabited: true }),
         scene: scene({ look: 'inhabited', links: GATE_LINKS }),
-        hotspots: GATE_LINKS.map(({ place, label: l, i }) => ({ place, label: l, x: GATES[i].x, y: GATES[i].y, labelPos: GATES[i].y < PLAZA.y ? 'above' : 'below' })),
+        hotspots: GATE_LINKS.map(({ place, label: l, i }) => ({ place, label: l, x: Math.round(DOORS[i].x), y: Math.round(DOORS[i].y), labelPos: DOORS[i].y < T.y ? 'above' : 'below' })),
       },
     },
     {

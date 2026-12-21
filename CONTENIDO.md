@@ -207,6 +207,12 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
 - `js/content/roshar/3d/kholinar-piezas.js` son las piezas de Kholinar, que
   comparten la ciudad (`kholinar.js`) y el palacio (`palacio-kholinar.js`).
   Siguen una lámina de referencia hecha para el proyecto.
+- `rockMaterial` (en `piezas3d.js`) pinta roca según su lugar en el mundo, con
+  vetas y nieve, sin estirarse en las paredes verticales. `skyDome` (en
+  `js/views/scene3d.js`) es un cielo que en el horizonte tiene el color de la
+  niebla. `stillShadows: true` en un modelo calcula las sombras una sola vez.
+- `js/content/roshar/urithiru-plano.js` son las medidas de Urithiru: las usan
+  el plano y el modelo 3D. Si se cambian, hay que volver a pintar el relieve.
 - `js/content/scadrial/3d/kredik-shaw.js` exporta también el aire del Imperio
   Final (`lights`, `ashfall`, `mists`), que reutiliza Luthadel.
 - Cada época puede pasar otras opciones (`look`): Urithiru abandonada,

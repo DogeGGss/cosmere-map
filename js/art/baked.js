@@ -16,6 +16,6 @@ export default {
   'roshar': 'f8d2b1ef',
   'scadrial-cuenca': 'cd2d52ab',
   'scadrial-imperio': 'fb0021ef',
-  'urithiru': '75ecbac4',
+  'urithiru': 'd19ae8f3',
   'urteau': 'ec411fba',
 };

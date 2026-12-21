@@ -27,12 +27,12 @@ export const THEMES = {
   },
   urithiru: {
     sea: '#0d1726', sea2: '#1a2a40', land: '#6f6c66', land2: '#97938a', ink: '#15171b',
-    accent: '#9fd8ff', label: '#eef2f8', muted: '#9aa8bd', water: '#3d7fa0', plant: '#5f9a7a',
+    accent: '#9fd8ff', label: '#eef2f8', muted: '#e3e9f2', water: '#3d7fa0', plant: '#5f9a7a',
     halo: 'rgba(10, 14, 22, 0.8)',
   },
   urithiruAbandoned: {
     sea: '#0c1018', sea2: '#161c28', land: '#6a6863', land2: '#8f8c85', ink: '#121315',
-    accent: '#8a98ad', label: '#d9dee6', muted: '#7c8594', water: '#3a4a5a', plant: '#4a5a52',
+    accent: '#8a98ad', label: '#d9dee6', muted: '#d0d7e1', water: '#3a4a5a', plant: '#4a5a52',
     halo: 'rgba(10, 12, 16, 0.8)',
   },
   azir: {
