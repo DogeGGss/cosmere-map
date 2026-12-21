@@ -1,5 +1,6 @@
 import { THEMES } from '../themes.js';
 import { ground } from '../../art/terrain.js';
+import { houses, block, line, rampart, tower } from '../../art/city.js';
 import { rng, craggy, polyPath, nearPath, inside, label, seaLabel, compass, cartouche, frame, fmt } from '../../art/svg.js';
 
 /*
@@ -31,33 +32,8 @@ const arc = (r, h, n = 14) => {
     return [HILL.x + Math.cos(t) * r, HILL.y + Math.sin(t) * r];
   });
 };
-const line = (pts) => `M${pts.map(([x, y]) => `${fmt(x)},${fmt(y)}`).join(' L')}`;
 
 /* ---------- casas ---------- */
-
-/* Techos a dos aguas: [lado al sol, lado en sombra]. */
-const ROOFS = [['#b0704f', '#83503b'], ['#bda179', '#8f7757'], ['#87919a', '#5f6972'], ['#a07c5f', '#745743'], ['#b0704f', '#83503b']];
-
-/** Dibuja muchas casas `[x, y, largo, ancho, ángulo]` en unos pocos trazos. */
-function houses(seed, spots) {
-  const r = rng(seed);
-  const sun = ROOFS.map(() => ''), shade = ROOFS.map(() => '');
-  let shadow = '';
-  for (const [x, y, w, h, a] of spots) {
-    const c = Math.cos(a), s = Math.sin(a);
-    const p = (u, v, o = 0) => `${fmt(x + u * c - v * s + o)},${fmt(y + u * s + v * c + o)}`;
-    const u = w / 2, v = h / 2, k = Math.floor(r() * ROOFS.length);
-    // la luz viene del noroeste
-    const flip = -s * -0.7 + c * -0.7 < 0 ? 1 : -1;
-    shadow += `M${p(-u, -v, 1.5)} L${p(u, -v, 1.5)} L${p(u, v, 1.5)} L${p(-u, v, 1.5)}Z`;
-    sun[k] += `M${p(-u, -v * flip)} L${p(u, -v * flip)} L${p(u, 0)} L${p(-u, 0)}Z`;
-    shade[k] += `M${p(-u, 0)} L${p(u, 0)} L${p(u, v * flip)} L${p(-u, v * flip)}Z`;
-  }
-  return (
-    `<path d="${shadow}" fill="#0d0b0a" opacity="0.45"/>` +
-    ROOFS.map(([a, b], i) => `<path d="${sun[i]}" fill="${a}"/><path d="${shade[i]}" fill="${b}"/>`).join('')
-  );
-}
 
 const inCity = [...WALL.map(([x, y]) => [x + 13, y]), [470, 540], [580, 530], [640, 512], [640, 112], [500, 104], [366, 112]];
 
@@ -165,12 +141,6 @@ function ancientWard() {
   );
 }
 
-/** Edificio visto desde arriba y un poco de frente: `d` es lo alto que es. */
-const block = (x, y, w, h, d, top, side) =>
-  `<path d="M${fmt(x + 3)},${fmt(y + h)} h${fmt(w + 3)} v${fmt(-h)} h3 v${fmt(h + d + 3)} h${fmt(-w - 6)}Z" fill="#0b0908" opacity="0.35"/>` +
-  `<rect x="${fmt(x)}" y="${fmt(y + h)}" width="${fmt(w)}" height="${fmt(d)}" fill="${side}" stroke="#2a2018" stroke-width="0.7"/>` +
-  `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(w)}" height="${fmt(h)}" fill="${top}" stroke="#2a2018" stroke-width="0.8"/>`;
-
 function royalWard() {
   const { x, y } = PALACE;
   let out = '';
@@ -208,14 +178,11 @@ function gate() {
 /* ---------- la muralla y el puerto ---------- */
 
 function wall(ruined) {
-  const d = line(WALL);
   const towers = [WALL[0], WALL[1], WALL[2], [333, 308], [333, 332], WALL[4], WALL[5], WALL[6]];
   return (
-    `<path d="${d}" transform="translate(5 3)" fill="none" stroke="#0b0908" stroke-opacity="0.45" stroke-width="9"/>` +
-    `<path d="${d}" fill="none" stroke="#5a5144" stroke-width="9" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#cbbd9c" stroke-width="5" stroke-linejoin="round"/>` +
-    `<path d="${d}" fill="none" stroke="#5a5144" stroke-width="5" stroke-dasharray="1 4"/>` +
+    rampart(WALL) +
     `<path d="M327,320 h12" stroke="#3a2f26" stroke-width="13"/>` +
-    towers.map(([x, y]) => block(x - 7, y - 7, 14, 12, 5, '#d8ccb0', '#75684f')).join('') +
+    towers.map(([x, y]) => tower(x, y)).join('') +
     // la brecha que abrió la batalla
     (ruined ? `<path d="M320,418 L352,408 L350,440 L324,446Z" fill="#6b6557"/><path class="ruin" d="M322,420 l9,-5 l4,9 l-8,7Z M338,428 l9,-3 l2,9 l-10,3Z M328,440 l8,-2 l3,7 l-9,2Z"/>` : '')
   );

@@ -140,6 +140,7 @@ const ZONES = [
   recorre el contorno a pasos cortos y le suma cabos, caletas y entradas
   angostas. Devuelve puntos; se dibujan con `polyPath`. `bite` puede ser una
   función del punto, para que una costa sea más bravía que otra.
+- Ciudades vistas desde arriba, en `js/art/city.js`: `houses(semilla, [[x, y, largo, ancho, ángulo], …], techos)` dibuja muchas casas con techo y sombra; `block` es un edificio con volumen, `dome` una cúpula, `rampart` una muralla y `tower` una torre
 - Fronteras: dos trazos con el mismo camino, `border-under` (sombra) y
   `border` (punto y raya); con la clase `major` se marcan más.
 - Las zonas se funden en los bordes, así que alcanza con un polígono
