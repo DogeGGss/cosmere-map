@@ -1,7 +1,7 @@
 import { THEMES } from '../themes.js';
 import {
-  rng, coast, jagged, trail, circlePts, landmass, regionLabel, seaLabel, label, townDot,
-  graticule, compass, cartouche, frame,
+  rng, coast, craggy, polyPath, jagged, trail, circlePts, landmass, regionLabel, seaLabel, label, townDot,
+  graticule, compass, cartouche, frame, inside,
 } from '../../art/svg.js';
 import { ground, prepaint } from '../../art/terrain.js';
 
@@ -13,52 +13,82 @@ import { ground, prepaint } from '../../art/terrain.js';
  * Coordenadas: 1000 × 640.
  */
 
-/* Contorno del supercontinente, en sentido horario desde la costa de Shinovar. */
+/*
+ * Contorno del supercontinente, en sentido horario desde la costa de Shinovar.
+ * Lleva a propósito los rasgos por los que se reconoce el mapa del libro: los
+ * fiordos de Rira y Herdaz, el brazo de tierra del este, las entradas de las
+ * Tierras Heladas y el golfo largo entre Tashikk y Tukar.
+ */
 export const OUTLINE = [
-  // Shinovar e Iri (oeste)
-  [202, 300], [204, 266], [214, 232], [234, 204], [258, 182], [284, 156], [304, 134], [322, 132], [332, 146],
-  // Rira, hasta Kurth
-  [328, 166], [348, 180], [384, 184], [412, 182], [432, 190], [424, 204], [398, 210], [366, 214], [334, 218], [306, 226],
-  // costa sur del Mar Reshi
-  [296, 244], [322, 254], [356, 260], [396, 264], [436, 262], [470, 256], [500, 248],
-  // costa norte: Tu Bayla, Jah Keved, Herdaz, Alezkar
-  [532, 244], [572, 232], [606, 222], [646, 220], [684, 208], [716, 200], [748, 190], [784, 192], [816, 190],
-  [852, 208], [876, 244], [894, 276], [904, 308], [912, 340], [912, 364],
-  // costa este (Océano de los Orígenes)
-  [906, 398], [912, 430], [910, 452], [896, 474], [882, 490], [864, 518], [850, 540], [816, 538],
+  // costa oeste de Shinovar, hacia el norte
+  [198, 392], [187, 370], [174, 348], [165, 330], [168, 316], [161, 304], [164, 288], [171, 270], [168, 256], [180, 244], [187, 231], [200, 220],
+  // entrada entre Shinovar e Iri
+  [208, 230], [205, 246], [211, 262], [219, 270], [225, 254], [222, 240], [232, 226], [240, 208], [250, 194],
+  // Iri y la punta de Rall Elorim
+  [260, 174], [274, 164], [282, 148], [297, 136], [306, 124], [322, 118], [346, 112], [362, 104], [380, 105], [370, 114], [350, 121], [342, 129], [326, 133], [336, 140], [328, 152], [320, 168], [326, 182], [318, 194],
+  // Rira: dos dedos de tierra hacia el este
+  [330, 200], [346, 187], [360, 188], [373, 180], [390, 183], [404, 177], [428, 182], [441, 196], [428, 205], [410, 202], [396, 208], [378, 209], [360, 218], [380, 217], [398, 211], [408, 217], [396, 226], [376, 228], [356, 236], [338, 234],
+  // fiordo de Rira y costa sur del Mar Reshi
+  [326, 226], [308, 224], [294, 230], [300, 240], [314, 243], [326, 250], [344, 254], [356, 264], [380, 268], [400, 275], [418, 272], [432, 277], [450, 271], [472, 276], [494, 284],
+  // Tu Bayla y Jah Keved
+  [508, 272], [516, 262], [532, 254], [540, 244], [556, 240], [562, 230], [582, 226], [594, 219], [612, 222], [634, 216], [648, 218], [660, 212], [670, 203], [680, 206], [692, 197], [706, 192],
+  // Herdaz: canales angostos entre lenguas de tierra
+  [709, 206], [716, 216], [724, 229], [721, 212], [724, 199], [732, 195], [735, 210], [742, 224], [743, 206], [750, 189], [757, 200], [761, 214], [772, 222], [776, 236], [779, 220], [784, 208], [794, 212], [806, 224], [822, 219],
+  // norte de Alezkar
+  [838, 227], [842, 244], [856, 252], [862, 240], [880, 236], [886, 246], [874, 256], [878, 270], [894, 276], [910, 284], [906, 298], [920, 306],
+  // la bahía larga del este y el brazo de tierra que la cierra
+  [914, 324], [918, 338], [912, 352], [920, 354], [929, 338], [936, 318], [934, 304], [944, 294], [954, 302], [950, 320], [944, 338], [930, 352], [924, 366], [911, 371],
+  // costa del Origen, hasta Nueva Natanan
+  [902, 384], [898, 398], [889, 408], [892, 422], [884, 438], [888, 452], [880, 464], [882, 478], [872, 490], [868, 502],
   // costa sur de las Tierras Heladas
-  [788, 514], [744, 506], [700, 502], [652, 498], [610, 492], [578, 484], [562, 474],
-  // Mar de Tarat (entra desde el suroeste)
-  [584, 462], [620, 461], [652, 455], [676, 448], [668, 436], [644, 428], [608, 428], [574, 434], [544, 441], [520, 452],
-  // costa sur: Marat, Tukar, Tashikk, Liafor, Steen
-  [498, 482], [466, 494], [432, 498], [398, 496], [370, 492], [334, 480], [304, 462], [282, 452], [256, 447], [226, 450], [208, 446],
-  // ensenada del Mar Aimiano y vuelta a Shinovar
-  [206, 428], [216, 414], [204, 404], [198, 380], [198, 340],
+  [852, 512], [842, 526], [830, 528], [818, 540], [804, 535], [790, 541], [772, 538], [760, 546], [742, 542], [728, 549], [710, 546],
+  // las entradas largas del estrecho
+  [704, 536], [720, 531], [744, 527], [724, 522], [704, 519], [692, 512], [712, 509], [732, 506], [756, 499], [734, 497], [716, 499], [702, 493], [686, 501], [672, 495], [656, 499], [644, 504], [632, 496], [614, 497], [602, 490], [588, 489], [576, 482],
+  // Kharbranth y la península gris
+  [567, 474], [576, 464], [573, 452], [582, 443], [592, 440], [600, 450], [606, 464], [618, 474], [630, 468], [624, 454], [614, 446], [630, 441], [648, 443], [660, 437], [674, 434],
+  // costa norte del Mar de Tarat
+  [677, 426], [664, 420], [652, 424], [645, 418], [637, 402], [633, 416], [620, 426], [604, 424], [590, 429], [574, 420], [560, 425], [548, 423], [542, 434], [548, 444], [536, 456], [528, 450], [532, 442], [519, 450], [506, 464],
+  // costa sur: Marat y Tukar
+  [488, 480], [474, 487], [466, 484], [454, 498], [440, 494], [424, 497], [412, 490], [396, 494], [380, 499], [366, 494], [350, 499], [336, 493], [322, 498], [306, 491], [290, 496], [278, 490], [264, 492],
+  // punta oeste de Tukar y el golfo que entra hasta Azimir
+  [260, 485], [276, 480], [292, 485], [308, 479], [320, 480], [312, 469], [326, 465], [340, 466], [346, 457], [362, 458], [378, 452], [392, 444], [400, 432], [408, 420], [396, 426], [384, 436], [368, 441], [352, 444], [336, 442], [322, 448], [306, 453], [290, 448], [274, 453], [256, 451], [240, 453], [226, 448], [213, 451],
+  // Steen, Liafor y la bahía de Shinovar
+  [206, 441], [215, 428], [230, 429], [240, 420], [250, 412], [247, 402], [255, 392], [246, 380], [239, 388], [236, 402], [229, 392], [231, 376], [222, 384], [220, 400], [212, 392], [213, 372], [207, 380], [205, 398],
 ];
 
-const THAYLENAH = [[546, 506], [588, 500], [640, 506], [688, 514], [704, 528], [664, 544], [612, 554], [566, 548], [544, 530]];
-const AIMIA = [[60, 330], [96, 318], [132, 330], [150, 360], [140, 396], [152, 420], [126, 440], [92, 432], [70, 404], [80, 380], [58, 356]];
-const LAGOPURO = [[398, 300], [426, 292], [458, 296], [474, 306], [460, 318], [428, 322], [404, 316]];
+const THAYLENAH = [
+  [536, 501], [546, 507], [558, 498], [570, 503], [578, 512], [592, 508], [604, 513], [614, 505], [628, 503], [636, 512], [650, 514], [658, 522], [674, 526], [680, 535], [696, 538], [708, 550],
+  [694, 553], [680, 547], [666, 554], [648, 551], [636, 559], [620, 561], [604, 553], [590, 551], [580, 541], [566, 537], [562, 526], [548, 522], [544, 512],
+];
+/* Aimia: una medialuna rota que abraza una bahía. */
+const AIMIA = [
+  [70, 318], [80, 324], [74, 340], [82, 352], [78, 364], [90, 376], [98, 386], [110, 384], [112, 368], [106, 352], [112, 338], [108, 328], [122, 326], [126, 340], [120, 352], [124, 366], [122, 380], [134, 388], [148, 382], [157, 394], [152, 410], [144, 422],
+  [130, 420], [120, 431], [106, 427], [94, 430], [86, 418], [74, 412], [68, 398], [56, 388], [58, 372], [49, 358], [54, 344], [50, 332], [62, 326],
+];
+const LAGOPURO = [[378, 304], [390, 295], [410, 291], [430, 295], [452, 292], [470, 297], [488, 299], [497, 313], [488, 325], [470, 328], [454, 334], [434, 332], [418, 330], [402, 325], [386, 317]];
 
 /* Zonas para los puntos clicables y las ocupaciones. */
 export const AREA = {
   alezkar: [[690, 246], [742, 230], [800, 226], [846, 236], [870, 262], [872, 300], [846, 336], [818, 368], [806, 410], [774, 434], [714, 446], [684, 430], [674, 380], [672, 318], [678, 272]],
   herdaz: [[676, 214], [716, 202], [748, 192], [784, 194], [790, 224], [742, 230], [690, 246], [678, 236]],
   jahKeved: [[560, 238], [606, 224], [646, 222], [676, 214], [678, 272], [672, 318], [674, 380], [684, 430], [652, 426], [610, 426], [584, 420], [566, 380], [556, 330], [548, 284]],
-  iri: [[204, 266], [214, 232], [234, 204], [258, 182], [284, 156], [304, 134], [322, 132], [332, 146], [326, 168], [304, 192], [296, 226], [290, 250], [262, 270], [236, 276]],
-  marat: [[418, 456], [462, 444], [520, 452], [498, 482], [466, 494], [432, 498], [414, 480]],
+  iri: [[220, 232], [250, 188], [280, 144], [320, 112], [388, 98], [380, 122], [340, 140], [332, 170], [322, 200], [300, 226], [296, 244], [286, 262], [250, 262], [228, 250]],
+  marat: [[424, 456], [462, 444], [524, 446], [500, 484], [456, 506], [420, 500], [416, 478]],
   azir: [[300, 350], [346, 340], [396, 346], [430, 362], [432, 398], [404, 424], [358, 428], [320, 414], [294, 390]],
   llanuras: [[800, 424], [830, 418], [856, 430], [858, 458], [832, 470], [804, 464], [794, 444]],
 };
 const areaPath = (pts, seed) => coast(pts, { seed, depth: 2, amount: 0.06 });
 
+/** Costa del continente ya quebrada (también la usa el mapa de Alezkar, así coinciden). */
+export const SHORE = craggy(OUTLINE, { seed: 'roshar', bite: ([, y]) => (y > 436 ? 1.7 : 1.2) });
+
 /* Costas ya trazadas (se usan para la textura del terreno y para las líneas de costa). */
 const COAST = {
-  roshar: jagged(OUTLINE, { seed: 'roshar', amount: 0.06, detail: 5, bite: 0.6 }),
-  thaylenah: jagged(THAYLENAH, { seed: 'thaylenah', amount: 0.1, detail: 4, bite: 0.55 }),
-  aimia: jagged(AIMIA, { seed: 'aimia', amount: 0.14, detail: 4, bite: 0.55 }),
-  lagopuro: coast(LAGOPURO, { seed: 'lagopuro', depth: 2, amount: 0.12 }),
-  rathalas: coast(circlePts(748, 404, 12, 6, 8, 0.6), { seed: 'rathalas', depth: 2, amount: 0.2 }),
+  roshar: polyPath(SHORE),
+  thaylenah: polyPath(craggy(THAYLENAH, { seed: 'thaylenah', bite: 0.8 })),
+  aimia: polyPath(craggy(AIMIA, { seed: 'aimia', bite: 0.7 })),
+  lagopuro: polyPath(craggy(LAGOPURO, { seed: 'lagopuro', bite: 0.6 })),
+  rathalas: polyPath(craggy([[736, 414], [738, 404], [746, 402], [752, 394], [762, 394], [768, 387], [770, 396], [762, 402], [760, 410], [750, 410], [744, 418]], { seed: 'rathalas', bite: 0.45 })),
 };
 
 /* Las altas tormentas soplan desde el Origen, en el este, hacia el oeste. */
@@ -74,89 +104,160 @@ function storms() {
   return `<g>${out}</g>`;
 }
 
-/* Arco de islas: las Islas Reshi al norte, las de la costa este y las del suroeste. */
+/*
+ * Islas: [x, y, medio largo, medio ancho, giro]. Al norte, el arco de las
+ * Reshi, que sigue por la costa de Herdaz y dobla hacia el sur por el este;
+ * al oeste, las de Iri; al sur, la hilera que une Tukar con Aimia.
+ */
 const ISLANDS = (() => {
-  const r = rng('islas');
-  const spots = [
-    ...[[512, 112], [540, 104], [572, 118], [604, 126], [636, 134], [664, 148], [690, 160], [716, 172], [742, 182], [470, 120], [446, 140], [500, 140], [560, 150], [620, 160], [680, 182], [398, 128], [372, 112]],
-    ...[[880, 222], [902, 240], [928, 262], [946, 300], [930, 410], [936, 440]],
-    ...[[226, 478], [246, 482], [270, 480]],
+  const big = [
+    // Iri
+    [264, 148, 9, 3.5, -0.5], [244, 164, 5, 3, -0.6], [234, 178, 7, 3.5, -0.8], [218, 188, 7, 3, -0.7], [226, 202, 5, 2.6, -0.9], [208, 208, 6, 3, -1],
+    // arco de las Reshi
+    [396, 118, 11, 3.5, -0.2], [420, 111, 8, 3, -0.3], [438, 120, 6, 2.6, 0], [452, 111, 9, 3.6, -0.5], [468, 102, 6, 3, -0.4], [488, 106, 17, 6, -0.4], [512, 99, 13, 3.6, 0.1], [540, 102, 13, 4, 0.2], [526, 114, 8, 3, 0.2],
+    [562, 130, 17, 5, -0.15], [572, 110, 14, 3.4, 0.05], [598, 112, 8, 3.6, 0.5], [620, 122, 13, 4, 0.3], [644, 136, 10, 3.4, 0.3], [660, 166, 14, 5, 0.6], [684, 146, 13, 4, 0.5], [704, 158, 11, 4, 0.4], [690, 168, 7, 3, 0.6],
+    [716, 174, 11, 4, 0.2], [734, 162, 7, 3, 0.4], [736, 180, 5, 9, -0.4], [746, 172, 9, 3, 0.4], [764, 176, 12, 4, 0.3], [770, 194, 11, 4, 0.5], [788, 188, 8, 3, 0.3],
+    [396, 160, 8, 3, -0.2], [414, 168, 9, 3, 0.1], [430, 166, 5, 2.4, 0.4], [470, 174, 6, 2.6, 0.5], [590, 208, 6, 3, -0.2], [618, 206, 7, 3, 0], [668, 188, 7, 3, 0.1], [566, 218, 6, 2.4, -0.5], [522, 250, 7, 2.4, -0.7],
+    // costa de Herdaz y arco del este
+    [814, 203, 22, 5, 0.1], [842, 212, 9, 3.4, 0.4], [864, 208, 6, 3, 0.4], [866, 222, 10, 3.4, 0.6], [884, 222, 8, 3.4, 0.5], [904, 236, 9, 4, 0.7], [902, 254, 7, 3, 0.8], [922, 254, 8, 4.5, 1], [936, 270, 5, 9, -0.2], [922, 276, 4, 8, -0.4],
+    [916, 402, 4, 12, 0.15], [908, 426, 3, 7, 0.2], [912, 444, 4.5, 8, -0.1], [902, 464, 9, 5, 0.3],
+    // sur
+    [810, 550, 11, 2.6, 0], [548, 456, 4, 8, 0.9], [560, 434, 6, 2.6, 0.2], [574, 432, 5, 2.4, -0.2], [528, 474, 4, 2, 0.5],
+    [240, 482, 13, 5, 0.1], [207, 478, 13, 4.5, 0.15], [222, 490, 6, 2.4, 0], [186, 472, 6, 2.6, 0.2], [170, 472, 5, 2.4, 0.4], [156, 464, 7, 3, 0.5], [142, 456, 6, 2.6, 0.4], [128, 448, 5, 2.4, 0.4], [112, 444, 6, 2.4, 0.2],
+    // Aimia
+    [92, 300, 20, 5, -0.65], [116, 284, 6, 3, -0.6], [140, 338, 4, 6, 0.3], [94, 338, 4, 6, 0.2],
   ];
-  return spots.map(([x, y], i) => {
-    const s = 5 + r() * 9;
-    return jagged(circlePts(x, y, s * 1.6, s * 0.7, 7, r() * 0.6), { seed: `isla${i}`, amount: 0.2, detail: 3 });
+  const r = rng('islotes');
+  // islotes y peñascos sueltos alrededor de las islas grandes
+  const small = big.flatMap(([x, y, a]) =>
+    Array.from({ length: r() < 0.55 ? 1 + Math.floor(r() * 2) : 0 }, () => {
+      const t = r() * Math.PI * 2, d = a + 4 + r() * 7;
+      return [x + Math.cos(t) * d, y + Math.sin(t) * d * 0.7, 1.4 + r() * 1.8, 1 + r(), r() * 3];
+    }),
+  );
+  // peñascos pegados a la costa: más al sur, donde la orilla está más rota
+  const skerries = [];
+  for (let i = 0; i < SHORE.length; i += 5) {
+    const [x, y] = SHORE[i];
+    if (r() > (y > 436 ? 0.3 : 0.12)) continue;
+    const t = r() * Math.PI * 2, d = 4 + r() * 5;
+    const p = [x + Math.cos(t) * d, y + Math.sin(t) * d];
+    if (![[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([dx, dy]) => inside(p[0] + dx, p[1] + dy, SHORE))) skerries.push([...p, 1.1 + r() * 1.7, 0.8 + r() * 0.8, r() * 3]);
+  }
+  return [...big, ...small, ...skerries].map(([x, y, a, b, rot], i) => {
+    const pts = circlePts(0, 0, a, b, a > 9 || b > 9 ? 11 : 7).map(([px, py]) => [x + px * Math.cos(rot) - py * Math.sin(rot), y + px * Math.sin(rot) + py * Math.cos(rot)]);
+    return polyPath(craggy(pts, { seed: `isla${i}`, step: 1.2, bite: Math.min(0.55, b * 0.13) }));
   });
 })();
 
+/* Ríos: [grosor, puntos], del nacimiento a la boca. */
+export const RIVERS = [
+  [1.5, [[838, 336], [812, 322], [792, 306], [786, 282], [778, 258], [775, 230]]], // Alezkar, por Kholinar
+  [1.1, [[846, 292], [820, 284], [796, 276], [784, 270]]],
+  [1.1, [[738, 330], [748, 306], [766, 288], [784, 274]]],
+  [1.2, [[826, 420], [800, 414], [780, 424], [754, 422], [742, 416]]], // hacia el Mar de Lanzas
+  [1.1, [[806, 376], [790, 386], [768, 392]]],
+  [1.4, [[736, 336], [718, 360], [702, 382], [690, 404], [676, 426]]], // Alezkar / Jah Keved, al sur
+  [1.4, [[660, 372], [652, 388], [640, 398], [637, 404]]], // Vedenar
+  [1.3, [[690, 330], [706, 300], [700, 272], [690, 244], [680, 206]]], // Alezkar / Jah Keved, al norte
+  [1.3, [[578, 316], [574, 294], [556, 276], [553, 256], [557, 240]]], // Tu Bayla / Jah Keved
+  [1.1, [[596, 420], [606, 402], [604, 386]]],
+  [1.6, [[462, 404], [444, 404], [428, 412], [408, 420]]], // Azir, hasta el golfo
+  [1.2, [[446, 442], [430, 452], [418, 466], [424, 482], [424, 497]]], // Tukar / Marat
+  [1.2, [[288, 372], [268, 384], [262, 398], [249, 410]]], // Alm
+  [1.1, [[262, 306], [240, 312], [228, 330], [226, 352], [231, 376]]], // Shinovar
+  [1, [[206, 300], [214, 322], [226, 338]]],
+  [1, [[322, 318], [336, 296], [346, 274], [350, 260]]], // Babatharnam
+  [1.1, [[846, 470], [812, 480], [778, 484], [756, 499]]], // Tierras Heladas
+  [1, [[792, 500], [770, 516], [744, 527]]],
+];
+
 /*
  * Geografía. Las altas tormentas llegan desde el Origen (este) cargadas de
- * crem y pierden fuerza hacia el oeste: el este es roca pelada, el centro
- * piedra con campos de brotes de roca, y el oeste tiene más tierra y plantas,
- * hasta Shinovar, protegida por las Montañas Brumosas, donde hay pasto y
- * árboles. Al sur, las Tierras Heladas son frías y pálidas; Azir y sus
- * vecinos (Makabak) son tierras cálidas y secas.
+ * crem y pierden fuerza hacia el oeste. Los colores siguen la idea del mapa
+ * del libro: verde profundo en Shinovar, praderas en torno al Lagopuro,
+ * naranja en Makabak, oliva y ocre en los reinos vorin, y tonos pálidos y
+ * fríos en las Tierras Heladas y Thaylenah.
  */
 const ZONES = [
-  // oeste: más vida cuanto más lejos del Origen
-  { name: 'Iri', pts: AREA.iri, color: '#56603e', tex: 'grass' },
-  { name: 'Rira', pts: [[316, 146], [440, 168], [444, 214], [300, 232], [298, 184]], color: '#5b6247', tex: 'grass' },
-  { name: 'Costa del Mar Reshi', pts: [[294, 238], [546, 232], [552, 290], [500, 302], [420, 300], [330, 304], [286, 292]], color: '#4f6a42', tex: 'grass' },
-  { name: 'Makabak', pts: [[262, 300], [420, 316], [446, 356], [432, 424], [380, 452], [300, 452], [262, 420], [258, 340]], color: '#7c6644', tex: 'sand' },
-  { name: 'Liafor y Steen', pts: [[204, 428], [262, 424], [300, 448], [298, 472], [214, 470]], color: '#5d6b42', tex: 'grass' },
-  { name: 'Tukar y Emul', pts: [[334, 446], [430, 420], [470, 440], [452, 502], [334, 502]], color: '#7e5b3d', tex: 'sand' },
-  { name: 'Marat', pts: AREA.marat, color: '#6f6a44', tex: 'grass' },
-  { name: 'Shinovar', pts: [[192, 300], [200, 262], [224, 258], [236, 282], [244, 322], [254, 362], [258, 404], [238, 432], [212, 442], [194, 404]], color: '#3c6c31', tex: 'forest' },
-  // centro y este: piedra
-  { name: 'Tu Bayla y Bavland', pts: [[476, 300], [560, 282], [580, 420], [522, 444], [470, 420]], color: '#625a40', tex: 'rock' },
-  { name: 'Jah Keved', pts: AREA.jahKeved, color: '#5f5844', tex: 'rock' },
-  { name: 'Herdaz', pts: AREA.herdaz, color: '#5a5448', tex: 'rock' },
-  { name: 'Alezkar', pts: AREA.alezkar, color: '#615645', tex: 'rock' },
-  { name: 'Colinas Irreclamadas', pts: [[818, 228], [892, 258], [908, 330], [884, 420], [832, 414], [810, 330]], color: '#54504a', tex: 'rock' },
-  { name: 'Costa del Origen', pts: [[884, 196], [970, 196], [970, 570], [856, 548], [892, 446], [908, 330]], color: '#4a4947', tex: 'rock' },
-  { name: 'Llanuras Quebradas', pts: [[792, 416], [834, 408], [864, 428], [866, 462], [834, 476], [800, 470], [786, 446]], color: '#75684e', tex: 'plateau' },
+  // oeste
+  { name: 'Iri', pts: AREA.iri, color: '#4f6d48', tex: 'grass' },
+  { name: 'Rira', pts: [[316, 160], [452, 164], [452, 232], [300, 244], [298, 184]], color: '#56734a', tex: 'grass' },
+  { name: 'Babatharnam y Marabethia', pts: [[286, 238], [546, 232], [552, 290], [520, 350], [380, 346], [330, 312], [286, 296]], color: '#55793f', tex: 'grass' },
+  { name: 'Makabak', pts: [[300, 336], [360, 344], [446, 356], [560, 400], [556, 440], [500, 500], [250, 506], [262, 420], [268, 380]], color: '#98653c', tex: 'sand' },
+  { name: 'Alm y Yezier', pts: [[240, 376], [290, 366], [310, 400], [300, 424], [240, 430]], color: '#92804a', tex: 'sand' },
+  { name: 'Liafor y Steen', pts: [[196, 424], [262, 422], [330, 430], [320, 462], [200, 462]], color: '#8f6d43', tex: 'sand' },
+  { name: 'Tukar y Marat', pts: [[250, 474], [400, 452], [500, 440], [500, 506], [250, 506]], color: '#925a3b', tex: 'sand' },
+  { name: 'Triax', pts: [[500, 396], [612, 398], [612, 432], [540, 436]], color: '#8a7748', tex: 'rock' },
+  { name: 'Shinovar', pts: [[190, 262], [224, 262], [244, 286], [256, 322], [254, 372], [244, 400], [200, 404], [190, 340]], color: '#2f6a2c', tex: 'forest' },
+  // centro y este
+  { name: 'Tu Bayla', pts: [[498, 270], [556, 246], [566, 330], [556, 384], [480, 366], [494, 330]], color: '#5f7d42', tex: 'grass' },
+  { name: 'Jah Keved', pts: AREA.jahKeved, color: '#6a713f', tex: 'rock' },
+  { name: 'Herdaz', pts: AREA.herdaz, color: '#66733f', tex: 'rock' },
+  { name: 'Alezkar', pts: AREA.alezkar, color: '#857648', tex: 'rock' },
+  { name: 'Norte de Alezkar', pts: [[784, 196], [900, 226], [900, 300], [846, 300], [800, 262]], color: '#8b7b4d', tex: 'rock' },
+  { name: 'Colinas Irreclamadas', pts: [[858, 290], [908, 296], [906, 350], [886, 440], [832, 414], [820, 372]], color: '#6b6250', tex: 'rock' },
+  { name: 'Costa del Origen', pts: [[904, 230], [970, 230], [970, 480], [890, 480], [896, 400], [908, 340]], color: '#8f6d48', tex: 'rock' },
+  { name: 'Llanuras Quebradas', pts: [[792, 416], [834, 408], [864, 428], [866, 462], [834, 476], [800, 470], [786, 446]], color: '#7d6e4f', tex: 'plateau' },
   // sur
-  { name: 'Tierras Heladas', pts: [[556, 470], [600, 452], [700, 466], [800, 468], [884, 486], [864, 552], [700, 520], [556, 494]], color: '#717c80', tex: 'ice' },
-  { name: 'Thaylenah', pts: THAYLENAH, color: '#5c5a4f', tex: 'rock' },
-  { name: 'Aimia', pts: AIMIA, color: '#4f4541', tex: 'rock' },
-  { name: 'Islas Reshi', pts: [[350, 90], [770, 140], [770, 200], [350, 152]], color: '#4b6e44', tex: 'grass' },
+  { name: 'Tierras Heladas', pts: [[640, 446], [700, 454], [790, 470], [884, 462], [890, 500], [820, 560], [690, 560], [660, 500]], color: '#7f8f6c', tex: 'ice' },
+  { name: 'Península de Kharbranth', pts: [[556, 436], [650, 436], [690, 470], [690, 508], [560, 500]], color: '#75807a', tex: 'ice' },
+  { name: 'Thaylenah', pts: [[526, 494], [620, 498], [720, 540], [710, 566], [600, 566], [530, 530]], color: '#6e7a78', tex: 'rock' },
+  { name: 'Aimia', pts: [[40, 270], [166, 270], [166, 440], [40, 440]], color: '#566c66', tex: 'rock' },
+  { name: 'Islas Reshi', pts: [[386, 90], [800, 90], [800, 200], [380, 180]], color: '#4a7a3c', tex: 'grass' },
+  { name: 'Islas de Iri', pts: [[196, 140], [280, 132], [238, 214], [196, 218]], color: '#4a7040', tex: 'grass' },
   // montañas
-  { name: 'Montañas Brumosas', pts: [[224, 206], [248, 204], [254, 290], [268, 366], [250, 374], [232, 302], [220, 240]], color: '#6b6c62', tex: 'mountain' },
-  { name: 'Montañas de Urithiru', pts: [[396, 352], [512, 362], [516, 394], [400, 386]], color: '#76736d', tex: 'mountain' },
-  { name: 'Picos Comecuernos', pts: [[654, 290], [678, 290], [682, 394], [654, 394]], color: '#74716b', tex: 'mountain' },
+  { name: 'Costa montañosa de Shinovar', pts: [[186, 226], [204, 222], [202, 270], [194, 320], [206, 384], [196, 392], [160, 330], [162, 270]], color: '#66695c', tex: 'mountain' },
+  { name: 'Montañas Brumosas', pts: [[226, 240], [262, 250], [296, 300], [300, 372], [262, 398], [250, 380], [258, 330], [240, 286]], color: '#6b6c62', tex: 'mountain' },
+  { name: 'Montañas del norte de Azir', pts: [[284, 288], [330, 304], [380, 330], [440, 344], [440, 366], [370, 356], [296, 330]], color: '#6f6b5c', tex: 'mountain' },
+  { name: 'Montañas de Urithiru', pts: [[400, 344], [512, 356], [600, 366], [606, 400], [510, 400], [480, 440], [440, 436], [440, 390], [400, 370]], color: '#76736d', tex: 'mountain' },
+  { name: 'Picos Comecuernos', pts: [[650, 268], [678, 268], [674, 384], [640, 384]], color: '#74716b', tex: 'mountain' },
 ];
 
 const SEA = {
-  deep: '#0a2135',
-  shelf: '#1b5a76',
+  deep: '#0b2a4a',
+  shelf: '#2a8fb0',
   zones: [
-    { name: 'Mar Reshi, cálido y poco profundo', pts: [[300, 90], [790, 140], [790, 236], [296, 250]], color: '#17616f' },
-    { name: 'Mar de Tarat', pts: [[530, 420], [690, 420], [690, 470], [530, 470]], color: '#195468' },
+    { name: 'Mar Reshi, cálido y poco profundo', pts: [[310, 116], [500, 106], [700, 160], [800, 196], [700, 214], [520, 268], [300, 262]], color: '#1b7690' },
+    { name: 'Bahía de Aimia', pts: [[70, 310], [150, 300], [150, 390], [80, 380]], color: '#1f7f92' },
+    { name: 'Mar de Tarat y estrecho', pts: [[520, 420], [690, 415], [760, 500], [710, 540], [540, 510]], color: '#1c6f8e' },
+    { name: 'Golfo de Tashikk', pts: [[200, 440], [400, 430], [380, 470], [200, 490]], color: '#1c6f8e' },
+    { name: 'Costa este', pts: [[800, 200], [900, 220], [950, 290], [930, 380], [900, 480], [890, 300]], color: '#1c6f8e' },
   ],
 };
 
-const BASE = { color: '#5c5245', tex: 'rock' };
+const BASE = { color: '#6b6244', tex: 'rock' };
 
 /* Relieve: cordilleras (chain) y macizos o colinas (blob). height 1 = montaña alta. */
-const RELIEF = [
-  { chain: [[236, 210], [234, 250], [238, 290], [246, 330], [258, 368]], width: 24, height: 1.1 }, // Montañas Brumosas
-  { chain: [[282, 156], [272, 190]], width: 16, height: 0.8 }, // montes de Iri
-  { chain: [[400, 368], [440, 360], [476, 366], [508, 380]], width: 26, height: 1.25 }, // montañas de Urithiru
-  { chain: [[664, 296], [666, 330], [662, 360], [668, 388]], width: 20, height: 1 }, // Picos Comecuernos
-  { blob: [842, 380, 30, 60], height: 0.7 }, // Colinas Irreclamadas, al sur
-  { blob: [826, 300, 34, 44], height: 0.35 },
-  { blob: [760, 472, 62, 18], height: 0.25 }, // Tierras Heladas
-  { blob: [620, 528, 46, 12], height: 0.55 }, // Thaylenah
-  { blob: [104, 384, 26, 40], height: 0.45 }, // Aimia
-  { blob: [570, 300, 50, 40], height: 0.22 }, // colinas de Jah Keved
+export const RELIEF = [
+  { chain: [[196, 232], [180, 262], [176, 300], [184, 338], [198, 376]], width: 24, height: 0.95 }, // costa de Shinovar
+  { chain: [[236, 254], [260, 284], [276, 320], [276, 356], [264, 390]], width: 42, height: 1.2 }, // Montañas Brumosas
+  { chain: [[290, 300], [328, 322], [368, 338], [410, 350]], width: 28, height: 0.95 }, // norte de Azir
+  { chain: [[304, 142], [282, 172], [266, 196]], width: 24, height: 0.85 }, // Iri
+  { chain: [[344, 200], [380, 194], [418, 192]], width: 14, height: 0.6 }, // Rira
+  { chain: [[418, 356], [456, 368], [500, 378], [546, 382], [592, 384]], width: 36, height: 1.2 }, // Urithiru y hacia el este
+  { chain: [[458, 398], [456, 430]], width: 28, height: 0.85 }, // al sur de Urithiru
+  { chain: [[664, 276], [662, 310], [656, 346], [648, 376]], width: 26, height: 1.1 }, // Picos Comecuernos
+  { chain: [[692, 336], [730, 328], [774, 338]], width: 26, height: 0.85 }, // Montañas del Hacedor de Soles
+  { chain: [[888, 304], [868, 340], [844, 376], [838, 404]], width: 48, height: 0.95 }, // Colinas Irreclamadas
+  { chain: [[896, 340], [880, 386], [870, 424]], width: 34, height: 0.8 },
+  { chain: [[866, 440], [846, 480]], width: 30, height: 0.5 },
+  { chain: [[590, 528], [626, 534], [664, 540]], width: 22, height: 0.85 }, // Thaylenah
+  { chain: [[62, 350], [82, 396], [112, 408], [142, 404]], width: 20, height: 0.6 }, // Aimia
+  { blob: [610, 480, 30, 12], height: 0.35 }, // península de Kharbranth
+  { blob: [760, 480, 70, 22], height: 0.25 }, // Tierras Heladas
+  { blob: [600, 300, 40, 40], height: 0.22 }, // Jah Keved
+  { blob: [800, 260, 50, 26], height: 0.22 }, // norte de Alezkar
+  { blob: [400, 476, 60, 12], height: 0.25 }, // Tukar
 ];
 
 /**
  * Terreno de Roshar para un mapa que muestra una parte del mundo (Alezkar,
  * por ejemplo): `T` pasa un punto del mapa de Roshar al otro mapa.
  */
-export function rosharGround(key, T, land, { lakes = [], islands = [], relief = [] } = {}) {
+export function rosharGround(key, T, land, { lakes = [], islands = [], relief = [], snow = 1 } = {}) {
   const move = (z) => ({ ...z, pts: z.pts.map(T) });
-  return ground({ key, seed: 'roshar-terreno', land, base: BASE, zones: ZONES.map(move), sea: { ...SEA, zones: SEA.zones.map(move) }, lakes, islands, relief });
+  return ground({ key, seed: 'roshar-terreno', land, base: BASE, zones: ZONES.map(move), sea: { ...SEA, zones: SEA.zones.map(move) }, lakes, islands, relief, snow });
 }
 
 const TERRAIN = {
@@ -169,7 +270,7 @@ const TERRAIN = {
   relief: RELIEF,
   lakes: [
     { d: COAST.lagopuro, color: '#3a9a9a' },
-    { d: COAST.rathalas, color: '#2b6878' },
+    { d: COAST.rathalas, color: '#2b7f9c' },
   ],
 };
 // Se pinta de antemano, en un momento libre, para que el mapa ya esté listo al entrar.
@@ -184,7 +285,7 @@ function terrainLayer() {
  * en tramos rectos, como en el mapa oficial. Las más importantes (entre
  * reinos grandes) son un poco más marcadas.
  */
-const BORDERS = [
+export const BORDERS = [
   // reinos grandes
   { major: true, pts: [[548, 284], [556, 330], [566, 380], [584, 420]] }, // Tu Bayla / Jah Keved
   { major: true, pts: [[678, 214], [678, 272], [672, 318], [674, 380], [684, 430]] }, // Jah Keved / Alezkar
@@ -217,8 +318,17 @@ function borders() {
   }).join('');
 }
 
+function rivers() {
+  return RIVERS.map(([w, pts], i) => `<path class="river-thin" style="stroke-width:${w}" d="${trail(pts, { seed: `rio${i}`, depth: 3, amount: 0.12 })}"/>`).join('');
+}
+
+/** Recorta a la costa del continente (zonas ocupadas, fronteras). */
+const onLand = (body) => `<g clip-path="url(#roshar-tierra)">${body}</g>`;
+
 function occupation(zones) {
-  return zones.map((z) => `<path class="occupied-zone" d="${areaPath(AREA[z], `oc-${z}`)}"/>`).join('');
+  if (!zones.length) return '';
+  const shapes = zones.map((z) => `<path class="occupied-zone" d="${areaPath(AREA[z], `oc-${z}`)}"/>`).join('');
+  return onLand(shapes);
 }
 
 function art({ occupied = [] } = {}) {
@@ -230,8 +340,10 @@ function art({ occupied = [] } = {}) {
     ISLANDS.map((d) => `<path class="land-edge" d="${d}"/>`).join(''),
     `<path class="water-edge" d="${COAST.lagopuro}"/>`,
     `<path class="water-edge" d="${COAST.rathalas}"/>`,
+    `<clipPath id="roshar-tierra"><path d="${COAST.roshar}"/></clipPath>`,
+    rivers(),
     occupation(occupied),
-    borders(),
+    onLand(borders()),
 
     // (el relieve va pintado en el terreno: ver RELIEF)
 
@@ -241,28 +353,28 @@ function art({ occupied = [] } = {}) {
     seaLabel(800, 128, 'Océano de Aguavapor', { size: 13, rotate: 20 }),
     label(968, 330, 'Océano de los Orígenes', { cls: 'lbl lbl-alert', size: 12, rotate: 90 }),
     seaLabel(36, 300, 'Océano Interminable', { size: 13, rotate: -90 }),
-    seaLabel(180, 400, 'Mar Aimiano', { size: 11, rotate: 64 }),
+    seaLabel(150, 330, 'Mar Aimiano', { size: 10, rotate: 66 }),
     seaLabel(560, 140, 'Islas Reshi', { size: 12 }),
     seaLabel(456, 236, 'Mar Reshi', { size: 11 }),
-    seaLabel(436, 310, 'Lagopuro', { size: 9 }),
-    seaLabel(612, 447, 'Mar de Tarat', { size: 9 }),
-    seaLabel(705, 512, 'Estrecho de Longbrow', { size: 8 }),
+    seaLabel(438, 316, 'Lagopuro', { size: 12, spacing: 2 }),
+    seaLabel(584, 438, 'Mar de Tarat', { size: 8 }),
+    seaLabel(668, 513, 'Estrecho de Longbrow', { size: 7, rotate: 12 }),
 
     // naciones y regiones
-    regionLabel(100, 384, 'Aimia', { size: 11 }),
+    regionLabel(106, 410, 'Aimia', { size: 10 }),
     regionLabel(220, 330, 'Shinovar', { size: 11, rotate: -80 }),
-    label(250, 300, 'Montañas Brumosas', { cls: 'lbl lbl-small', size: 8, rotate: 74 }),
+    label(264, 316, 'Montañas Brumosas', { cls: 'lbl lbl-small', size: 8, rotate: 74 }),
     regionLabel(262, 226, 'Iri', { size: 12 }),
-    regionLabel(364, 200, 'Rira', { size: 11 }),
+    regionLabel(384, 200, 'Rira', { size: 10 }),
     regionLabel(344, 282, 'Babatharnam', { size: 9, spacing: 2 }),
-    regionLabel(436, 282, 'Marabethia', { size: 8, spacing: 2 }),
-    regionLabel(420, 338, 'Yulay', { size: 8 }),
+    regionLabel(438, 287, 'Marabethia', { size: 7, spacing: 2 }),
+    regionLabel(424, 346, 'Yulay', { size: 8 }),
     regionLabel(318, 354, 'Desh', { size: 8 }),
     regionLabel(300, 384, 'Yezier', { size: 7 }),
     regionLabel(268, 402, 'Alm', { size: 7 }),
     regionLabel(266, 438, 'Liafor', { size: 7 }),
-    regionLabel(232, 449, 'Steen', { size: 7 }),
-    regionLabel(332, 442, 'Tashikk', { size: 8 }),
+    regionLabel(228, 442, 'Steen', { size: 7 }),
+    regionLabel(328, 438, 'Tashikk', { size: 8 }),
     regionLabel(380, 481, 'Tukar', { size: 9 }),
     regionLabel(418, 424, 'Emul', { size: 9 }),
     regionLabel(456, 474, 'Marat', { size: 9 }),
@@ -288,23 +400,25 @@ function art({ occupied = [] } = {}) {
     townDot(443, 372, 'Zawfix', { size: 8, dy: 11 }),
     townDot(377, 415, 'Azimir', { size: 8, dy: 11 }),
     townDot(340, 430, 'Yeddaw', { size: 7, dy: -6 }),
-    townDot(361, 454, 'Sesemalex Dar', { size: 7, dy: 10 }),
+    townDot(362, 462, 'Sesemalex Dar', { size: 7, dy: 10 }),
     townDot(524, 279, 'Ru Parat', { size: 8, dy: 11 }),
     townDot(592, 302, 'Elanar', { size: 8, dy: 11 }),
     townDot(643, 334, 'Valath', { size: 8, dy: 11 }),
     townDot(592, 392, 'Silnasen', { size: 8, dy: 11 }),
-    townDot(626, 418, 'Vedenar', { size: 8, dy: -6 }),
-    townDot(656, 418, 'Dumadari', { size: 7, dy: 10 }),
+    townDot(624, 416, 'Vedenar', { size: 8, dy: -6 }),
+    townDot(660, 415, 'Dumadari', { size: 7, dy: -5 }),
     townDot(678, 447, 'Karanak', { size: 7, dy: 10 }),
-    townDot(677, 219, 'Northgrip', { size: 7, dy: 10 }),
+    townDot(661, 224, 'Northgrip', { size: 7, dy: 10 }),
     townDot(757, 280, 'Revolar', { size: 8, dy: 11 }),
     townDot(788, 314, 'Kholinar', { size: 9, dy: -6 }),
     townDot(831, 321, 'Shulin', { size: 7, dy: 10 }),
     townDot(862, 266, 'Varikev', { size: 7, dy: 10 }),
     townDot(774, 380, 'Rathalas', { size: 8, dy: 11 }),
-    townDot(899, 390, 'Sombra del Alba', { size: 7, dy: -6, anchor: 'end' }),
-    townDot(898, 466, 'Nueva Natanan', { size: 7, dy: 23, anchor: 'end' }),
-    townDot(627, 518, 'Klna', { size: 7, dy: -6 }),
+    townDot(882, 392, 'Sombra del Alba', { size: 7, dy: -6, anchor: 'end' }),
+    townDot(902, 464, 'Nueva Natanan', { size: 7, dy: 14 }),
+    townDot(630, 511, 'Klna', { size: 7, dy: 10 }),
+    townDot(238, 483, 'Icewater', { size: 7, dy: 13 }),
+    townDot(768, 232, 'Mourn\'s Vault', { size: 7, dy: 10 }),
 
     compass(70, 120, 30),
     cartouche(140, 560, 'Roshar', 'Guiado por el mapa de Juramentada'),
@@ -317,8 +431,8 @@ const HOTSPOTS = [
   { place: 'llanuras-quebradas', x: 826, y: 444, area: areaPath(AREA.llanuras, 'a-llanuras') },
   { place: 'azir', x: 392, y: 380, area: areaPath(AREA.azir, 'a-azir'), labelPos: 'above' },
   { place: 'urithiru', x: 462, y: 395, labelPos: 'right' },
-  { place: 'kharbranth', x: 582, y: 468 },
-  { place: 'ciudad-thaylen', x: 579, y: 518, labelPos: 'left' },
+  { place: 'kharbranth', x: 580, y: 467 },
+  { place: 'ciudad-thaylen', x: 598, y: 526, labelPos: 'left' },
 ];
 
 const base = { width: 1000, height: 640, maxZoom: 6, theme: THEMES.rosharTerrain, hotspots: HOTSPOTS };

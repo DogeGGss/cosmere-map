@@ -346,6 +346,16 @@ export function frame(W, H) {
   return `<g class="mapframe"><rect x="10" y="10" width="${W - 20}" height="${H - 20}"/><rect class="thin" x="17" y="17" width="${W - 34}" height="${H - 34}"/></g>`;
 }
 
+/** ¿El punto está adentro del polígono? */
+export function inside(x, y, poly) {
+  let r = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) r = !r;
+  }
+  return r;
+}
+
 /** ¿El punto está a menos de `d` de una línea quebrada? (para no poner casas sobre calles o canales) */
 export function nearPath(x, y, pts, d) {
   for (let i = 0; i < pts.length - 1; i++) {
@@ -362,4 +372,42 @@ export function mesa(d, h) {
   let side = '';
   for (let k = h; k > 0; k -= 3) side += `<path class="mesa-side" d="${d}" transform="translate(0 ${fmt(k)})"/>`;
   return `<g class="mesa"><path class="mesa-shadow" d="${d}" transform="translate(${fmt(h * 0.7)} ${fmt(h * 1.35)})"/>${side}<path class="mesa-top" d="${d}"/></g>`;
+}
+
+/**
+ * Puntos de una costa recortada: recorre el contorno a pasos cortos y lo corre
+ * hacia adentro y hacia afuera con ruido de varios tamaños (cabos, caletas y
+ * dientes) más algunas entradas angostas. `points` da la forma general y
+ * `bite`, cuánto se quiebra (un número, o una función del punto si cambia de un
+ * lugar a otro). Para dibujarla: `polyPath`.
+ */
+export function craggy(points, { seed = 'costa', step = 1.7, bite = 1 } = {}) {
+  const r = rng(`${seed}:c`);
+  const n = points.length;
+  const area = points.reduce((s, [x, y], i) => s + x * points[(i + 1) % n][1] - points[(i + 1) % n][0] * y, 0);
+  const inward = area > 0 ? 1 : -1;
+  const base = [];
+  points.forEach(([ax, ay], i) => {
+    const [bx, by] = points[(i + 1) % n];
+    const k = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / step));
+    for (let s = 0; s < k; s++) base.push([ax + ((bx - ax) * s) / k, ay + ((by - ay) * s) / k]);
+  });
+  const m = base.length;
+  // ruido en [-1, 1] a lo largo de la costa, que cierra sin costura
+  const wave = (size) => {
+    const cells = Math.max(3, Math.round((m * step) / size));
+    const v = Array.from({ length: cells }, () => r() * 2 - 1);
+    return (i) => {
+      const t = (i / m) * cells, c = Math.floor(t), u = t - c, w = u * u * (3 - 2 * u);
+      return v[c % cells] * (1 - w) + v[(c + 1) % cells] * w;
+    };
+  };
+  const capes = wave(13), coves = wave(5.5), teeth = wave(2.4), inlets = wave(7);
+  const biteAt = typeof bite === 'function' ? bite : () => bite;
+  return base.map(([x, y], i) => {
+    const [px, py] = base[(i - 3 + m) % m], [qx, qy] = base[(i + 3) % m];
+    const len = Math.hypot(qx - px, qy - py) || 1;
+    const d = (1.7 * capes(i) + 1.3 * coves(i) + 0.8 * teeth(i) + Math.max(0, inlets(i) - 0.45) * 7) * biteAt([x, y]) * inward;
+    return [x - ((qy - py) / len) * d, y + ((qx - px) / len) * d];
+  });
 }

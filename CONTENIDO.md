@@ -103,6 +103,7 @@ El nombre va debajo del punto; con `labelPos` puede ir arriba (`'above'`), a la 
 | `scatter`, `speckle` | Edificios, ceniza, vegetación |
 | `mesa` | Bloque de roca con la cima plana y paredes (las terrazas de Nueva Seran, los riscos de Fadrex); sus colores son `mesa-top`, `mesa-side` y `mesa-edge` en el tema |
 | `nearPath` | Dice si un punto está cerca de una línea, para no poner casas sobre calles o canales |
+| `inside` | Dice si un punto está adentro de un polígono |
 | `label`, `regionLabel`, `seaLabel`, `townDot` | Textos y pueblos |
 | `compass`, `cartouche`, `frame`, `graticule` | Rosa de los vientos, título, marco, retícula |
 | `crescent` | Formas de media luna (las cuchillas de viento) |
@@ -135,6 +136,10 @@ const ZONES = [
 - Costas: `jagged(puntos, { detail, bite })` las dibuja a pluma, en tramos
   rectos y cortos con quiebres, como el mapa oficial. `detail` es el largo de
   cada tramo y `bite`, cuánto se quiebra.
+- Costas muy recortadas (la del continente de Roshar): `craggy(puntos, { bite })`
+  recorre el contorno a pasos cortos y le suma cabos, caletas y entradas
+  angostas. Devuelve puntos; se dibujan con `polyPath`. `bite` puede ser una
+  función del punto, para que una costa sea más bravía que otra.
 - Fronteras: dos trazos con el mismo camino, `border-under` (sombra) y
   `border` (punto y raya); con la clase `major` se marcan más.
 - Las zonas se funden en los bordes, así que alcanza con un polígono

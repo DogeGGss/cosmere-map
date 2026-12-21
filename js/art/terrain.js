@@ -67,12 +67,14 @@ function canvas(w, h) {
   c.height = h;
   return c;
 }
+// aparte y no dentro de la zona: quien copia una zona para otro mapa no tiene que llevarse el contorno viejo
+const roughShapes = new WeakMap();
 /** Contorno de una zona: los polígonos se vuelven irregulares para que no se vean rectas. */
 function shape(z) {
   if (z.d) return new Path2D(z.d);
-  if (!z._rough) z._rough = roughen(z.pts, { seed: `zona:${z.pts[0]}`, depth: 4, amount: 0.24 });
+  if (!roughShapes.has(z)) roughShapes.set(z, roughen(z.pts, { seed: `zona:${z.pts[0]}`, depth: 4, amount: 0.24 }));
   const p = new Path2D();
-  z._rough.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+  roughShapes.get(z).forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
   p.closePath();
   return p;
 }
@@ -397,7 +399,8 @@ async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terr
         if (heights) {
           const e = elevation(x, y);
           if (e > 0.0005) {
-            const lit = (e - elevation(x - 1.4 * rk, y - 1.4 * rk)) * 7;
+            // al pie de la ladera la sombra se apaga de a poco (si no, termina en un escalón)
+            const lit = (e - elevation(x - 1.4 * rk, y - 1.4 * rk)) * 7 * smoothstep(0, 0.09, e);
             f *= 1 + Math.max(-0.62, Math.min(0.5, lit)) + (e - 0.3) * 0.1;
             tint += smoothstep(0.85, 1.25, e) * 0.5 * snow;
           }

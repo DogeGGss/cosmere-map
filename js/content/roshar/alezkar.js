@@ -1,5 +1,5 @@
 import { THEMES } from '../themes.js';
-import { OUTLINE, AREA, rosharGround } from './roshar.js';
+import { SHORE, AREA, rosharGround } from './roshar.js';
 import {
   coast, jagged, trail, crescent, landmass, regionLabel, seaLabel, label, townDot, mountainChain, mountains, hills,
   graticule, compass, cartouche, frame,
@@ -62,11 +62,11 @@ function blades() {
 }
 
 function art({ divided = false, occupied = false } = {}) {
-  const land = jagged(OUTLINE.map(W), { seed: 'alez-costa', amount: 0.03, detail: 7, bite: 0.55 });
+  const land = jagged(SHORE.map(W), { seed: 'alez-costa', amount: 0.05, detail: 3, bite: 0.4 });
   const spears = jagged(SEA_OF_SPEARS.map(O), { seed: 'lanzas', amount: 0.1, detail: 5, bite: 0.4 });
   const alezkar = coast(AREA.alezkar.map(W), { seed: 'alez-zona', depth: 2, amount: 0.04 });
   return [
-    rosharGround('alezkar', W, [land], { lakes: [{ d: spears, color: '#2b6878' }], relief: RELIEF }),
+    rosharGround('alezkar', W, [land], { lakes: [{ d: spears, color: '#2b7f9c' }], relief: RELIEF }),
     graticule(1000, 640),
     landmass(land, 'land-edge'),
     `<path class="water-edge" d="${spears}"/>`,
