@@ -106,9 +106,9 @@ async function buildCosmos(progress) {
   await view.init((p) => progress(0.3 + p * 0.2));
   cosmosStale = false;
   await view.setUniverse(cosmosUniverse(), (p) => progress(0.5 + p * 0.3));
+  if (state.mode === 'map') view.setVisible(false, true);
   await view.start();
   progress(1);
-  if (state.mode === 'map') view.setVisible(false);
   cosmos = view;
 }
 
@@ -317,10 +317,19 @@ async function start() {
   if (onMap) warmUpCosmos();
 }
 
-/** Deja lista la vista espacial mientras se mira un mapa, sin competirle al mapa. */
+/**
+ * Deja lista la vista espacial mientras se mira un mapa. Espera a que la placa
+ * de video termine con el mapa y a un momento de calma: si no, los dos trabajos
+ * se pisan y la página se traba unos segundos.
+ */
 async function warmUpCosmos() {
-  do await sleep(800);
-  while (document.querySelector('.scene-loading, .terrain.painting'));
+  let touched = 0;
+  const touch = () => (touched = performance.now());
+  const events = ['pointermove', 'pointerdown', 'wheel', 'keydown', 'hashchange'];
+  for (const e of events) window.addEventListener(e, touch, { passive: true });
+  await sleep(6000);
+  while (!cosmosLoading && (document.hidden || performance.now() - touched < 1500 || document.querySelector('.scene-loading, .terrain.painting'))) await sleep(500);
+  for (const e of events) window.removeEventListener(e, touch);
   ensureCosmos().catch((err) => console.error(err)); // si falla, se vuelve a intentar al ir al espacio
 }
 

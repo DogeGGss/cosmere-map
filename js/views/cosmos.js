@@ -728,12 +728,13 @@ export class CosmosView {
     return this.systems.has(id) || !!this.bodies.get(id)?.data.clickable;
   }
 
-  setVisible(v) {
+  /** `now`: se apaga ya, sin esperar a que termine de desvanecerse. */
+  setVisible(v, now = false) {
     this.visible = v;
     this.canvas.classList.toggle('hidden', !v);
     this.labelsEl.classList.toggle('hidden', !v);
     clearTimeout(this.hideTimer);
-    if (v) this.active = true;
+    if (v || now) this.active = v;
     else this.hideTimer = setTimeout(() => !this.visible && (this.active = false), 1100);
   }
 

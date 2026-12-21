@@ -28,7 +28,7 @@
  * de respaldo: si falta una imagen, o si en local cambió el dibujo.
  */
 import { rng } from './random.js';
-import { roughen } from './svg.js';
+import { roughen, trimmed } from './svg.js';
 import BAKED from './baked.js';
 
 const TEX = ['rock', 'grass', 'forest', 'sand', 'ice', 'mountain', 'plateau', 'fields'];
@@ -172,7 +172,7 @@ function reveal(im, url) {
 /** Tierra lisa (por si la textura todavía se está pintando) y, encima, el terreno. */
 export function ground(opts) {
   const { width: W = 1000, height: H = 640 } = opts;
-  const flat = opts.land.map((d) => `<path class="land-plain" d="${d}"/>`).join('');
+  const flat = opts.land.map((d) => `<path class="land-plain" d="${trimmed(d, { width: W, height: H })}"/>`).join('');
   // la tierra lisa no pasa del cuadro: afuera no hay textura
   return `<svg x="0" y="0" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" overflow="hidden">${flat}</svg>` + terrain(opts);
 }

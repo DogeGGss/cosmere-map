@@ -112,6 +112,60 @@ export function polyPath(points) {
   return `M${points.map((p) => `${fmt(p[0])},${fmt(p[1])}`).join(' L')}Z`;
 }
 
+/**
+ * Aligera una silueta cerrada de tramos rectos (las de `jagged`): recorta lo que
+ * cae lejos del cuadro y saca los puntos que no se distinguen a simple vista.
+ * Para los mapas que muestran de cerca una parte de una costa enorme.
+ */
+export function trimmed(d, { width = 1000, height = 640 } = {}) {
+  const key = `${width},${height},${d}`;
+  if (!trims.has(key)) trims.set(key, trim(d, width, height));
+  return trims.get(key);
+}
+const trims = new Map(); // la misma costa se pide varias veces por mapa
+function trim(d, width, height, margin = 80, tolerance = 0.12) {
+  if (!/^M[^MA-Ya-y]*Z$/.test(d.replace(/L/g, ' '))) return d; // con curvas o varias partes, queda como está
+  let pts = d.slice(1, -1).split(/\s*L\s*/).map((p) => p.trim().split(/[\s,]+/).map(Number));
+  // recorte contra cada lado del cuadro, agrandado por el margen (Sutherland-Hodgman)
+  for (const [axis, limit, sign] of [[0, -margin, 1], [0, width + margin, -1], [1, -margin, 1], [1, height + margin, -1]]) {
+    const depth = (p) => (p[axis] - limit) * sign;
+    const out = [];
+    pts.forEach((b, i) => {
+      const a = pts[(i || pts.length) - 1];
+      const da = depth(a), db = depth(b);
+      if (da < 0 !== db < 0) {
+        const t = da / (da - db);
+        out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+      }
+      if (db >= 0) out.push(b);
+    });
+    pts = out;
+    if (!pts.length) return '';
+  }
+  // simplificado: sólo quedan los puntos que se apartan de la recta entre sus vecinos (Douglas-Peucker)
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [i, j] = stack.pop();
+    const [ax, ay] = pts[i];
+    const dx = pts[j][0] - ax, dy = pts[j][1] - ay;
+    const len2 = dx * dx + dy * dy;
+    let far = tolerance, at = -1;
+    for (let k = i + 1; k < j; k++) {
+      const px = pts[k][0] - ax, py = pts[k][1] - ay;
+      const t = len2 ? Math.max(0, Math.min(1, (px * dx + py * dy) / len2)) : 0;
+      const off = Math.hypot(px - dx * t, py - dy * t);
+      if (off > far) [far, at] = [off, k];
+    }
+    if (at > 0) {
+      keep[at] = 1;
+      stack.push([i, at], [at, j]);
+    }
+  }
+  return polyPath(pts.filter((_, i) => keep[i]));
+}
+
 /** Una masa de tierra con su halo luminoso de costa. */
 export function landmass(d, cls = 'land') {
   return `<g class="landmass"><path class="coast-h3" d="${d}"/><path class="coast-h2" d="${d}"/><path class="coast-h1" d="${d}"/><path class="${cls}" d="${d}"/></g>`;

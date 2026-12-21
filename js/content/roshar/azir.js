@@ -1,6 +1,6 @@
 import { THEMES } from '../themes.js';
 import { SHORE, RIVERS, BORDERS, RELIEF, rosharGround } from './roshar.js';
-import { jagged, trail, landmass, regionLabel, seaLabel, label, townDot, graticule, compass, cartouche, frame } from '../../art/svg.js';
+import { jagged, trail, landmass, regionLabel, seaLabel, label, townDot, graticule, compass, cartouche, frame, trimmed } from '../../art/svg.js';
 
 /*
  * Azir y sus vecinos, vistos de cerca: la costa, las montañas, los ríos y las
@@ -20,12 +20,13 @@ const RELIEF_HERE = RELIEF.map((it) =>
 
 function art() {
   const land = jagged(SHORE.map(W), { seed: 'azir-costa', amount: 0.06, detail: 4, bite: 0.4 });
+  const shore = trimmed(land); // para dibujar; el relieve usa la costa entera
   return [
     rosharGround('azir', W, [land], { relief: RELIEF_HERE, snow: 0.4 }),
     graticule(1000, 640),
-    landmass(land, 'land-edge'),
+    landmass(shore, 'land-edge'),
     RIVERS.map(([w, pts], i) => `<path class="river-thin" style="stroke-width:${w * 2.6}" d="${trail(pts.map(W), { seed: `rio${i}`, depth: 3, amount: 0.12 })}"/>`).join(''),
-    `<clipPath id="azir-tierra"><path d="${land}"/></clipPath><g clip-path="url(#azir-tierra)">`,
+    `<clipPath id="azir-tierra"><path d="${shore}"/></clipPath><g clip-path="url(#azir-tierra)">`,
     BORDERS.map(({ pts, major }, i) => {
       const d = jagged(pts.map(W), { seed: `az-fr${i}`, amount: 0.04, detail: 8, closed: false, bite: 0.18 });
       return `<path class="border-under${major ? ' major' : ''}" d="${d}"/><path class="border${major ? ' major' : ''}" d="${d}"/>`;
