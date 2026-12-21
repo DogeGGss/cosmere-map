@@ -23,10 +23,18 @@ export const toPlan = (x, z) => [500 + x * 10, 320 + z * 10];
 const inThrone = (x, z, pad) => x > THRONE.x0 - pad && x < THRONE.x1 + pad && z > THRONE.z0 - pad && z < THRONE.z1 + pad;
 const inSanctum = (x, z, pad) => Math.abs(x - SANCTUM.x) < SANCTUM.w / 2 + pad && Math.abs(z - SANCTUM.z) < SANCTUM.d / 2 + pad;
 
+/** Las cuatro torres mayores, que se ven desde toda la ciudad. */
+const GREAT = [
+  { x: 0.5, z: -8.6, w: 3.1, h: 47, cap: 21, sides: 4, lean: 0 },
+  { x: -12, z: 6.8, w: 2.3, h: 33, cap: 17, sides: 8, lean: 0 },
+  { x: 7.5, z: 8.4, w: 2.4, h: 37, cap: 18, sides: 4, lean: 0 },
+  { x: 13, z: -8.8, w: 2, h: 27, cap: 16, sides: 8, lean: 0 },
+];
+
 /** Torres con aguja: posición, medio ancho, alto del cuerpo y alto de la aguja. Las más altas, cerca del centro. */
 export const SPIRES = (() => {
   const r = rng('kredik-agujas');
-  const list = [];
+  const list = [...GREAT];
   for (let tries = 0; list.length < 74 && tries < 3000; tries++) {
     const a = r() * Math.PI * 2, d = Math.sqrt(r());
     const x = Math.cos(a) * d * 26, z = Math.sin(a) * d * 17;

@@ -213,8 +213,15 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   niebla. `stillShadows: true` en un modelo calcula las sombras una sola vez.
 - `js/content/roshar/urithiru-plano.js` son las medidas de Urithiru: las usan
   el plano y el modelo 3D. Si se cambian, hay que volver a pintar el relieve.
-- `js/content/scadrial/3d/kredik-shaw.js` exporta también el aire del Imperio
-  Final (`lights`, `ashfall`, `mists`), que reutiliza Luthadel.
+- `js/content/scadrial/3d/gotico.js` son las piezas del Imperio Final (casas,
+  fortalezas, cantones, muralla, fundiciones y el palacio), que comparten
+  Luthadel y Kredik Shaw. También siguen una lámina hecha para el proyecto.
+- `js/content/scadrial/3d/aire.js` es el aire del Imperio Final: el sol rojo, la
+  bruma baja y la ceniza acumulada (`atmosphere().dress(material)`), la ceniza
+  que cae (`ashfall`), el humo y las lomas. La ceniza y el humo se calculan en
+  la placa de video.
+- En modelos grandes conviene que los nombres no se comprueben contra los
+  edificios, sino contra bloques invisibles (`shade` en `gotico.js`).
 - Cada época puede pasar otras opciones (`look`): Urithiru abandonada,
   habitada u ocupada; el palacio en paz u ocupado.
 - La vista está en `js/views/scene3d.js` (cámara, giro, nombres y limpieza).

@@ -13,7 +13,6 @@ import { canvasTexture, skyTexture } from '../../../views/scene3d.js';
 import { rng } from '../../../art/random.js';
 import { roughen } from '../../../art/svg.js';
 import { E, es, R, HUB, BAY, RIVER, CANALS, SPOTS, RAILS, nearWater, inBay } from '../elendel.js';
-import { mists } from './kredik-shaw.js';
 
 const P = ([x, y]) => [(x - 500) / 10, (y - 320) / 10];
 const RAD = R / 10, HUBR = HUB / 10;
@@ -88,6 +87,35 @@ function path(pts) {
       const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
       return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, angle: Math.atan2(bz - az, bx - ax) };
     },
+  };
+}
+
+/** Bancos de bruma bajos que se mueven despacio. */
+function mists(THREE, root, { w = 140, d = 100, y = 1.5, count = 7, seed = 'brumas', opacity = 0.3 } = {}) {
+  const r = rng(seed);
+  const tex = canvasTexture(THREE, 256, 256, (g) => {
+    for (let i = 0; i < 26; i++) {
+      const x = 40 + r() * 176, yy = 40 + r() * 176, rad = 30 + r() * 60;
+      const gr = g.createRadialGradient(x, yy, 0, x, yy, rad);
+      gr.addColorStop(0, 'rgba(225,230,245,0.22)');
+      gr.addColorStop(1, 'rgba(225,230,245,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 256, 256);
+    }
+  });
+  const list = [];
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(50 + r() * 40, 50 + r() * 30).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity, depthWrite: false, fog: true }));
+    m.position.set((r() - 0.5) * w, y + r() * 3, (r() - 0.5) * d);
+    m.userData.v = 0.4 + r() * 0.6;
+    root.add(m);
+    list.push(m);
+  }
+  return (dt) => {
+    for (const m of list) {
+      m.position.x += dt * m.userData.v;
+      if (m.position.x > w / 2 + 30) m.position.x = -w / 2 - 30;
+    }
   };
 }
 
