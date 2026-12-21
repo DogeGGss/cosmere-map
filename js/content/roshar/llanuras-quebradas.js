@@ -170,7 +170,7 @@ function art({ era = 'guerra' } = {}) {
     era === 'oyentes' ? label(150, 618, 'Cráteres vacíos al borde oeste', { cls: 'lbl lbl-note', size: 12 }) : '',
     label(975, 330, 'Hacia el Origen →', { cls: 'lbl lbl-alert', size: 11, rotate: 90 }),
     compass(945, 585, 26),
-    cartouche(780, 40, 'Llanuras Quebradas', 'Un patrón simétrico'),
+    cartouche(150, 46, 'Llanuras\nQuebradas', 'Un patrón simétrico'),
     frame(1000, 640),
   ].join('');
 }

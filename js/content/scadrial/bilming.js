@@ -1,6 +1,7 @@
 import { THEMES } from '../themes.js';
 import { ground } from '../../art/terrain.js';
-import { rng, jagged, landmass, circlePts, label, seaLabel, nearPath, compass, cartouche, frame, fmt } from '../../art/svg.js';
+import { jagged, landmass, circlePts, label, seaLabel, nearPath, compass, cartouche, frame, fmt } from '../../art/svg.js';
+import { ROOFS, houses, spread, block, line } from '../../art/city.js';
 import { inside } from './luthadel.js';
 
 /*
@@ -25,6 +26,14 @@ const AVENUES = [
   [[330, 110], [470, 210], [TOWER.x, TOWER.y], [800, 500], [900, 660]],
   [[290, 540], [450, 430], [TOWER.x, TOWER.y], [760, 150], [860, -20]],
 ];
+/* Calles en anillo alrededor de la torre; las de afuera se cortan antes de la costa. */
+const ring = (rx, ry, open) =>
+  Array.from({ length: 41 }, (_, i) => {
+    const a = (i / 40 - 0.5) * open;
+    return [TOWER.x + Math.cos(a) * rx, TOWER.y + Math.sin(a) * ry];
+  });
+const RINGS = [ring(84, 63, Math.PI * 2), ring(205, 162, Math.PI * 2), ring(268, 218, 4.3)];
+const WAREHOUSES = [[398, 252], [404, 280], [404, 338], [394, 366], [384, 394]];
 const FACTORIES = [[420, 120], [470, 96], [520, 130], [400, 500], [450, 530], [510, 506], [820, 190], [866, 160], [850, 470], [905, 440]];
 
 const TERRAIN = {
@@ -40,30 +49,50 @@ const TERRAIN = {
   sea: { deep: '#0b2740', shelf: '#2b7390' },
 };
 
-/** Manzanas en cuadrícula, con edificios más altos cerca de la torre. */
-function blocks() {
-  const r = rng('bilming-casas');
-  let out = '';
-  for (let y = 40; y < 610; y += 15) {
-    for (let x = 280; x < 930; x += 18) {
-      const px = x + (r() - 0.5) * 2, py = y + (r() - 0.5) * 2;
-      const d = Math.hypot((px - TOWER.x) / 320, (py - TOWER.y) / 275);
-      if (d > 0.78 + r() * 0.24 || !inside(px - 22, py, LAND) || !inside(px, py + 12, LAND)) continue;
-      if (Math.hypot(px - TOWER.x, py - TOWER.y) < 34 || Math.hypot(px - RECORDS.x, py - RECORDS.y) < 24) continue;
-      if (AVENUES.some((a) => nearPath(px, py, a, 9)) || FACTORIES.some(([fx, fy]) => Math.abs(px - fx) < 27 && Math.abs(py - fy) < 20)) continue;
-      const up = d < 0.36 ? 3 + r() * 12 * (1 - d) : 0;
-      const w = 9 + r() * 4, h = 7 + r() * 3;
-      const box = (cls, hh) => `<rect class="${cls}" x="${fmt(px - w / 2)}" y="${fmt(py - h / 2 - up)}" width="${fmt(w)}" height="${fmt(hh)}"/>`;
-      out += up ? box('bldg-tall-side', h + up) + box('bldg-tall', h) : box(`roof-${'aabcd'[Math.floor(r() * 5)]}`, h);
-    }
-  }
-  return out;
+const STREETS = [...AVENUES, ...RINGS];
+
+/** ¿Se puede construir acá? Lejos de las calles, el tren, las fábricas y el agua. */
+function free(x, y) {
+  if (!inside(x - 20, y, LAND) || !inside(x, y + 14, LAND) || !inside(x, y - 14, LAND)) return false;
+  if (Math.hypot(x - TOWER.x, y - TOWER.y) < 36 || Math.hypot(x - RECORDS.x, y - RECORDS.y) < 25) return false;
+  if (AVENUES.some((a) => nearPath(x, y, a, 9)) || RINGS.some((a) => nearPath(x, y, a, 7))) return false;
+  if (nearPath(x, y, [...LOOP, LOOP[0]], 9) || nearPath(x, y, LINE, 9)) return false;
+  if (WAREHOUSES.some(([wx, wy]) => Math.abs(x - wx) < 22 && Math.abs(y - wy) < 15)) return false;
+  return !FACTORIES.some(([fx, fy]) => Math.abs(x - fx) < 33 && Math.abs(y - fy) < 24);
+}
+const away = (x, y) => Math.hypot((x - TOWER.x) / 330, (y - TOWER.y) / 275);
+
+/** Casas por toda la ciudad, que ralean hacia afuera, y edificios altos en el centro. */
+function town() {
+  const low = spread('bilming-casas', 1500, (x, y) => {
+    const d = away(x, y);
+    return d > 0.35 && d < 1 && !(d > 0.76 && Math.abs(Math.sin(x * 12.99 + y * 78.23) * 43758.5) % 1 < (d - 0.76) * 3.6) && free(x, y);
+  }, { streets: STREETS, w: [8, 14], h: [6, 9], box: [300, 40, 940, 600] });
+  const tall = spread('bilming-altos', 120, (x, y) => away(x, y) < 0.37 && free(x, y), { streets: [], w: [9, 14], h: [8, 11], gap: 1.6, box: [480, 200, 740, 430] });
+  return (
+    houses('bilming-techos', low, ROOFS) +
+    tall
+      .sort((a, b) => a[1] - b[1])
+      .map(([x, y, w, h]) => {
+        const up = 4 + 13 * (0.42 - away(x, y)) * 2.2;
+        return block(x - w / 2, y - h / 2 - up, w, h, up, '#d3c6a4', '#75684f') +
+          `<path d="M${fmt(x - w / 2 + 1.5)},${fmt(y + h / 2 - up / 2)} h${fmt(w - 3)}" stroke="#f2d98c" stroke-opacity="0.7" stroke-width="1" stroke-dasharray="1.6 1.4"/>`;
+      })
+      .join('')
+  );
 }
 
-const factory = ([x, y]) =>
-  `<rect class="bldg-major" x="${x - 20}" y="${y - 11}" width="40" height="22"/>` +
-  [-12, 0, 12].map((dx) => `<path class="bldg-line" d="M${x + dx},${y - 11} V${y + 11}"/>`).join('') +
-  `<circle class="crater" cx="${x + 13}" cy="${y - 5}" r="2.6"/><path class="smoke" d="M${x + 13},${y - 7} q-6,-9 0,-17 q6,-8 1,-16"/>`;
+/** Fábrica: nave larga con techo en dientes de sierra y chimenea con humo. */
+const factory = ([x, y]) => {
+  const teeth = [0, 1, 2, 3].map((i) => `<rect x="${x - 24 + i * 12}" y="${y - 13}" width="5" height="22" fill="#6b5a49"/>`).join('');
+  return (
+    block(x - 24, y - 13, 48, 22, 6, '#a3866a', '#5b4636') + teeth +
+    block(x + 14, y - 26, 7, 6, 17, '#8f5a45', '#6d4334') +
+    `<path class="smoke" d="M${x + 17},${y - 28} q-6,-9 0,-17 q6,-8 1,-16"/>`
+  );
+};
+/** Galpón del puerto. */
+const warehouse = ([x, y]) => block(x - 15, y - 8, 30, 13, 4, '#8e8b80', '#57544c') + `<path d="M${x - 15},${y - 1.5} h30" stroke="#57544c" stroke-width="0.8"/>`;
 
 /* Barcos vistos desde arriba: [x, y, giro]. */
 const at = ([x, y, a], body) => `<g transform="translate(${x} ${y}) rotate(${a})">${body}</g>`;
@@ -78,13 +107,15 @@ function art({ warships = false } = {}) {
   return [
     ground(TERRAIN),
     landmass(COAST, 'land-edge'),
-    AVENUES.map((p) => `<path class="road-major" d="M${p.map((q) => q.join(',')).join(' L')}"/>`).join(''),
+    RINGS.map((p) => `<path class="street" d="${line(p)}"/>`).join(''),
+    AVENUES.map((p) => `<path class="street wide" d="${line(p)}"/>`).join(''),
     [250, 274, 298, 322, 346, 370].map((y, i) => `<rect class="dock" x="${318 - (i % 2) * 14}" y="${y}" width="${68 + (i % 2) * 14}" height="5"/>`).join(''),
-    blocks(),
+    WAREHOUSES.map(warehouse).join(''),
+    town(),
     FACTORIES.map(factory).join(''),
     `<path class="elevated-under" d="${track}" transform="translate(3 4)"/><path class="elevated" d="${track}"/>`,
     [0, 4, 9, 13].map((i) => `<circle class="pylon" cx="${fmt(LOOP[i][0])}" cy="${fmt(LOOP[i][1])}" r="4.5"/>`).join(''),
-    `<rect class="bldg-major" x="${RECORDS.x - 17}" y="${RECORDS.y - 12}" width="34" height="22" rx="8"/>`,
+    block(RECORDS.x - 17, RECORDS.y - 14, 34, 18, 8, '#cdbf9b', '#6f6350'),
     // la torre: una aguja central con otras más bajas alrededor
     `<circle class="court" cx="${tx}" cy="${ty}" r="27"/>`,
     [[-14, 5, 34], [14, 5, 34], [-7, 9, 26], [7, 9, 26], [0, 8, 66]].map(([dx, dy, h]) => `<path class="spire" d="M${tx + dx - 6},${ty + dy} L${tx + dx},${ty + dy - h} L${tx + dx + 6},${ty + dy}Z"/>`).join(''),

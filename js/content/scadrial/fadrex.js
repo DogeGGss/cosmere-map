@@ -1,6 +1,7 @@
 import { THEMES } from '../themes.js';
 import { ground } from '../../art/terrain.js';
-import { rng, jagged, trail, circlePts, label, scatter, speckle, nearPath, mesa, compass, cartouche, frame } from '../../art/svg.js';
+import { rng, jagged, trail, circlePts, label, speckle, nearPath, mesa, compass, cartouche, frame } from '../../art/svg.js';
+import { ASH_ROOFS, houses, spread, block, tower } from '../../art/city.js';
 
 /*
  * Ciudad Fadrex. De los libros: no tiene muralla, pero la rodean formaciones
@@ -73,13 +74,13 @@ function art() {
     ROADS.map((p, i) => `<path class="road-major" d="${trail(p, { seed: `fad-camino${i}`, depth: 2, amount: 0.06 })}"/>`).join(''),
     `<rect class="water" x="${DOCK.x - 16}" y="${DOCK.y - 13}" width="34" height="26" rx="3"/>`,
     [0, 1, 2].map((i) => `<rect class="dock" x="${DOCK.x - 13 + i * 11}" y="${DOCK.y - 20}" width="4" height="13"/>`).join(''),
-    scatter('fad-casas', 760, free, { w: [6, 11], h: [5, 9], rot: 20, box: [285, 185, 715, 465] }),
+    houses('fad-techos', spread('fad-casas', 900, free, { streets: [...ROADS, CANAL], w: [7, 12], h: [5, 8], box: [285, 185, 715, 465] }), ASH_ROOFS),
     `<circle class="court" cx="${C.x}" cy="${C.y}" r="11"/>`,
     // fortaleza Orielle
-    `<rect class="court" x="${kx - 25}" y="${ky - 22}" width="50" height="44"/><path class="bldg-major" d="M${kx - 14},${ky + 14} V${ky - 8} L${kx},${ky - 18} L${kx + 14},${ky - 8} V${ky + 14}Z"/>`,
-    [[-25, -22], [25, -22], [-25, 22], [25, 22]].map(([dx, dy]) => `<circle class="bldg-major" cx="${kx + dx}" cy="${ky + dy}" r="5"/>`).join(''),
+    `<rect class="court" x="${kx - 25}" y="${ky - 22}" width="50" height="44"/>` + block(kx - 14, ky - 17, 28, 20, 11, '#a08c76', '#57483c') + block(kx - 5, ky - 25, 10, 9, 12, '#b39d84', '#65544a'),
+    [[-25, -22], [25, -22], [-25, 22], [25, 22]].map(([dx, dy]) => tower(kx + dx, ky + dy, 11)).join(''),
     // el Cantón: un bloque
-    `<rect class="bldg-major" x="${cx - 24}" y="${cy - 15}" width="48" height="30"/><rect class="court" x="${cx - 12}" y="${cy - 6}" width="24" height="12"/>`,
+    block(cx - 24, cy - 19, 48, 26, 11, '#8b8580', '#46413f') + `<rect x="${cx - 12}" y="${cy - 12}" width="24" height="11" fill="#46413f"/>`,
     ROCKS.map(({ d, h }) => mesa(d, h)).join(''),
     speckle('fad-ceniza', 700, () => true, { cls: 'ash', r: [0.5, 1.5] }),
     `<ellipse class="mist" cx="320" cy="470" rx="250" ry="50"/><ellipse class="mist" cx="690" cy="180" rx="240" ry="50" style="animation-delay:-7s"/>`,

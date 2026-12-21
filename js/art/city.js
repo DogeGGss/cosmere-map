@@ -30,6 +30,49 @@ export function houses(seed, spots, roofs = ROOFS) {
   );
 }
 
+/** Techos del Imperio Final: pizarra y madera bajo la ceniza. */
+export const ASH_ROOFS = [['#7d6c60', '#50443d'], ['#8c7560', '#5c4b3d'], ['#696467', '#444145'], ['#94796a', '#604c42'], ['#7d6c60', '#50443d']];
+
+/**
+ * Reparte casas que no se pisan, paralelas o de punta a la calle más cercana.
+ * `accept(x, y)` dice dónde se puede construir; devuelve los lugares para `houses`.
+ */
+export function spread(seed, count, accept, { streets = [], w = [7, 12], h = [5, 8], box = [0, 0, 1000, 640], gap = 0.8 } = {}) {
+  const r = rng(seed);
+  const segments = streets.flatMap((p) => p.slice(1).map((b, i) => [p[i], b]));
+  const facing = (x, y) => {
+    let best = Infinity, angle = 0;
+    for (const [[ax, ay], [bx, by]] of segments) {
+      const dx = bx - ax, dy = by - ay;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      const d = Math.hypot(x - ax - dx * t, y - ay - dy * t);
+      if (d < best) [best, angle] = [d, Math.atan2(dy, dx)];
+    }
+    return angle;
+  };
+  const CELL = 16;
+  const near = new Map(); // casas por casillero, para comparar sólo con las vecinas
+  const spots = [];
+  for (let tries = 0; spots.length < count && tries < count * 14; tries++) {
+    const x = box[0] + r() * (box[2] - box[0]), y = box[1] + r() * (box[3] - box[1]);
+    const ww = w[0] + r() * (w[1] - w[0]), hh = h[0] + r() * (h[1] - h[0]);
+    const size = (ww + hh) / 4 + gap;
+    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+    let clash = false;
+    for (let i = -1; i <= 1 && !clash; i++) {
+      for (let j = -1; j <= 1 && !clash; j++) {
+        clash = (near.get(`${cx + i},${cy + j}`) ?? []).some((o) => Math.hypot(o.x - x, o.y - y) < o.size + size);
+      }
+    }
+    if (clash || !accept(x, y)) continue;
+    const key = `${cx},${cy}`;
+    if (!near.has(key)) near.set(key, []);
+    near.get(key).push({ x, y, size });
+    spots.push([x, y, ww, hh, facing(x, y) + (r() < 0.4 ? Math.PI / 2 : 0) + (r() - 0.5) * 0.12]);
+  }
+  return spots;
+}
+
 /** Edificio visto desde arriba y un poco de frente: `d` es lo alto que es. */
 export const block = (x, y, w, h, d, top, side) =>
   `<path d="M${fmt(x + 3)},${fmt(y + h)} h${fmt(w + 3)} v${fmt(-h)} h3 v${fmt(h + d + 3)} h${fmt(-w - 6)}Z" fill="#0b0908" opacity="0.35"/>` +

@@ -205,6 +205,7 @@ async function navigate(id, { instant = false } = {}) {
     const planet = planetOf(id);
     if (!instant && state.mode === 'cosmos' && planet && cosmos.has(planet.id)) {
       await cosmos.focus(planet.id, 1.5);
+      if (pending !== null) return;
     }
     state.mode = 'map';
     renderChrome();
@@ -220,8 +221,12 @@ async function navigate(id, { instant = false } = {}) {
 let busy = false;
 let pending = null;
 async function request(id) {
+  if (busy && id === state.id) return void (pending = null); // ya está yendo para ahí
   pending = id;
-  if (busy) return;
+  if (busy) {
+    if (state.mode === 'cosmos') cosmos?.stopTrip(); // cambió de idea en pleno viaje: no se espera a que llegue
+    return;
+  }
   busy = true;
   try {
     while (pending !== null) {

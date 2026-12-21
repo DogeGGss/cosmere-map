@@ -1,6 +1,7 @@
 import { THEMES } from '../themes.js';
 import { ground } from '../../art/terrain.js';
 import { rng, jagged, trail, label, mesa, seaLabel, compass, cartouche, frame, fmt } from '../../art/svg.js';
+import { houses, block, dome } from '../../art/city.js';
 
 /*
  * Nueva Seran. De los libros: más de una docena de terrazas de piedra
@@ -46,18 +47,18 @@ function terrace(t, i, r) {
   const [x, y, w, h, up] = t;
   const d = jagged(blockPts(t), { seed: `terraza${i}`, amount: 0.13, detail: 9, bite: 0.3 });
   const sx = x + (r() < 0.5 ? -1 : 1) * w * (0.35 + r() * 0.3); // por dónde cae el agua
-  let houses = '';
+  const spots = [];
   for (let gx = -w + 15; gx < w - 12; gx += 10.5) {
     for (let gy = -h + 11; gy < h - 8; gy += 9.5) {
       const px = x + gx + (r() - 0.5) * 2.5, py = y + gy + (r() - 0.5) * 2;
       const corner = Math.abs(gx) / w + Math.abs(gy) / h > 1.38;
       if (corner || Math.abs(px - sx) < 8 || r() < 0.13) continue;
       if ([SHORES, UNIVERSITY].includes(t) && Math.hypot((px - x) / 1.6, py - y) < 24) continue;
-      houses += `<rect class="roof-${'aabbcd'[Math.floor(r() * 6)]}" x="${fmt(px - 3.4)}" y="${fmt(py - 2.8)}" width="${fmt(5.6 + r() * 2)}" height="${fmt(4.6 + r() * 1.4)}"/>`;
+      spots.push([px, py, 7 + r() * 2.2, 5.4 + r() * 1.4, (r() < 0.25 ? Math.PI / 2 : 0) + (r() - 0.5) * 0.2]);
     }
   }
   return (
-    `${mesa(d, up)}${houses}` +
+    mesa(d, up) + houses(`seran-techos${i}`, spots) +
     `<path class="stream" d="M${fmt(sx + 5)},${fmt(y - h * 0.8)} Q${fmt(sx - 5)},${y} ${fmt(sx)},${fmt(y + h - 2)}"/>` +
     `<path class="fall" d="M${fmt(sx)},${fmt(y + h - 2)} V${fmt(y + h + up)}"/><ellipse class="foam" cx="${fmt(sx)}" cy="${fmt(y + h + up + 1)}" rx="9" ry="3.4"/>`
   );
@@ -88,7 +89,7 @@ function gondolas(stops, i) {
 }
 
 const tower = (x, y, h) =>
-  `<rect class="bldg-tall-side" x="${x - 6}" y="${y - h}" width="12" height="${h}"/><rect class="bldg-tall" x="${x - 6}" y="${y - h - 7}" width="12" height="8"/>`;
+  block(x - 6, y - h - 7, 12, 8, h, '#d8cba6', '#6d6350') + `<path d="M${x - 4},${y - h + 5} V${y - 3} M${x},${y - h + 5} V${y - 3} M${x + 4},${y - h + 5} V${y - 3}" stroke="#f2d98c" stroke-opacity="0.75" stroke-width="1.2" stroke-dasharray="1.6 2"/>`;
 
 function art() {
   const r = rng('nueva-seran');
@@ -109,13 +110,13 @@ function art() {
     bridges(),
     order.map(([t, i]) => terrace(t, i, r)).join(''),
     // la mansión, en la terraza más alta; la universidad; los tres rascacielos
-    `<rect class="garden" x="${mx - 32}" y="${my - 24}" width="64" height="42" rx="4"/><rect class="bldg-major" x="${mx - 17}" y="${my - 14}" width="34" height="18"/>`,
-    `<rect class="bldg-major" x="${ux - 34}" y="${uy - 20}" width="22" height="18"/><rect class="bldg-major" x="${ux + 12}" y="${uy - 20}" width="22" height="18"/>`,
+    `<rect class="garden" x="${mx - 32}" y="${my - 24}" width="64" height="42" rx="4"/>` + block(mx - 17, my - 17, 34, 15, 8, '#d9cba8', '#7d6f57'),
+    block(ux - 36, uy - 22, 22, 15, 7, '#d9cba8', '#7d6f57') + block(ux + 14, uy - 22, 22, 15, 7, '#d9cba8', '#7d6f57') + dome(ux, uy - 12, 9),
     tower(sx - 34, sy + 10, 26),
     tower(sx + 26, sy + 4, 32),
     tower(sx + 46, sy + 16, 22),
     LINES.map(gondolas).join(''),
-    `<rect class="bldg-major" x="104" y="222" width="28" height="15"/>`,
+    block(104, 219, 28, 12, 6, '#a3866a', '#5b4636'),
     label(94, 234, 'Estación', { cls: 'lbl lbl-town', size: 12, anchor: 'end' }),
     label(mx, my + 32, 'Mansión Shores', { cls: 'lbl lbl-town', size: 13 }),
     label(ux, uy + 32, 'Universidad', { cls: 'lbl lbl-town', size: 13 }),
@@ -123,7 +124,7 @@ function art() {
     seaLabel(68, 392, 'Río hacia Elendel', { size: 12 }),
     label(866, 576, 'Cordillera Seran', { cls: 'lbl lbl-region', size: 12, spacing: 3, upper: true, rotate: -30 }),
     label(500, 622, 'El rugido de las cascadas se oye en toda la ciudad · trazado orientativo', { cls: 'lbl lbl-note', size: 12 }),
-    compass(945, 585, 26),
+    compass(62, 575, 26),
     cartouche(500, 42, 'Nueva Seran', 'La ciudad de las cascadas'),
     frame(1000, 640),
   ].join('');

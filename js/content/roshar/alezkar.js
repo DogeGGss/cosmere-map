@@ -100,7 +100,6 @@ function art({ divided = false, occupied = false } = {}) {
     regionLabel(340, 372, 'Alezkar', { size: 20, spacing: 8 }), // entre los Picos Comecuernos y Savalashi
     regionLabel(...W([720, 214]), 'Herdaz', { size: 13 }),
     regionLabel(...W([610, 300]), 'Jah Keved', { size: 15 }),
-    regionLabel(...W([780, 482]), 'Tierras Heladas', { size: 14 }),
     regionLabel(...O([820, 560]), 'Colinas Irreclamadas', { size: 11, spacing: 3, rotate: -62 }),
     label(...W([652, 340]), 'Picos Comecuernos', { cls: 'lbl lbl-small', size: 11, rotate: -86 }),
     label(430, 300, 'Montañas del Hacedor de Soles', { cls: 'lbl lbl-small', size: 10 }),

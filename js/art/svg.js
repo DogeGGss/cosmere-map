@@ -377,7 +377,7 @@ export function compass(x, y, r = 36) {
     pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]);
   }
   return (
-    `<g class="compass"><circle class="compass-ring" cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(r * 0.72)}"/>` +
+    `<g class="compass"><circle class="compass-back" cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(r * 1.12)}"/><circle class="compass-ring" cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(r * 0.72)}"/>` +
     `<circle class="compass-ring thin" cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(r * 0.8)}"/>` +
     `<path class="compass-star" d="${polyPath(pts)}"/>` +
     `<text class="lbl compass-n" x="${fmt(x)}" y="${fmt(y - r - 6)}" font-size="13" text-anchor="middle">N</text></g>`
@@ -386,8 +386,12 @@ export function compass(x, y, r = 36) {
 
 /** Título decorado del mapa. */
 export function cartouche(x, y, title, subtitle) {
+  // un nombre largo se puede partir en renglones con \n
+  const lines = title.toUpperCase().split('\n');
+  const text = lines.map((l, i) => `<text class="ct-title" x="${fmt(x)}" y="${fmt(y + i * 32)}" font-size="30" text-anchor="middle" letter-spacing="6">${esc(l)}</text>`).join('');
+  y += (lines.length - 1) * 32;
   return (
-    `<g class="cartouche"><text class="ct-title" x="${fmt(x)}" y="${fmt(y)}" font-size="30" text-anchor="middle" letter-spacing="6">${esc(title.toUpperCase())}</text>` +
+    `<g class="cartouche">${text}` +
     `<path class="ct-line" d="M${fmt(x - 120)},${fmt(y + 13)} L${fmt(x - 12)},${fmt(y + 13)} M${fmt(x + 12)},${fmt(y + 13)} L${fmt(x + 120)},${fmt(y + 13)}"/>` +
     `<path class="ct-diamond" d="M${fmt(x)},${fmt(y + 7)} L${fmt(x + 6)},${fmt(y + 13)} L${fmt(x)},${fmt(y + 19)} L${fmt(x - 6)},${fmt(y + 13)}Z"/>` +
     (subtitle ? `<text class="ct-sub" x="${fmt(x)}" y="${fmt(y + 36)}" font-size="13" text-anchor="middle">${esc(subtitle)}</text>` : '') +

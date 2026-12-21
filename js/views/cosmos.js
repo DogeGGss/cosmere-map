@@ -770,6 +770,11 @@ export class CosmosView {
     });
   }
 
+  /** Corta el viaje en curso: la cámara sigue desde donde está. */
+  stopTrip() {
+    this.anim?.finish();
+  }
+
   syncFollow() {
     const b = this.follow && this.bodies.get(this.follow);
     if (b) this.lastFollow.copy(b.group.position);
@@ -1005,7 +1010,7 @@ export class CosmosView {
       const show = lvl === 'cosmos' || (lvl === 'system' && !mine);
       s.label.classList.toggle('hover', this.hovered === s.id);
       s.label.classList.toggle('dim', lvl !== 'cosmos');
-      add(s.label, show, lvl === 'cosmos' ? 50 : 5, around(p, size * 1.4, size * 3.2), s.id);
+      add(s.label, show, lvl === 'cosmos' ? 50 : 5, around(p, size * 1.4, Math.max(size * 3.2, s.extent * 0.62)), s.id);
       const star = around(p, size * 1.3, size * 1.5);
       add(s.starLabel, lvl === 'system' && mine, 60, [star[1], star[0], star[2], star[3]]);
     }

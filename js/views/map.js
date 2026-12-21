@@ -36,6 +36,9 @@ const LABEL_PRIORITY = [
   ['.lbl-small', 30],
   ['.lbl-note', 20],
 ];
+// Lo más chico que puede verse una letra en la pantalla, en px (las de `--font-body` son más menudas).
+const MIN_PX = [['.lbl-region, .lbl-alert', 10.5], ['.lbl-town', 13.5], ['.lbl-sea, .lbl-small, .lbl-note, .ct-sub', 13]];
+const MAX_GROWTH = 1.7;
 const KEEP = 90; // desde esta prioridad la etiqueta nunca se oculta
 
 /** Ajusta la pastilla de un punto clicable al tamaño y lugar de su nombre. */
@@ -124,7 +127,9 @@ export class MapView {
 
     f.el.innerHTML =
       `<svg class="map-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa de ${esc(place.name)}">` +
-      `<g class="viewport"><rect class="sea" width="${W}" height="${H}"/>${renderArt(map)}` +
+      `<g class="viewport"><rect class="sea" width="${W}" height="${H}"/>` +
+      // el dibujo no se sale del cuadro (caminos, ríos y costas siguen de largo)
+      `<svg x="0" y="0" width="${W}" height="${H}" overflow="hidden">${renderArt(map)}</svg>` +
       `<g class="hotspots">${spots.map((s) => this.hotspotSvg(s)).join('')}</g></g></svg>` +
       `<div class="scene3d"></div>` +
       `<div class="map-controls">${map.scene ? `<button type="button" class="mode-toggle" data-mode aria-label="Cambiar entre 3D y plano"></button>` : ''}<button type="button" data-zoom="in" aria-label="Acercar">+</button><button type="button" data-zoom="out" aria-label="Alejar">−</button><button type="button" data-zoom="reset" aria-label="Ver todo">⤢</button></div>`;
@@ -590,10 +595,12 @@ export class MapView {
       f.texts = [...f.svg.querySelectorAll('.viewport text')]
         .map((el, i) => {
           const p = LABEL_PRIORITY.find(([sel]) => el.matches(sel));
-          return { el, i, prio: p ? p[1] : 50, size: parseFloat(el.getAttribute('font-size')) || 14 };
+          const min = MIN_PX.find(([sel]) => el.matches(sel));
+          return { el, i, prio: p ? p[1] : 50, min: min?.[1], size: parseFloat(el.getAttribute('font-size')) || 14 };
         })
         .sort((a, b) => b.prio - a.prio || b.size - a.size || a.i - b.i);
     }
+    this.fitText(f);
     const placed = [];
     const hits = (q) => q && placed.some((o) => touching(q, o));
     for (const t of f.texts) {
@@ -618,6 +625,46 @@ export class MapView {
       el.classList.toggle('lbl-hidden', hide);
       if (!hide) placed.push(r);
     }
+  }
+
+  /**
+   * Agranda las letras que, con el tamaño del mapa en esta pantalla, quedarían
+   * demasiado chicas para leer. Al acercar vuelven a su tamaño.
+   */
+  fitText(f) {
+    const scale = f.svg.getScreenCTM()?.a * f.view.k;
+    if (!scale) return;
+    for (const t of f.texts) {
+      const size = t.min ? Math.max(t.size, Math.min(t.size * MAX_GROWTH, t.min / scale)) : t.size;
+      if (t.shown && Math.abs(size - t.shown) < 0.2) continue;
+      t.shown = size;
+      t.el.style.fontSize = size > t.size ? `${size.toFixed(1)}px` : '';
+      if (!t.el.closest('.hs')) this.keepInside(f, t);
+    }
+  }
+
+  /** Corre hacia adentro un nombre que se pasa del marco (los que están del todo afuera se dejan). */
+  keepInside(f, t, margin = 20) {
+    const { el } = t;
+    t.at ??= [Number(el.getAttribute('x')), Number(el.getAttribute('y'))];
+    el.setAttribute('x', t.at[0]);
+    el.setAttribute('y', t.at[1]);
+    const b = el.getBBox();
+    const own = el.getScreenCTM(), base = f.viewport.getScreenCTM();
+    if (!b.width || !own || !base) return;
+    const m = base.inverse().multiply(own);
+    const pts = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
+    const shift = (vals, limit, pad) => {
+      const lo = Math.min(...vals), hi = Math.max(...vals);
+      if (hi < 0 || lo > limit || hi - lo > limit - pad * 2) return 0;
+      return lo < pad ? pad - lo : hi > limit - pad ? limit - pad - hi : 0;
+    };
+    const dx = shift(pts.map((p) => p.x), f.W, margin), dy = shift(pts.map((p) => p.y), f.H, 14);
+    if (!dx && !dy) return;
+    // a las coordenadas propias del texto, que puede estar girado
+    const r = m.inverse();
+    el.setAttribute('x', (t.at[0] + dx * r.a + dy * r.c).toFixed(1));
+    el.setAttribute('y', (t.at[1] + dx * r.b + dy * r.d).toFixed(1));
   }
 
   cleanup() {

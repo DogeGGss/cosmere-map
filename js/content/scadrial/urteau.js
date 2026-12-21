@@ -1,6 +1,7 @@
 import { THEMES } from '../themes.js';
 import { ground } from '../../art/terrain.js';
-import { rng, trail, circlePts, label, scatter, speckle, nearPath, compass, cartouche, frame, fmt } from '../../art/svg.js';
+import { rng, trail, circlePts, label, speckle, nearPath, compass, cartouche, frame, fmt } from '../../art/svg.js';
+import { ASH_ROOFS, houses, spread, block, tower } from '../../art/city.js';
 
 /*
  * Urteau. De los libros: los canales anchos, secos desde hace un siglo, que
@@ -68,13 +69,13 @@ function art() {
     ground(TERRAIN),
     LANES.map((c, i) => `<path class="road" d="${trail(c, { seed: `urt-calle${i}`, depth: 1, amount: 0.05 })}"/>`).join(''),
     ...['dry-canal', 'dry-canal-in', 'dry-canal-mid'].map((cls) => bed.map((d) => `<path class="${cls}" d="${d}"/>`).join('')),
-    scatter('urt-casas', 1250, free, { w: [6, 12], h: [5, 9], rot: 16, box: [130, 80, 870, 590] }),
+    houses('urt-techos', spread('urt-casas', 1500, free, { streets: [...CANALS, ...LANES], w: [7, 13], h: [5, 8], box: [130, 80, 870, 590] }), ASH_ROOFS),
     market(),
     // fortaleza Venture: patio con cuatro torres
-    `<rect class="court" x="${kx - 28}" y="${ky - 24}" width="56" height="48"/><rect class="bldg-major" x="${kx - 15}" y="${ky - 13}" width="30" height="26"/>`,
-    [[-28, -24], [28, -24], [-28, 24], [28, 24]].map(([dx, dy]) => `<circle class="bldg-major" cx="${kx + dx}" cy="${ky + dy}" r="6"/>`).join(''),
+    `<rect class="court" x="${kx - 28}" y="${ky - 24}" width="56" height="48"/>` + block(kx - 15, ky - 17, 30, 22, 10, '#a08c76', '#57483c'),
+    [[-28, -24], [28, -24], [-28, 24], [28, 24]].map(([dx, dy]) => tower(kx + dx, ky + dy, 12)).join(''),
     // Cantón: un bloque macizo, sin adornos
-    `<rect class="court" x="${cx - 25}" y="${cy - 21}" width="50" height="42"/><rect class="bldg-major" x="${cx - 18}" y="${cy - 14}" width="36" height="28"/>`,
+    `<rect class="court" x="${cx - 25}" y="${cy - 21}" width="50" height="42"/>` + block(cx - 18, cy - 17, 36, 24, 9, '#8b8580', '#46413f'),
     speckle('urt-ceniza', 700, () => true, { cls: 'ash', r: [0.5, 1.5] }),
     `<ellipse class="mist" cx="300" cy="170" rx="230" ry="50"/><ellipse class="mist" cx="700" cy="480" rx="260" ry="55" style="animation-delay:-8s"/>`,
     label(PIT.x, PIT.y + 48, 'Mercado de la fosa', { cls: 'lbl lbl-town', size: 13 }),
