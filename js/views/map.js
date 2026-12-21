@@ -13,6 +13,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const artCache = new WeakMap();
 // Si el lugar tiene modelo 3D, se abre en 3D salvo que se haya elegido el plano.
 let prefer3D = true;
+/** Abrir las estructuras en 3D (por defecto) o en plano; un link compartido puede pedir el plano. */
+export function setPrefer3D(v) {
+  prefer3D = !!v;
+}
 
 function renderArt(map) {
   if (typeof map.art !== 'function') return map.art ?? '';
@@ -344,12 +348,44 @@ export class MapView {
     this.apply(f);
   }
 
+  /** Lo que se ve de la pantalla, en coordenadas del viewBox (en un celular vertical es más alto que el mapa). */
+  visibleBox(f) {
+    const r = f.svg?.getBoundingClientRect();
+    if (!r?.width || !r.height) return { x0: 0, y0: 0, x1: f.W, y1: f.H };
+    const a = this.toViewBox(f, r.left, r.top), b = this.toViewBox(f, r.right, r.bottom);
+    return { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
+  }
+
+  /**
+   * Cuánto se puede mover el mapa: si con el zoom ya es más grande que la pantalla, tiene que
+   * cubrirla entera (nunca queda un hueco vacío); si no, al menos el recuadro del mapa.
+   */
   clamped(f, v) {
-    return {
-      k: v.k,
-      x: Math.min(0, Math.max(f.W - f.W * v.k, v.x)),
-      y: Math.min(0, Math.max(f.H - f.H * v.k, v.y)),
+    const vis = this.visibleBox(f);
+    const axis = (pos, L, v0, v1) => {
+      const len = L * v.k;
+      const [lo, hi] = len >= v1 - v0 ? [v1 - len, v0] : [L - len, 0];
+      return Math.min(hi, Math.max(lo, pos));
     };
+    return { k: v.k, x: axis(v.x, f.W, vis.x0, vis.x1), y: axis(v.y, f.H, vis.y0, vis.y1) };
+  }
+
+  /**
+   * El encuadre inicial. En una pantalla apaisada, el mapa entero. En un celular vertical el
+   * mapa entero sería una franja finita: se acerca hasta llenar casi todo el alto (sin pasarse
+   * de 2.4×) y se puede arrastrar para ver los costados; ⤢ sigue mostrando el mapa entero.
+   */
+  homeView(f) {
+    const vis = this.visibleBox(f);
+    const k = Math.min(2.4, f.maxZoom ?? 6, (vis.y1 - vis.y0) / f.H / 1.08);
+    if (k < 1.25) return { k: 1, x: 0, y: 0 };
+    return this.clamped(f, { k, x: f.W / 2 - (f.W / 2) * k, y: f.H / 2 - (f.H / 2) * k });
+  }
+
+  home(f) {
+    if (!f.viewport) return;
+    f.view = this.homeView(f);
+    this.apply(f);
   }
 
   clamp(f) {
@@ -467,6 +503,7 @@ export class MapView {
         const zoom = fly3d ? old.scene.flyTo(focusId, 1000) : this.animateView(old, this.focusView(old, old.hotspots.get(focusId)), 950);
         await wait(fly3d ? 600 : 480);
         this.layer.appendChild(next.el);
+        this.home(next);
         this.enter(next, 'enter-in');
         old.el.classList.add('leave-in');
         await zoom;
@@ -474,19 +511,22 @@ export class MapView {
       } else if (direction === 'out' && old) {
         const p = next.hotspots.get(focusId);
         this.layer.insertBefore(next.el, old.el);
+        this.home(next);
         if (p) {
           next.view = this.focusView(next, p);
           this.apply(next);
         }
         this.enter(next, 'enter-out');
         old.el.classList.add('leave-out');
-        await (p ? this.animateView(next, { k: 1, x: 0, y: 0 }, 1000) : wait(800));
+        await (p ? this.animateView(next, this.homeView(next), 1000) : wait(800));
       } else if (direction === 'space') {
         this.layer.appendChild(next.el);
+        this.home(next);
         this.enter(next, 'enter-space');
         await wait(1150);
       } else {
         this.layer.appendChild(next.el);
+        this.home(next);
         this.enter(next, 'enter-fade');
         await wait(700);
       }

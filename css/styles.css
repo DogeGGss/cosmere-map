@@ -913,3 +913,27 @@ svg.lock { width: 9px; height: 11px; fill: none; stroke: currentColor; stroke-wi
   .rd-panel { padding: 20px 16px 12px; }
   .rd-panel h2 { font-size: 18px; }
 }
+
+/* ---------- Compartir ---------- */
+#share-open {
+  pointer-events: auto; flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 50%;
+  background: var(--glass); border: 1px solid var(--glass-border); color: var(--muted);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+#share-open:hover { color: var(--gold); border-color: var(--gold-soft); }
+#share-open svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.toast {
+  position: fixed; left: 50%; top: calc(var(--inset-t, 64px) + 8px); z-index: 50; transform: translate(-50%, -6px);
+  padding: 9px 16px; border-radius: 999px; background: rgba(10, 12, 24, 0.95); border: 1px solid var(--gold-soft);
+  color: var(--text); font-size: 15px; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis;
+  opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.3s var(--ease);
+}
+.toast.shown { opacity: 1; transform: translate(-50%, 0); }
+@media (max-width: 760px) {
+  #share-open { width: 40px; height: 40px; }
+}
+/* en pantallas angostas la pastilla de la época muestra sólo el nombre completo (no "Guerra · Guerra de la…") */
+@media (max-width: 440px) {
+  .tl-c-short { display: none; }
+  .tl-c-name { font-size: 13px; letter-spacing: 0.05em; }
+}

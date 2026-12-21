@@ -11,7 +11,7 @@ export function parseHash() {
   const raw = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
   const [path, query = ''] = raw.split('?');
   const params = new URLSearchParams(query);
-  return { id: path.split('/').filter(Boolean).pop() || null, t: params.get('t') };
+  return { id: path.split('/').filter(Boolean).pop() || null, t: params.get('t'), v: params.get('v') };
 }
 
 export function hashFor(id) {

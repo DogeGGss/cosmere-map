@@ -11,6 +11,18 @@ import { esc } from '../art/svg.js';
 
 const css = (name) => parseFloat(getComputedStyle(document.body).getPropertyValue(name)) || 0;
 
+/*
+ * Calidad según el aparato. En un celular modesto (poca memoria o pocos núcleos) se dibuja
+ * con menos píxeles, sin suavizado de bordes y con sombras más simples. Además, si mientras
+ * se mira el modelo va lento (menos de ~40 cuadros por segundo), se baja la resolución y las
+ * sombras dejan de recalcularse (el sol no se mueve: se ven igual).
+ */
+const COARSE = matchMedia('(pointer: coarse)').matches;
+const MEMORY = navigator.deviceMemory ?? 8;
+const CORES = navigator.hardwareConcurrency ?? 8;
+export const LITE = (COARSE && (MEMORY <= 4 || CORES <= 4)) || MEMORY <= 2;
+const MAX_RATIO = LITE ? 1.25 : COARSE ? 1.75 : 2;
+
 export class Scene3D {
   /**
    * @param {HTMLElement} host  contenedor (ocupa todo el cuadro del mapa)
@@ -43,13 +55,19 @@ export class Scene3D {
     hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Deslizá para girar · pellizcá para acercar' : 'Arrastrá para girar · rueda para acercar';
     this.host.append(canvas, labels, hint);
 
-    const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE, powerPreference: 'high-performance' }));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_RATIO));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = model.exposure ?? 1.05;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = LITE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    if (LITE) {
+      model.root.traverse((o) => {
+        if (o.isLight && o.castShadow) o.shadow.mapSize.set(1024, 1024);
+      });
+    }
+    this.perf = { samples: [], level: 0, skip: 45 };
 
     const s = (this.scene = new THREE.Scene());
     s.add(model.root);
@@ -271,13 +289,34 @@ export class Scene3D {
     const loop = () => {
       if (!this.running) return;
       this.raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, this.clock.getDelta());
+      const raw = this.clock.getDelta();
+      const dt = Math.min(0.05, raw);
+      this.watchSpeed(raw);
       this.controls.update();
       this.model.update?.(dt, this.camera);
       this.renderer.render(this.scene, this.camera);
       this.placeLabels(this.frame++ % 6 === 0);
     };
     loop();
+  }
+
+  /** Mide cuánto tarda cada cuadro y, si va lento, baja la calidad (dos escalones). */
+  watchSpeed(dt) {
+    const p = this.perf;
+    if (!p || p.level >= 2 || this.tween || document.hidden) return;
+    if (p.skip > 0) return void p.skip--; // los primeros cuadros (cargando, armando) no cuentan
+    p.samples.push(dt);
+    if (p.samples.length < 90) return;
+    const median = p.samples.sort((a, b) => a - b)[45];
+    p.samples = [];
+    if (median < 1 / 40) return;
+    p.level++;
+    const r = this.renderer;
+    r.shadowMap.autoUpdate = false; // las sombras quedan como están
+    r.shadowMap.needsUpdate = true;
+    r.setPixelRatio(Math.max(1, r.getPixelRatio() * 0.72)); // menos de 1 se ve borroso
+    this.resize();
+    p.skip = 30;
   }
 
   stop() {

@@ -2,18 +2,19 @@
  * Punto de entrada: coordina la vista espacial, los mapas, la línea del tiempo
  * y la navegación por la dirección (#/lugar?t=momento).
  */
-import { parseHash, setHash } from './core/router.js';
+import { parseHash, setHash, hashFor } from './core/router.js';
 import { getMoment, setMoment, onMomentChange, isMoment, setActiveTimeline, activeTimeline, momentsOf } from './core/timeline.js';
 import { resolve, ancestry, getPlace, planetOf, hasMap, timelineOf, placesOfKind } from './core/registry.js';
 import { allowed, answered, limitOrder, onLimitChange } from './core/reading.js';
 import { DEFAULT_TIMELINE } from './content/timeline.js';
-import { MapView } from './views/map.js';
+import { MapView, setPrefer3D } from './views/map.js';
 import { createLoading } from './ui/loading.js';
 import { createTooltip } from './ui/tooltip.js';
 import { createBreadcrumbs } from './ui/breadcrumbs.js';
 import { createInfoPanel } from './ui/info-panel.js';
 import { createTimelineBar } from './ui/timeline-bar.js';
 import { createSearch } from './ui/search.js';
+import { createShare } from './ui/share.js';
 import { createReadingDialog } from './ui/reading-dialog.js';
 import { watchLayout } from './ui/layout.js';
 
@@ -48,6 +49,7 @@ function applyHashMoment(id, t) {
 }
 
 const initial = parseHash();
+if (initial.v === 'plano') setPrefer3D(false); // un link compartido desde la vista en plano
 setActiveTimeline(timelineOf(getPlace(initial.id) ? initial.id : 'cosmere'));
 applyHashMoment(initial.id, initial.t);
 
@@ -69,6 +71,15 @@ onLimitChange((tl) => {
 const stubBadge = $('#stub-badge');
 // el buscador: si el lugar no existe en la época que se está mirando, se abre en la primera en la que existe
 createSearch($('#search-open'), { onNavigate: go, onGo: (id, t) => (location.hash = `#/${id}?t=${t}`) });
+// compartir: el link de lo que se mira (lugar, época, y si una estructura se ve en plano)
+createShare($('#share-open'), {
+  current() {
+    const base = hashFor(state.id ?? 'cosmere');
+    const plan = state.mode === 'map' && mapView.frame?.sceneDef && mapView.frame.mode === 'plan';
+    const hash = plan ? base + (base.includes('?') ? '&' : '?') + 'v=plano' : base;
+    return { url: location.origin + location.pathname + hash, title: document.title };
+  },
+});
 watchLayout();
 
 /** mode: 'cosmos' (vista espacial) o 'map'. */
