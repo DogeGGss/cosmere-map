@@ -33,7 +33,56 @@
   <!-- se piden ya, en paralelo con el resto: son lo más pesado de la carga (van después del importmap) -->
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js" crossorigin>
+  <!-- precarga: los módulos del sitio, todos juntos; si no, el navegador los descubre de a tandas (lo rehace tools/precarga.pl) -->
+  <link rel="modulepreload" href="js/main.js">
   <link rel="modulepreload" href="js/views/cosmos.js">
+  <link rel="modulepreload" href="js/core/router.js">
+  <link rel="modulepreload" href="js/core/timeline.js">
+  <link rel="modulepreload" href="js/core/registry.js">
+  <link rel="modulepreload" href="js/core/reading.js">
+  <link rel="modulepreload" href="js/content/timeline.js">
+  <link rel="modulepreload" href="js/views/map.js">
+  <link rel="modulepreload" href="js/ui/loading.js">
+  <link rel="modulepreload" href="js/ui/tooltip.js">
+  <link rel="modulepreload" href="js/ui/breadcrumbs.js">
+  <link rel="modulepreload" href="js/ui/info-panel.js">
+  <link rel="modulepreload" href="js/ui/timeline-bar.js">
+  <link rel="modulepreload" href="js/ui/search.js">
+  <link rel="modulepreload" href="js/ui/share.js">
+  <link rel="modulepreload" href="js/ui/toast.js">
+  <link rel="modulepreload" href="js/ui/reading-dialog.js">
+  <link rel="modulepreload" href="js/ui/layout.js">
+  <link rel="modulepreload" href="js/art/textures.js">
+  <link rel="modulepreload" href="js/art/random.js">
+  <link rel="modulepreload" href="js/art/svg.js">
+  <link rel="modulepreload" href="js/content/index.js">
+  <link rel="modulepreload" href="js/art/terrain.js">
+  <link rel="modulepreload" href="js/content/cosmere.js">
+  <link rel="modulepreload" href="js/content/sistemas.js">
+  <link rel="modulepreload" href="js/content/otros-mundos.js">
+  <link rel="modulepreload" href="js/content/roshar/roshar.js">
+  <link rel="modulepreload" href="js/content/roshar/alezkar.js">
+  <link rel="modulepreload" href="js/content/roshar/kholinar.js">
+  <link rel="modulepreload" href="js/content/roshar/palacio-kholinar.js">
+  <link rel="modulepreload" href="js/content/roshar/llanuras-quebradas.js">
+  <link rel="modulepreload" href="js/content/roshar/urithiru.js">
+  <link rel="modulepreload" href="js/content/roshar/azir.js">
+  <link rel="modulepreload" href="js/content/roshar/azimir.js">
+  <link rel="modulepreload" href="js/content/roshar/ciudad-thaylen.js">
+  <link rel="modulepreload" href="js/content/roshar/kharbranth.js">
+  <link rel="modulepreload" href="js/content/scadrial/scadrial.js">
+  <link rel="modulepreload" href="js/content/scadrial/luthadel.js">
+  <link rel="modulepreload" href="js/content/scadrial/kredik-shaw.js">
+  <link rel="modulepreload" href="js/content/scadrial/urteau.js">
+  <link rel="modulepreload" href="js/content/scadrial/fadrex.js">
+  <link rel="modulepreload" href="js/content/scadrial/elendel.js">
+  <link rel="modulepreload" href="js/content/scadrial/nueva-seran.js">
+  <link rel="modulepreload" href="js/content/scadrial/bilming.js">
+  <link rel="modulepreload" href="js/art/baked.js">
+  <link rel="modulepreload" href="js/content/themes.js">
+  <link rel="modulepreload" href="js/art/city.js">
+  <link rel="modulepreload" href="js/content/scadrial/kredik-layout.js">
+  <!-- fin precarga -->
 </head>
 <body>
   <div id="app">

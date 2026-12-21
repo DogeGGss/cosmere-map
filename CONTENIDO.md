@@ -50,7 +50,9 @@ export default {
 };
 ```
 
-Después, importalo y sumalo a la lista en `js/content/index.js`.
+Después, importalo y sumalo a la lista en `js/content/index.js`. Y corré
+`perl tools/precarga.pl`, que lo agrega a los archivos que se piden al entrar (si
+te olvidás no se rompe nada: sólo carga un poco más tarde).
 
 ### Cambios en el tiempo: `states`
 

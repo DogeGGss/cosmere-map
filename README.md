@@ -26,6 +26,7 @@ js/art/                 Herramientas de dibujo (costas, montañas, texturas)
 js/content/             TODO el contenido: épocas, planetas, mapas
 tools/servidor.ps1      Servidor local para probar
 tools/relieves.html     Pinta los terrenos y los guarda en img/terreno/
+tools/precarga.pl       Rehace en index.html la lista de módulos que se piden al entrar
 ```
 
 No hay que compilar nada: es HTML, CSS y JavaScript con módulos. Three.js se carga desde un CDN.

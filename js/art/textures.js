@@ -30,10 +30,14 @@ const smoothstep = (e0, e1, x) => {
   return t * t * (3 - 2 * t);
 };
 
+/** Lienzo común, o uno sin página cuando se pinta en un hilo aparte (paint-worker.js). */
+function newCanvas(W, H) {
+  if (typeof document === 'undefined') return new OffscreenCanvas(W, H);
+  return Object.assign(document.createElement('canvas'), { width: W, height: H });
+}
+
 export function planetTexture(g, W = 512, H = 256) {
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  const canvas = newCanvas(W, H);
   const ctx = canvas.getContext('2d');
   const img = ctx.createImageData(W, H);
   const data = img.data;
@@ -124,8 +128,7 @@ export function planetTexture(g, W = 512, H = 256) {
 
 /** Nube de nebulosa con transparencia, para el fondo del espacio. */
 export function nebulaTexture(seed, color, size = 256) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+  const canvas = newCanvas(size, size);
   const ctx = canvas.getContext('2d');
   const img = ctx.createImageData(size, size);
   const n = makeNoise3(seed);
@@ -148,8 +151,7 @@ export function nebulaTexture(seed, color, size = 256) {
 }
 
 export function glowTexture(size = 128) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+  const canvas = newCanvas(size, size);
   const ctx = canvas.getContext('2d');
   const grd = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
   grd.addColorStop(0, 'rgba(255,255,255,1)');
@@ -163,9 +165,7 @@ export function glowTexture(size = 128) {
 
 /** Gigante gaseoso: bandas horizontales con remolinos suaves. */
 export function gasTexture(colors, seed = 'gas', W = 256, H = 128) {
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  const canvas = newCanvas(W, H);
   const ctx = canvas.getContext('2d');
   const img = ctx.createImageData(W, H);
   const n = makeNoise3(seed);
@@ -195,8 +195,7 @@ export function gasTexture(colors, seed = 'gas', W = 256, H = 128) {
 
 /** Anillos planetarios: círculos concéntricos con huecos, sobre fondo transparente. */
 export function ringTexture(color, seed = 'anillo', size = 256, inner = 0.55) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+  const canvas = newCanvas(size, size);
   const ctx = canvas.getContext('2d');
   const img = ctx.createImageData(size, size);
   const n = makeNoise3(seed);
@@ -223,9 +222,7 @@ export function ringTexture(color, seed = 'anillo', size = 256, inner = 0.55) {
 
 /** Superficie de una estrella: granulado brillante con manchas más oscuras. */
 export function starTexture(color, seed = 'estrella', W = 256, H = 128) {
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  const canvas = newCanvas(W, H);
   const ctx = canvas.getContext('2d');
   const img = ctx.createImageData(W, H);
   const n = makeNoise3(seed);

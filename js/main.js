@@ -15,6 +15,7 @@ import { createInfoPanel } from './ui/info-panel.js';
 import { createTimelineBar } from './ui/timeline-bar.js';
 import { createSearch } from './ui/search.js';
 import { createShare } from './ui/share.js';
+import { toast } from './ui/toast.js';
 import { createReadingDialog } from './ui/reading-dialog.js';
 import { watchLayout } from './ui/layout.js';
 
@@ -85,7 +86,31 @@ watchLayout();
 /** mode: 'cosmos' (vista espacial) o 'map'. */
 const state = { id: null, mode: null };
 let cosmos = null;
+let cosmosLoading = null;
 let cosmosStale = false;
+
+/**
+ * La vista espacial se arma cuando hace falta: al entrar al sitio por el
+ * Cosmere, o un rato después si se entró directo a un mapa.
+ */
+function ensureCosmos(progress = () => {}) {
+  return (cosmosLoading ??= buildCosmos(progress).catch((err) => {
+    cosmosLoading = null; // se puede volver a intentar
+    throw err;
+  }));
+}
+async function buildCosmos(progress) {
+  const { CosmosView } = await import('./views/cosmos.js');
+  progress(0.3);
+  const view = new CosmosView({ canvas: $('#cosmos'), labels: $('#cosmos-labels'), onSelect: go });
+  await view.init((p) => progress(0.3 + p * 0.2));
+  cosmosStale = false;
+  await view.setUniverse(cosmosUniverse(), (p) => progress(0.5 + p * 0.3));
+  await view.start();
+  progress(1);
+  if (state.mode === 'map') view.setVisible(false);
+  cosmos = view;
+}
 
 /** Lo que dibuja la vista espacial: sistemas, cuerpos y adornos, tal como son en el momento actual. */
 function cosmosUniverse() {
@@ -137,7 +162,20 @@ function relation(fromId, toId) {
   return { direction: 'fade' };
 }
 
-async function showCosmos(place, instant) {
+async function showCosmos(place, instant, prev) {
+  try {
+    await ensureCosmos();
+  } catch (err) {
+    console.error(err);
+    if (state.mode !== 'map') throw err;
+    // sin vista espacial los mapas andan igual: se queda donde estaba
+    state.id = prev;
+    setActiveTimeline(timelineOf(prev));
+    setHash(prev, true);
+    renderChrome();
+    toast('No se pudo abrir la vista espacial');
+    return;
+  }
   if (cosmosStale) {
     cosmosStale = false;
     await cosmos.setUniverse(cosmosUniverse());
@@ -161,7 +199,7 @@ async function navigate(id, { instant = false } = {}) {
   state.id = id;
   renderChrome();
 
-  if (inSpace(place)) return showCosmos(place, instant);
+  if (inSpace(place)) return showCosmos(place, instant, prev);
 
   if (state.mode !== 'map') {
     const planet = planetOf(id);
@@ -170,7 +208,7 @@ async function navigate(id, { instant = false } = {}) {
     }
     state.mode = 'map';
     renderChrome();
-    cosmos.setVisible(false);
+    cosmos?.setVisible(false);
     await mapView.show(place, { direction: instant ? 'fade' : 'space' });
   } else {
     renderChrome();
@@ -200,10 +238,9 @@ onMomentChange(async () => {
   if (!state.id) return;
   setHash(state.id, true);
   renderChrome();
-  if (!cosmos) return;
   if (state.mode === 'cosmos') {
     await cosmos.setUniverse(cosmosUniverse());
-  } else {
+  } else if (!inSpace(resolve(state.id))) {
     cosmosStale = true;
     await mapView.refresh(resolve(state.id));
   }
@@ -236,27 +273,23 @@ function markSeen() {
 }
 
 async function start() {
-  const direct = seenBefore() || (initial.id && initial.id !== 'cosmere' && !!getPlace(initial.id));
-  try {
-    loading.progress(0.05);
-    const minTime = sleep(direct ? 0 : 1200);
-    const { CosmosView } = await import('./views/cosmos.js');
-    loading.progress(0.15);
-    cosmos = new CosmosView({ canvas: $('#cosmos'), labels: $('#cosmos-labels'), onSelect: go });
-    await cosmos.init((p) => loading.progress(0.15 + p * 0.2));
-    await cosmos.setUniverse(cosmosUniverse(), (p) => loading.progress(0.35 + p * 0.65));
-    await minTime;
-  } catch (err) {
-    console.error(err);
-    loading.error('No se pudo iniciar el mapa. Revisá tu conexión o probá con otro navegador (hace falta WebGL).');
-    return;
+  const startId = initial.id && getPlace(initial.id) ? initial.id : 'cosmere';
+  const onMap = !inSpace(resolve(startId));
+  if (!onMap) {
+    const direct = seenBefore() || startId !== 'cosmere';
+    try {
+      loading.progress(0.15);
+      await ensureCosmos((p) => loading.progress(p));
+      if (!direct) await sleep(1200 - performance.now()); // que la primera entrada no sea un parpadeo
+    } catch (err) {
+      console.error(err);
+      loading.error('No se pudo iniciar el mapa. Revisá tu conexión o probá con otro navegador (hace falta WebGL).');
+      return;
+    }
+    if (!direct) await loading.ready();
   }
-
-  if (!direct) await loading.ready();
   markSeen();
   document.body.classList.add('ready');
-  loading.hide();
-  cosmos.startPainting(); // las texturas de los planetas, de a poco
 
   // se escucha desde ya: si alguien navega durante la llegada (por ejemplo con el buscador), la llegada se corta
   window.addEventListener('hashchange', () => {
@@ -266,18 +299,29 @@ async function start() {
     request(target);
   });
 
-  const startId = initial.id && getPlace(initial.id) ? initial.id : 'cosmere';
   if (startId === 'cosmere') {
+    loading.hide();
     state.id = 'cosmere';
     state.mode = 'cosmos';
     setHash('cosmere', true);
     renderChrome();
     cosmos.setVisible(true);
     await cosmos.intro();
-  } else {
-    setHash(startId, true);
-    await navigate(startId, { instant: true });
+    return;
   }
+  if (onMap) $('#cosmos').classList.add('hidden');
+  setHash(startId, true);
+  const arrival = navigate(startId, { instant: true });
+  loading.hide();
+  await arrival;
+  if (onMap) warmUpCosmos();
+}
+
+/** Deja lista la vista espacial mientras se mira un mapa, sin competirle al mapa. */
+async function warmUpCosmos() {
+  do await sleep(800);
+  while (document.querySelector('.scene-loading, .terrain.painting'));
+  ensureCosmos().catch((err) => console.error(err)); // si falla, se vuelve a intentar al ir al espacio
 }
 
 start();

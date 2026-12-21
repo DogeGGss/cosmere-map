@@ -7,14 +7,15 @@
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { planetTexture, nebulaTexture, glowTexture, gasTexture, ringTexture, starTexture } from '../art/textures.js';
+import * as textures from '../art/textures.js';
 import { rng } from '../art/random.js';
 import { esc } from '../art/svg.js';
 
 const TAU = Math.PI * 2;
 const ORBIT_K = 0.9; // velocidad angular de una órbita = ORBIT_K / radio^1.5
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+/** Deja que la página atienda lo suyo y sigue enseguida (sin esperar al próximo cuadro, que durante la carga puede tardar). */
+const breathe = () => new Promise((r) => setTimeout(r));
 const val = (v) => (typeof v === 'function' ? v() : v);
 
 function hash01(s) {
@@ -163,16 +164,25 @@ export class CosmosView {
 
     this.scene.add(new THREE.AmbientLight('#8da2d8', 0.16));
 
-    this.glowTex = new THREE.CanvasTexture(glowTexture());
+    this.glowTex = new THREE.CanvasTexture(textures.glowTexture());
     this.glowTex.userData.shared = true;
-    this.moonTex = new THREE.CanvasTexture(planetTexture({ seed: 'luna', sea: ['#5a5a5a', '#7a7a7a'], land: ['#8a8a8a', '#d0d0d0'], seaLevel: 0.38, freq: 3 }, 128, 64));
+    // mientras no está su textura, cada cuerpo lleva una blanca: así usa desde el principio el mismo shader
+    this.blankTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    this.blankTex.colorSpace = THREE.SRGBColorSpace;
+    this.blankTex.needsUpdate = true;
+    this.blankTex.userData.shared = true;
+    // y lo que todavía no se ve (nubes, anillos), una transparente
+    this.clearTex = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    this.clearTex.needsUpdate = true;
+    this.clearTex.userData.shared = true;
+    this.moonTex = new THREE.CanvasTexture(textures.planetTexture({ seed: 'luna', sea: ['#5a5a5a', '#7a7a7a'], land: ['#8a8a8a', '#d0d0d0'], seaLevel: 0.38, freq: 3 }, 128, 64));
     this.moonTex.colorSpace = THREE.SRGBColorSpace;
     this.moonTex.userData.shared = true;
     progress(0.15);
-    await nextFrame();
+    await breathe();
     this.buildStars();
     progress(0.4);
-    await nextFrame();
+    await breathe();
     this.buildNebulae();
     progress(1);
 
@@ -184,7 +194,45 @@ export class CosmosView {
       for (const el of this.labelsEl.children) el._size = null;
     });
     this.bindEvents();
+  }
+
+  /**
+   * Empieza a dibujar. Se llama con la escena completa: dibujarla mientras se
+   * arma llevaba más tiempo que armarla.
+   */
+  async start() {
+    await this.warmUp();
+    this.clock.getDelta();
     requestAnimationFrame(this.loop);
+    this.startPainting();
+  }
+
+  /**
+   * La placa de video prepara cada tipo de material la primera vez que lo dibuja,
+   * y ahí se traba. Se dibuja uno de cada tipo, de a uno por vez, antes de entrar.
+   */
+  async warmUp() {
+    const LAYER = 5;
+    const kinds = new Map();
+    const lights = [];
+    this.scene.traverse((o) => {
+      if (o.isLight) lights.push(o);
+      const m = o.material;
+      if (m && m.visible) kinds.set([o.type, m.type, m.side, m.blending, !!m.map, m.fragmentShader ?? ''].join('|'), o);
+    });
+    for (const l of lights) l.layers.enable(LAYER);
+    for (const o of kinds.values()) {
+      const culled = o.frustumCulled;
+      o.frustumCulled = false;
+      o.layers.enable(LAYER);
+      this.camera.layers.set(LAYER);
+      this.renderer.render(this.scene, this.camera);
+      this.camera.layers.set(0);
+      o.layers.disable(LAYER);
+      o.frustumCulled = culled;
+      await breathe();
+    }
+    for (const l of lights) l.layers.disable(LAYER);
   }
 
   /** En pantallas angostas (celular vertical) la cámara se aleja para que entre todo a lo ancho. */
@@ -241,8 +289,7 @@ export class CosmosView {
     const r = rng('nebulosas');
     const colors = ['#4b2a8a', '#1d5a7a', '#7a2a5e', '#2a3f8a', '#5a2a7a', '#1d6a66'];
     colors.forEach((color, i) => {
-      const tex = new THREE.CanvasTexture(nebulaTexture(`neb${i}`, color));
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
+      const sprite = this.nebulaSprite(`neb${i}`, color, 0.55);
       const th = r() * TAU, ph = (r() - 0.5) * 1.2;
       const dist = 8000 + r() * 2000;
       sprite.position.set(Math.cos(th) * Math.cos(ph) * dist, Math.sin(ph) * dist * 0.6, Math.sin(th) * Math.cos(ph) * dist);
@@ -250,6 +297,15 @@ export class CosmosView {
       sprite.material.rotation = r() * Math.PI;
       this.scene.add(sprite);
     });
+  }
+
+  /** Una nube: se pinta después de entrar (ver paintLater) y recién ahí aparece. */
+  nebulaSprite(seed, color, opacity) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.clearTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity }));
+    this.paintLater(null, 'nebulaTexture', [seed, color], (canvas) => {
+      sprite.material.map = new THREE.CanvasTexture(canvas);
+    });
+    return sprite;
   }
 
   glowSprite(color, size, opacity) {
@@ -304,6 +360,7 @@ export class CosmosView {
     const orbitOf = new Map(bodies.map((b) => [b.id, b.orbit]));
     const seen = new Set();
     let i = 0;
+    let t0 = performance.now();
     for (const b of bodies) {
       if (!this.systems.has(b.system)) continue;
       seen.add(b.id);
@@ -317,8 +374,11 @@ export class CosmosView {
         this.updateBody(body, b, orbitOf);
         body.sig = sig;
       }
-      if (++i % 8 === 0) await nextFrame(); // deja respirar a la barra de carga
-      progress?.(i / bodies.length);
+      progress?.(++i / bodies.length);
+      if (performance.now() - t0 > 40) {
+        await breathe(); // deja respirar a la página
+        t0 = performance.now();
+      }
     }
     for (const [id, body] of this.bodies) {
       if (seen.has(id)) continue;
@@ -349,9 +409,14 @@ export class CosmosView {
     const { star } = s;
     const color = new THREE.Color(star.color);
 
-    const surface = new THREE.CanvasTexture(starTexture(star.color, s.id));
-    surface.colorSpace = THREE.SRGBColorSpace;
-    const core = new THREE.Mesh(new THREE.SphereGeometry(star.size, 48, 32), new THREE.MeshBasicMaterial({ map: surface }));
+    const surface = new THREE.MeshBasicMaterial({ color, map: this.blankTex });
+    const core = new THREE.Mesh(new THREE.SphereGeometry(star.size, 48, 32), surface);
+    this.paintLater(s.id, 'starTexture', [star.color, s.id], (canvas) => {
+      if (!this.systems.has(s.id)) return;
+      surface.map = new THREE.CanvasTexture(canvas);
+      surface.map.colorSpace = THREE.SRGBColorSpace;
+      surface.color.set('#ffffff');
+    });
     const corona = new THREE.Mesh(new THREE.SphereGeometry(star.size * 1.25, 48, 32), shellMaterial(HALO_FRAG, THREE.BackSide, 1.6));
     corona.material.uniforms.uColor.value.copy(color);
     core.add(corona);
@@ -409,7 +474,7 @@ export class CosmosView {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     group.add(new THREE.Points(geo, new THREE.PointsMaterial({ size: 9, map: this.glowTex, color: '#ff5a4a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
-    const neb = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(nebulaTexture('cicatriz', '#a8302a')), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }));
+    const neb = this.nebulaSprite('cicatriz', '#a8302a', 0.5);
     neb.scale.set(900, 520, 1);
     group.add(neb);
     this.scene.add(group);
@@ -422,9 +487,15 @@ export class CosmosView {
   createBody(b) {
     const group = new THREE.Group();
     const tilt = new THREE.Group();
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }));
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(1.2, 48, 32), shellMaterial(HALO_FRAG, THREE.BackSide, 1.0));
-    const rim = new THREE.Mesh(new THREE.SphereGeometry(1.005, 48, 32), shellMaterial(RIM_FRAG, THREE.FrontSide, 0.7));
+    // las esferas son las mismas para todos: cada cuerpo sólo cambia la escala
+    const geo = (this.bodyGeo ??= {
+      mesh: new THREE.SphereGeometry(1, 64, 48),
+      halo: new THREE.SphereGeometry(1.2, 48, 32),
+      rim: new THREE.SphereGeometry(1.005, 48, 32),
+    });
+    const mesh = new THREE.Mesh(geo.mesh, new THREE.MeshLambertMaterial());
+    const halo = new THREE.Mesh(geo.halo, shellMaterial(HALO_FRAG, THREE.BackSide, 1.0));
+    const rim = new THREE.Mesh(geo.rim, shellMaterial(RIM_FRAG, THREE.FrontSide, 0.7));
     mesh.userData.id = b.id;
     halo.userData.id = b.id;
     tilt.add(mesh, rim, halo);
@@ -436,12 +507,13 @@ export class CosmosView {
   }
 
   /**
-   * Pintar las texturas de todos los planetas lleva unos segundos: se hace de a
-   * poco, después de entrar, empezando por el sistema que se está mirando.
-   * Mientras tanto cada planeta se ve de su color.
+   * Pintar todas las texturas lleva unos segundos: se hace de a una, después de
+   * entrar, empezando por el sistema que se está mirando. Mientras tanto cada
+   * planeta se ve de su color. `fn` es una función de art/textures.js; se pinta
+   * en un hilo aparte y, si el navegador no puede, acá mismo. `apply` recibe el lienzo.
    */
-  paintLater(systemId, run) {
-    (this.paintQueue ??= []).push({ systemId, run });
+  paintLater(systemId, fn, args, apply) {
+    (this.paintQueue ??= []).push({ systemId, fn, args, apply });
     if (this.painting) this.schedulePaint();
   }
 
@@ -451,16 +523,43 @@ export class CosmosView {
   }
 
   schedulePaint() {
-    if (this.paintTimer || !this.paintQueue?.length) return;
-    this.paintTimer = setTimeout(() => {
-      this.paintTimer = null;
+    if (this.paintBusy || !this.paintQueue?.length) return;
+    this.paintBusy = true;
+    setTimeout(async () => {
       const q = this.paintQueue;
       const near = this.focusSystemId;
       if (near) q.sort((a, b) => (b.systemId === near) - (a.systemId === near));
-      const t0 = performance.now();
-      while (q.length && performance.now() - t0 < 12) q.shift().run();
+      const job = q.shift();
+      try {
+        const canvas = (await this.paintApart(job)) ?? textures[job.fn](...job.args);
+        job.apply(canvas);
+      } catch (err) {
+        console.error(err);
+      }
+      this.paintBusy = false;
       this.schedulePaint();
-    }, 30);
+    }, this.painter === null ? 30 : 0);
+  }
+
+  /** Pide la textura al hilo aparte. Devuelve null si no hay (navegador viejo) o si falló. */
+  async paintApart({ fn, args }) {
+    if (this.painter === null) return null;
+    try {
+      this.painter ??= new Worker(new URL('../art/paint-worker.js', import.meta.url), { type: 'module' });
+      const bitmap = await new Promise((resolve, reject) => {
+        this.painter.onmessage = ({ data }) => resolve(data.bitmap);
+        this.painter.onerror = reject;
+        this.painter.postMessage({ fn, args });
+      });
+      const canvas = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height });
+      canvas.getContext('2d').drawImage(bitmap, 0, 0);
+      bitmap.close();
+      return canvas;
+    } catch {
+      this.painter?.terminate();
+      this.painter = null;
+      return null;
+    }
   }
 
   removeBody(body) {
@@ -483,23 +582,21 @@ export class CosmosView {
     // Superficie: primero un color liso; la textura se pinta después, sin frenar la carga (ver paintLater)
     const old = body.mesh.material;
     const flat = b.globe ? b.globe.land?.[0] ?? b.globe.sea?.[0] : b.colors?.[0];
-    const mat = isStar ? new THREE.MeshBasicMaterial({ color: flat ?? '#ffffff' }) : new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: flat ?? '#888888' });
+    const mat = isStar ? new THREE.MeshBasicMaterial({ color: flat ?? '#ffffff', map: this.blankTex }) : new THREE.MeshLambertMaterial({ color: flat ?? '#888888', map: this.blankTex });
     body.mesh.material = mat;
-    this.paintLater(b.system, () => {
+    const [fn, ...args] = isStar ? ['starTexture', b.colors[0], b.id]
+      : b.globe ? ['planetTexture', b.globe, 512, 256]
+      : b.type === 'gigante' ? ['gasTexture', b.colors, b.id]
+      : ['planetTexture', { seed: b.id, sea: [b.colors[0], b.colors[0]], land: [b.colors[0], b.colors[1]], seaLevel: 0.3, freq: 2.6 }, 256, 128];
+    this.paintLater(b.system, fn, args, (canvas) => {
       if (body.removed || body.mesh.material !== mat) return; // ya cambió o ya no está
-      let canvas;
-      if (isStar) canvas = starTexture(b.colors[0], b.id);
-      else if (b.globe) canvas = planetTexture(b.globe, 512, 256);
-      else if (b.type === 'gigante') canvas = gasTexture(b.colors, b.id);
-      else canvas = planetTexture({ seed: b.id, sea: [b.colors[0], b.colors[0]], land: [b.colors[0], b.colors[1]], seaLevel: 0.3, freq: 2.6 }, 256, 128);
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
       if (!isStar) tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
       mat.map = tex;
       mat.color.set('#ffffff');
-      mat.needsUpdate = true;
     });
-    old.map?.dispose();
+    if (!old.map?.userData.shared) old.map?.dispose();
     old.dispose();
 
     for (const m of [body.mesh, body.halo, body.rim]) m.scale.setScalar(r);
@@ -523,8 +620,11 @@ export class CosmosView {
     }
     if (b.rings) {
       const outer = r * (b.ringScale ?? 2.4);
-      const tex = new THREE.CanvasTexture(ringTexture(b.rings, `${b.id}:anillo`, 256, 0.55));
-      const ring = new THREE.Mesh(new THREE.PlaneGeometry(outer * 2, outer * 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: 0.85 }));
+      const ring = new THREE.Mesh(new THREE.PlaneGeometry(outer * 2, outer * 2), new THREE.MeshBasicMaterial({ map: this.clearTex, transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: 0.85 }));
+      this.paintLater(b.system, 'ringTexture', [b.rings, `${b.id}:anillo`, 256, 0.55], (canvas) => {
+        if (!ring.parent) return;
+        ring.material.map = new THREE.CanvasTexture(canvas);
+      });
       ring.rotation.x = -Math.PI / 2;
       ring.userData.ring = true;
       body.tilt.add(ring);
@@ -591,17 +691,17 @@ export class CosmosView {
     incline.add(spinner);
     let material;
     if (def.planet) {
-      const mat = (material = new THREE.MeshStandardMaterial({ color: def.colors[0], roughness: 0.9 }));
-      this.paintLater(body.data.system, () => {
+      const mat = (material = new THREE.MeshLambertMaterial({ color: def.colors[0], map: this.blankTex }));
+      const globe = { seed: def.name, sea: def.colors, land: ['#3a5a3a', '#8a9a6a'], seaLevel: 0.75, clouds: { color: '#ffffff', amount: 0.3 } };
+      this.paintLater(body.data.system, 'planetTexture', [globe, 256, 128], (canvas) => {
         if (body.removed || !body.moons.some((m) => m.mesh?.material === mat)) return;
-        const tex = new THREE.CanvasTexture(planetTexture({ seed: def.name, sea: def.colors, land: ['#3a5a3a', '#8a9a6a'], seaLevel: 0.75, clouds: { color: '#ffffff', amount: 0.3 } }, 256, 128));
+        const tex = new THREE.CanvasTexture(canvas);
         tex.colorSpace = THREE.SRGBColorSpace;
         mat.map = tex;
         mat.color.set('#ffffff');
-        mat.needsUpdate = true;
       });
     } else {
-      material = new THREE.MeshStandardMaterial({ map: this.moonTex, color: def.color, roughness: 1 });
+      material = new THREE.MeshLambertMaterial({ map: this.moonTex, color: def.color });
     }
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(def.radius, 32, 24), material);
     mesh.position.x = def.distance;
@@ -786,7 +886,8 @@ export class CosmosView {
 
   loop() {
     requestAnimationFrame(this.loop);
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const real = this.clock.getDelta();
+    const dt = Math.min(real, 0.05);
     if (!this.active) return;
     this.time += dt;
     const t = this.time;
@@ -818,7 +919,7 @@ export class CosmosView {
 
     if (this.anim) {
       const a = this.anim;
-      a.t = Math.min(1, a.t + dt / a.dur);
+      a.t = Math.min(1, a.t + Math.min(real, 0.2) / a.dur); // en una compu lenta va a saltos, pero dura lo mismo
       const k = ease(a.t);
       this.camera.position.lerpVectors(a.fromPos, val(a.toPos), k);
       this.controls.target.lerpVectors(a.fromT, val(a.toT), k);
