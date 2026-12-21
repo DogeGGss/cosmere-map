@@ -20,7 +20,11 @@ import kharbranth from './roshar/kharbranth.js';
 import scadrial from './scadrial/scadrial.js';
 import luthadel from './scadrial/luthadel.js';
 import kredikShaw from './scadrial/kredik-shaw.js';
+import urteau from './scadrial/urteau.js';
+import fadrex from './scadrial/fadrex.js';
 import elendel from './scadrial/elendel.js';
+import nuevaSeran from './scadrial/nueva-seran.js';
+import bilming from './scadrial/bilming.js';
 
 export const PLACES = [
   cosmere,
@@ -39,5 +43,9 @@ export const PLACES = [
   scadrial,
   luthadel,
   kredikShaw,
+  urteau,
+  fadrex,
   elendel,
+  nuevaSeran,
+  bilming,
 ];

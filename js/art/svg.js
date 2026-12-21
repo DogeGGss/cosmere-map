@@ -230,8 +230,8 @@ export function hills(cx, cy, { count = 10, spreadX = 60, spreadY = 30, size = 7
   return `<g class="hills">${hachure(strokes)}</g>`;
 }
 
-/** Volcán visto desde arriba: laderas en todas direcciones, el cráter y el humo. */
-export function volcano(x, y, s = 14) {
+/** Volcán visto desde arriba: laderas en todas direcciones, el cráter y el humo. Con terreno pintado, las laderas ya están (slopes: false). */
+export function volcano(x, y, s = 14, { slopes = true } = {}) {
   const r = rng(`volcan${Math.round(x)},${Math.round(y)}`);
   const strokes = [];
   const n = 22;
@@ -241,7 +241,7 @@ export function volcano(x, y, s = 14) {
     strokes.push([x + Math.cos(a) * r0, y + Math.sin(a) * r0 * 0.9, x + Math.cos(a) * (r0 + len), y + Math.sin(a) * (r0 + len) * 0.9]);
   }
   return (
-    `<g class="volcano">${hachure(strokes)}` +
+    `<g class="volcano">${slopes ? hachure(strokes) : ''}` +
     `<ellipse class="crater" cx="${fmt(x)}" cy="${fmt(y)}" rx="${fmt(s * 0.34)}" ry="${fmt(s * 0.3)}"/>` +
     `<path class="smoke" d="M${fmt(x)},${fmt(y - s * 0.2)} q-7,-10 0,-19 q7,-9 0,-18 q-6,-8 2,-15"/></g>`
   );
@@ -344,4 +344,22 @@ export function cartouche(x, y, title, subtitle) {
 /** Marco doble alrededor del mapa. */
 export function frame(W, H) {
   return `<g class="mapframe"><rect x="10" y="10" width="${W - 20}" height="${H - 20}"/><rect class="thin" x="17" y="17" width="${W - 34}" height="${H - 34}"/></g>`;
+}
+
+/** ¿El punto está a menos de `d` de una línea quebrada? (para no poner casas sobre calles o canales) */
+export function nearPath(x, y, pts, d) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+    const len2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / len2));
+    if (Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)) < d) return true;
+  }
+  return false;
+}
+
+/** Bloque de roca con la cima plana y paredes de altura `h` (terrazas, riscos): se ve desde arriba y un poco de frente. */
+export function mesa(d, h) {
+  let side = '';
+  for (let k = h; k > 0; k -= 3) side += `<path class="mesa-side" d="${d}" transform="translate(0 ${fmt(k)})"/>`;
+  return `<g class="mesa"><path class="mesa-shadow" d="${d}" transform="translate(${fmt(h * 0.7)} ${fmt(h * 1.35)})"/>${side}<path class="mesa-top" d="${d}"/></g>`;
 }

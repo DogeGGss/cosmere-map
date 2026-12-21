@@ -53,4 +53,15 @@ export const THEMES = {
     sea: '#08141f', sea2: '#10243a', land: '#1b2a22', land2: '#27392d', ink: '#060c09',
     accent: '#f0c96a', label: '#f3ead2', muted: '#a6b39b', water: '#3d7fa0', plant: '#4f8a5a',
   },
+  // los dos Scadrial con terreno pintado (js/art/terrain.js)
+  scadrialAshTerrain: {
+    sea: '#0e0b0b', sea2: '#241a18', land: '#43362f', land2: '#5c4a40', ink: '#0c0706',
+    accent: '#ff8a4a', label: '#f8e6d0', muted: '#dcc0a8', water: '#6d7076', plant: '#5a4a34',
+    halo: 'rgba(14, 8, 6, 0.85)',
+  },
+  scadrialHarmonyTerrain: {
+    sea: '#0b2740', sea2: '#1a4a66', land: '#7a6a4a', land2: '#94835e', ink: '#12140c',
+    accent: '#ffd98a', label: '#fbf3dc', muted: '#e9e0c2', water: '#5cb0d0', plant: '#4f8a4a',
+    halo: 'rgba(14, 18, 10, 0.82)',
+  },
 };

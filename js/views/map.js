@@ -6,6 +6,7 @@
 import { getMoment, momentInfo, order } from '../core/timeline.js';
 import { resolve, hasMap, momentsWhereExists, visibleHotspots } from '../core/registry.js';
 import { esc } from '../art/svg.js';
+import { freshen } from '../art/terrain.js';
 
 const ZOOM_TRANSITION = 5;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -21,7 +22,7 @@ export function setPrefer3D(v) {
 function renderArt(map) {
   if (typeof map.art !== 'function') return map.art ?? '';
   if (!artCache.has(map)) artCache.set(map, map.art());
-  return artCache.get(map);
+  return freshen(artCache.get(map));
 }
 
 // Qué etiqueta gana cuando dos se pisan (las de mayor número se quedan).

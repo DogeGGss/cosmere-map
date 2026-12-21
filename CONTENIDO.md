@@ -101,6 +101,8 @@ El nombre va debajo del punto; con `labelPos` puede ir arriba (`'above'`), a la 
 | `trail(puntos)` | Ríos, caminos y fronteras |
 | `mountains`, `mountainChain`, `hills`, `volcano` | Relieve grabado (trazos de ladera), para mapas sin terreno pintado |
 | `scatter`, `speckle` | Edificios, ceniza, vegetación |
+| `mesa` | Bloque de roca con la cima plana y paredes (las terrazas de Nueva Seran, los riscos de Fadrex); sus colores son `mesa-top`, `mesa-side` y `mesa-edge` en el tema |
+| `nearPath` | Dice si un punto está cerca de una línea, para no poner casas sobre calles o canales |
 | `label`, `regionLabel`, `seaLabel`, `townDot` | Textos y pueblos |
 | `compass`, `cartouche`, `frame`, `graticule` | Rosa de los vientos, título, marco, retícula |
 | `crescent` | Formas de media luna (las cuchillas de viento) |
@@ -151,7 +153,8 @@ const ZONES = [
   ```
 
   `height` 1 es montaña alta (con nieve desde 0,85); 0,2–0,4 son colinas.
-  En mapas sin terreno pintado (Scadrial), `mountains`, `mountainChain`,
+  Con `snow: 0` las cumbres no blanquean (el Imperio Final, donde cae ceniza).
+  En mapas sin terreno pintado, `mountains`, `mountainChain`,
   `hills` y `volcano` dibujan el relieve grabado: trazos cortos que bajan
   por las laderas, más gruesos del lado en sombra.
 - La imagen se pinta una vez, por partes y sin trabar la pantalla, y queda

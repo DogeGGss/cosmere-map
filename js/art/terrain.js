@@ -15,6 +15,7 @@
  *     islands: [d, …],           tierra dentro de los lagos
  *     relief: [{ chain: [[x, y], …], width, height } | { blob: [cx, cy, rx, ry], height }]
  *                                cordilleras y macizos (height 1 = montaña alta, 0.3 = colinas)
+ *     snow,                      cuánto blanquean las cumbres (1 = nieve; 0 = nada, como en el Imperio Final)
  *   })
  *
  * Texturas: 'rock' (manchas y grietas), 'grass' (pasto con matorrales), 'fields' (parcelas de cultivo),
@@ -134,6 +135,15 @@ export function terrain(opts) {
   return `<image class="terrain${ready ? '' : ' painting'}" data-terrain="${key}"${ready ? ` href="${ready}"` : ''} x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/>`;
 }
 
+/**
+ * Un dibujo guardado pudo armarse cuando su terreno todavía se estaba pintando.
+ * Si la imagen ya está lista, la pone; si no, lo deja igual (llega sola).
+ */
+export function freshen(svg) {
+  return svg.replace(/class="terrain painting" data-terrain="([^"]+)"/g, (tag, key) =>
+    done.has(key) ? `class="terrain" data-terrain="${key}" href="${done.get(key)}"` : tag);
+}
+
 /** Tierra lisa (por si la textura todavía se está pintando) y, encima, el terreno. */
 export function ground(opts) {
   const { width: W = 1000, height: H = 640 } = opts;
@@ -161,7 +171,7 @@ const done = new Map();
 
 const pause = () => new Promise((r) => setTimeout(r, 0));
 
-async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terreno', land = [], base, zones = [], sea, lakes = [], islands = [], relief = [] }) {
+async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terreno', land = [], base, zones = [], sea, lakes = [], islands = [], relief = [], snow = 1 }) {
   await pause();
   const CW = Math.round(W * scale), CH = Math.round(H * scale);
   const out = canvas(CW, CH);
@@ -366,7 +376,7 @@ async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terr
         if (m > 0.01) {
           const ridge = 1 - Math.abs(fbm2(nA, x / 10, y / 10, 4) * 2 - 1);
           sum += m * (0.72 + 0.5 * ridge + relief * 1.6 + grain * 0.12);
-          tint += m * smoothstep(0.8, 0.96, ridge) * 0.22;
+          tint += m * smoothstep(0.8, 0.96, ridge) * 0.22 * snow;
         }
         // mesetas: cortadas por abismos
         if (pl > 0.01) {
@@ -389,7 +399,7 @@ async function paint({ width: W = 1000, height: H = 640, scale = 2, seed = 'terr
           if (e > 0.0005) {
             const lit = (e - elevation(x - 1.4 * rk, y - 1.4 * rk)) * 7;
             f *= 1 + Math.max(-0.62, Math.min(0.5, lit)) + (e - 0.3) * 0.1;
-            tint += smoothstep(0.85, 1.25, e) * 0.5;
+            tint += smoothstep(0.85, 1.25, e) * 0.5 * snow;
           }
         }
         if (landW < 0.99) {

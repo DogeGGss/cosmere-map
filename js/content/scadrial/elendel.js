@@ -1,5 +1,6 @@
 import { THEMES } from '../themes.js';
-import { coast, trail, label, regionLabel, seaLabel, scatter, compass, cartouche, frame, fmt } from '../../art/svg.js';
+import { ground } from '../../art/terrain.js';
+import { coast, trail, label, regionLabel, seaLabel, scatter, circlePts, compass, cartouche, frame, fmt } from '../../art/svg.js';
 
 /*
  * Elendel, orientada con el plano oficial de la ciudad (El metal perdido):
@@ -68,13 +69,29 @@ export function inBay(x, y) {
   return ok;
 }
 
+const BAY_COAST = coast(BAY, { seed: 'bahia', depth: 3, amount: 0.1 });
+
+/* La ciudad, sobre tierra apisonada; alrededor, los campos fértiles de la Cuenca. */
+const TERRAIN = {
+  key: 'elendel',
+  seed: 'elendel-terreno',
+  land: ['M0,0 H1000 V640 H0Z'],
+  base: { color: '#56683c', tex: 'fields' },
+  zones: [
+    { pts: [[0, 0], [260, 0], [200, 160], [0, 200]], color: '#4c653a', tex: 'grass' },
+    { pts: circlePts(CX, CY, R + 34, R + 34, 18), color: '#5c594d', tex: 'rock' },
+  ],
+  sea: { deep: '#0b2740', shelf: '#2b7390' },
+  lakes: [{ d: BAY_COAST, color: '#1d5473' }],
+};
+
 function art() {
   const buildings = scatter(
     'el-casas',
-    2200,
+    1500,
     (x, y) => {
       const d = Math.hypot(x - CX, y - CY);
-      return d > HUB + 10 && !inBay(x, y) && !nearWater(x, y) && Math.abs(d - R) > 6 && Math.abs(d - 150) > 5;
+      return d > HUB + 10 && d < R + 30 && !inBay(x, y) && !nearWater(x, y) && Math.abs(d - R) > 6 && Math.abs(d - 150) > 5;
     },
     { w: [4, 8], h: [3, 7], rot: 35, box: [0, 0, 1000, 640] },
   );
@@ -93,10 +110,9 @@ function art() {
     return regionLabel(x, y + 4, `${n} octante`, { size: 11, spacing: 2 });
   }).join('');
   return [
-    `<rect class="land-plain" width="1000" height="640"/>`,
-    `<path class="land-hi" d="M${CX + R + 18},${CY} a${R + 18},${R + 18} 0 1 0 ${-2 * (R + 18)},0 a${R + 18},${R + 18} 0 1 0 ${2 * (R + 18)},0"/>`,
+    ground(TERRAIN),
     buildings,
-    `<path class="water" d="${coast(BAY, { seed: 'bahia', depth: 3, amount: 0.1 })}"/>`,
+    `<path class="land-edge" d="${BAY_COAST}"/>`,
     `<path class="river" d="${trail(RIVER, { seed: 'irongate', depth: 2, amount: 0.03 })}"/>`,
     canals,
     avenues,
@@ -143,7 +159,7 @@ export default {
     width: 1000,
     height: 640,
     maxZoom: 8,
-    theme: THEMES.scadrialHarmony,
+    theme: { ...THEMES.scadrialHarmonyTerrain, land2: '#a08f74' },
     art,
     hotspots: [],
     // modelo 3D (js/content/scadrial/3d/elendel.js): la vista que se abre primero

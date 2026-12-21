@@ -937,3 +937,36 @@ svg.lock { width: 9px; height: 11px; fill: none; stroke: currentColor; stroke-wi
   .tl-c-short { display: none; }
   .tl-c-name { font-size: 13px; letter-spacing: 0.05em; }
 }
+
+/* ---------- Ciudades de Scadrial ---------- */
+.map-svg .mesa-shadow { fill: #000; opacity: 0.32; }
+.map-svg .mesa-side { fill: var(--mesa-side, var(--land)); }
+.map-svg .mesa-top { fill: var(--mesa-top, var(--land2)); stroke: var(--mesa-edge, var(--label)); stroke-opacity: 0.45; stroke-width: 1; }
+.map-svg .dry-canal { fill: none; stroke: #1d1512; stroke-width: 21; stroke-linejoin: round; stroke-linecap: round; }
+.map-svg .dry-canal-in { fill: none; stroke: #8a7259; stroke-width: 15; stroke-linejoin: round; stroke-linecap: round; }
+.map-svg .dry-canal-mid { fill: none; stroke: #6b5744; stroke-width: 5; stroke-dasharray: 9 5; }
+.map-svg .pit { fill: #8a7259; stroke: #1d1512; stroke-width: 4; }
+.map-svg .stall-a { fill: #a8553a; }
+.map-svg .stall-b { fill: #b89a5a; }
+.map-svg .stall-c { fill: #6b6f78; }
+.map-svg .stream { fill: none; stroke: var(--water); stroke-width: 3.4; stroke-linecap: round; }
+.map-svg .fall { fill: none; stroke: #e6f6ff; stroke-width: 4.5; stroke-opacity: 0.85; stroke-dasharray: 7 2.5; animation: fall-flow 0.9s linear infinite; }
+.map-svg .foam { fill: #eefaff; opacity: 0.6; }
+@keyframes fall-flow { to { stroke-dashoffset: -9.5; } }
+.map-svg .gondola-line { fill: none; stroke: #f5e6bd; stroke-width: 1.1; stroke-opacity: 0.9; }
+.map-svg .gondola { fill: #d8503c; stroke: #2a120c; stroke-width: 0.7; }
+.map-svg .pylon { fill: #3a342a; stroke: #f5e6bd; stroke-width: 1; }
+.map-svg .bldg-tall { fill: #d8cba6; stroke: #2a2418; stroke-width: 0.9; }
+.map-svg .bldg-tall-side { fill: #6d6350; stroke: #2a2418; stroke-width: 0.6; }
+.map-svg .elevated-under { fill: none; stroke: #14120e; stroke-width: 7; stroke-opacity: 0.6; }
+.map-svg .elevated { fill: none; stroke: #e8c878; stroke-width: 2.6; }
+.map-svg .hull { fill: #4a3a2c; stroke: #e8dcc0; stroke-width: 0.8; }
+.map-svg .hull-iron { fill: #59626b; stroke: #cfd8e0; stroke-width: 1; }
+.map-svg .sail { fill: #efe6cf; opacity: 0.92; }
+@media (prefers-reduced-motion: reduce) { .map-svg .fall { animation: none; } }
+.map-svg .roof-a { fill: #8a5a4a; stroke: var(--ink); stroke-width: 0.6; }
+.map-svg .roof-b { fill: #a58f6e; stroke: var(--ink); stroke-width: 0.6; }
+.map-svg .roof-c { fill: #646b73; stroke: var(--ink); stroke-width: 0.6; }
+.map-svg .roof-d { fill: #75604f; stroke: var(--ink); stroke-width: 0.6; }
+.map-svg .span-under { fill: none; stroke: #1c1a13; stroke-width: 7; }
+.map-svg .span { fill: none; stroke: #cfc4a0; stroke-width: 4; }

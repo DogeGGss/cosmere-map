@@ -1,4 +1,5 @@
 import { THEMES } from '../themes.js';
+import { ground } from '../../art/terrain.js';
 import { rng, coast, trail, label, scatter, speckle, compass, cartouche, frame, fmt } from '../../art/svg.js';
 
 /*
@@ -101,6 +102,21 @@ export function nearRiver(x, y) {
   return false;
 }
 
+/* Alrededor, plantaciones y tierra con ceniza; adentro de la muralla, suelo apisonado y más negro. */
+const TERRAIN = {
+  key: 'luthadel',
+  seed: 'luthadel-terreno',
+  snow: 0,
+  land: ['M0,0 H1000 V640 H0Z'],
+  base: { color: '#51433a', tex: 'grass' },
+  zones: [
+    { pts: [[0, 0], [1000, 0], [1000, 90], [560, 80], [0, 110]], color: '#5a4936', tex: 'fields' },
+    { pts: [[0, 570], [1000, 580], [1000, 640], [0, 640]], color: '#5a4936', tex: 'fields' },
+    { pts: WALL, color: '#41362f', tex: 'rock' },
+  ],
+  sea: { deep: '#100d0e', shelf: '#3a2a26' },
+};
+
 function art() {
   const wall = coast(WALL, { seed: 'luth-muro', depth: 2, amount: 0.05 });
   const free = (x, y) =>
@@ -108,8 +124,7 @@ function art() {
     Math.hypot((x - KREDIK[0]) / 1.3, y - KREDIK[1]) > 44 &&
     Math.hypot(x - FOUNTAIN[0], y - FOUNTAIN[1]) > 22;
   return [
-    `<rect class="land-plain" width="1000" height="640"/>`,
-    `<path class="land-hi" d="${wall}"/>`,
+    ground(TERRAIN),
     scatter('luth-casas', 1700, free, { w: [4, 9], h: [3, 7], rot: 25, box: [60, 90, 940, 590] }),
     AVENUES.map((pts, i) => `<path class="road-major" d="${trail(ls(pts), { seed: `av${i}`, depth: 2, amount: 0.05 })}"/>`).join(''),
     `<path class="river" d="${trail(RIVER, { seed: 'channerel', depth: 2, amount: 0.04 })}"/>`,
@@ -161,7 +176,7 @@ export default {
     width: 1000,
     height: 640,
     maxZoom: 8,
-    theme: THEMES.scadrialAsh,
+    theme: { ...THEMES.scadrialAshTerrain, land2: '#87705f' },
     art,
     hotspots: [{ place: 'kredik-shaw', x: Math.round(KREDIK[0]), y: Math.round(KREDIK[1] + 12), label: 'Kredik Shaw' }],
     // modelo 3D (js/content/scadrial/3d/luthadel.js): la vista que se abre primero
