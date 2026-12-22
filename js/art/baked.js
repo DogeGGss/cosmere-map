@@ -15,7 +15,7 @@ export default {
   'palacio-kholinar': '1318e24a',
   'roshar': 'f8d2b1ef',
   'scadrial-cuenca': 'cd2d52ab',
-  'scadrial-imperio': 'fb0021ef',
+  'scadrial-imperio': 'dd8c73ec',
   'urithiru': 'd19ae8f3',
   'urteau': 'ec411fba',
 };
