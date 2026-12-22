@@ -1116,12 +1116,12 @@ export class CosmosView {
       const p = s.group.position, size = s.data.star.size;
       // un sistema es un disco acostado: cuánto se ve de alto depende de desde dónde se lo mira
       const look = this.camera.position.clone().sub(p).normalize();
-      const flat = Math.abs(look.y), rise = Math.min(1.6, flat / Math.max(0.3, Math.hypot(look.x, look.z)));
+      const flat = Math.abs(look.y), rise = Math.min(3, flat / Math.max(0.3, Math.hypot(look.x, look.z)));
       const show = lvl === 'cosmos' || (lvl === 'system' && !mine);
       s.label.classList.toggle('hover', this.hovered === s.id);
       s.label.classList.toggle('dim', lvl !== 'cosmos');
       add(s.label, show, lvl === 'cosmos' ? (s.data.explorable ? 200 + p.distanceTo(this.camera.position) / 1000 : 50) : 5, // los que se pueden recorrer, siempre con nombre (primero el de más atrás, que queda arriba)
-         around(p, s.extent * s.k * 0.95, Math.max(size * 3.6, s.extent * rise * 1.08) * s.k), s.id);
+         around(p, s.extent * s.k * 0.95, Math.max(size * 3.6, s.extent * rise * 1.12) * s.k), s.id);
       if (lvl === 'cosmos') disc(s.id, p, Math.max(size * 3, s.extent * 0.6) * s.k, Math.max(size * 3, s.extent * 0.6 * flat) * s.k);
       else if (mine) disc(null, p, size * 1.05);
       const star = around(p, size * 1.3, size * 1.5);
