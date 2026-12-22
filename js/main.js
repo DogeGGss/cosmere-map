@@ -300,6 +300,8 @@ async function start() {
   window.addEventListener('hashchange', () => {
     const { id, t } = parseHash();
     const target = id ?? 'cosmere';
+    // se va con la pregunta abierta (por ejemplo, "atrás" en el navegador): se cierra, y se vuelve a hacer si regresa
+    if (target !== state.id) askedNow.delete(reading.dismiss());
     applyHashMoment(target, t);
     request(target);
   });

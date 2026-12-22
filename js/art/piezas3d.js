@@ -439,7 +439,7 @@ export function rockMaterial(THREE, seed, { dark, light, tones, bands = 0.5, lay
         float rkTri(vec3 p, vec3 w) { return texture2D(rkGrain, p.zy).r * w.x + texture2D(rkGrain, p.xz).r * w.y + texture2D(rkGrain, p.xy).r * w.z; }`)
       .replace('#include <color_fragment>', `
         vec3 rkN = normalize(rkNor), rkW = pow(abs(rkN), vec3(4.0)); rkW /= rkW.x + rkW.y + rkW.z;
-        float rkA = rkTri(rkPos / 47.0, rkW), rkB = rkTri(rkPos * vec3(1.0, 1.6, 1.0) / 13.0, rkW), rkC = texture2D(rkGrain, rkW.x > rkW.z ? rkPos.zy / 3.7 : rkPos.xy / 3.7).r;
+        float rkA = rkTri(rkPos / 47.0, rkW), rkB = rkTri(rkPos * vec3(1.0, 1.6, 1.0) / 13.0, rkW), rkC = texture2D(rkGrain, (rkW.y > 0.6 ? rkPos.xz : rkW.x > rkW.z ? rkPos.zy : rkPos.xy) / 3.7).r;
         float rkK = rkA * 0.4 + rkB * 0.4 + rkC * 0.2;
         vec3 rock = mix(rkDark, rkLight, rkK);
         vec3 vein = texture2D(rkVeins, vec2((rkPos.x * 0.8 + rkPos.z) / (rkLayer * 3.0), rkPos.y / rkLayer + rkA * 0.16)).rgb;

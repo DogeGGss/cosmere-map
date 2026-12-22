@@ -31,7 +31,7 @@ export default [
     summary:
       'También llamado Roshar Mayor. Un gran sol blanco con tres planetas rocosos (Ashyn, Roshar y Braize), un cinturón de asteroides y diez gigantes gaseosos. Khriss dice que, comparado con el vacío sistema de Scadrial, este siempre parece abarrotado.',
     facts: [
-      'Esquirlas: Honor, Cultivación y Odium (luego Retribución)',
+      'Esquirlas: Honor, Cultivación y Odium',
       'Tres planetas habitados o con vida: Ashyn, Roshar y Braize',
       'Roshar tiene tres lunas: Salas, Nomon y Mishim',
       'Los diez gigantes llevan números vorin: Jes, Nan, Chach, Vev, Palah, Shash, Betab, Kak, Tanat e Ishi',
@@ -70,7 +70,7 @@ export default [
     summary:
       'Un sol amarillo con un solo mundo habitado. Scadrial no existía antes de la Fragmentación: lo crearon Conservación y Ruina. Más afuera hay dos gigantes gaseosos, un cinturón de cometas y dos planetas enanos.',
     facts: [
-      'Esquirlas: Conservación y Ruina, unidas en Armonía',
+      'Esquirlas: Conservación y Ruina',
       'Scadrial es el primer planeta y no tiene luna',
       'Aagal Nod, "el Ojo Cercano": gigante azul con al menos seis lunas',
       'Aagal Uch, "el Ojo Lejano": gigante rojo con anillos',

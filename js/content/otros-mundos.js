@@ -149,6 +149,16 @@ export default [
       'Su Investidura se manifiesta en enfermedades que otorgan Potencias',
       'Se ve en el cielo de Roshar',
     ],
+    // lo que une a Ashyn con Roshar se cuenta recién en Juramentada
+    states: [
+      {
+        to: 'guerra-venganza',
+        tagline: 'El más cercano al sol',
+        summary:
+          'El planeta más cercano al sol de Roshar, cubierto de volcanes. Un cataclismo muy antiguo arrasó su superficie, y quienes todavía lo habitan viven en ciudades que flotan en el cielo.',
+        facts: ['Su superficie es muy volcánica', 'Ciudades flotantes', 'Enfermedades que dan poderes a quien las tiene', 'Se ve en el cielo de Roshar'],
+      },
+    ],
     books: ['El Archivo de las Tormentas'],
     globe: {
       radius: 6, seed: 'ashyn', sea: ['#1a0c08', '#4a2214'], land: ['#5a4a40', '#a08a70'],
@@ -170,6 +180,14 @@ export default [
       'Su atmósfera es mucho más tenue que la de Roshar',
       'Tiene un núcleo de un metal que atrae la Investidura y las almas',
       'Se ve en el cielo de Roshar',
+    ],
+    states: [
+      {
+        to: 'guerra-venganza',
+        tagline: 'Frío y barrido por el viento',
+        summary: 'El tercer planeta del sistema, más allá de Roshar: frío, yermo y barrido por el viento. Ningún humano vive allí.',
+        facts: ['Su atmósfera es mucho más tenue que la de Roshar', 'Ningún humano lo habita', 'Se ve en el cielo de Roshar'],
+      },
     ],
     books: ['El Archivo de las Tormentas'],
     globe: {

@@ -19,6 +19,7 @@ export function createReadingDialog() {
   document.querySelector('#app').append(box);
   const panel = box.querySelector('.rd-panel');
   let finish = null;
+  let asking = null; // de qué línea se está preguntando
   let lastFocus = null;
 
   function close(result) {
@@ -111,9 +112,16 @@ export function createReadingDialog() {
     get open() {
       return !box.hidden;
     },
+    /** Se va a otro lugar sin contestar: cierra la pregunta y devuelve de qué línea era. */
+    dismiss() {
+      if (box.hidden) return null;
+      close(false);
+      return asking;
+    },
     ask(tl, { wanted = null } = {}) {
       if (!TIMELINES[tl]) return Promise.resolve(true);
       close(false); // si había otra pregunta abierta, queda sin respuesta
+      asking = tl;
       if (wanted) renderWanted(tl, wanted);
       else renderQuestion(tl);
       open();

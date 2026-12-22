@@ -455,7 +455,7 @@ export default {
   summary:
     'Un mundo de piedra y tormentas. Las altas tormentas barren el supercontinente desde el Origen, en el este, y la vida se adapta a ellas: plantas que se esconden, animales con caparazón.',
   facts: [
-    'Esquirlas: Honor y Cultivación; Odium, confinado en Braize',
+    'Esquirlas: Honor y Cultivación',
     'Sistema: Ashyn, Roshar y Braize',
     'Tres lunas: Salas, Nomon y Mishim',
     'Spren: seres del Reino Cognitivo que se manifiestan en el Físico',

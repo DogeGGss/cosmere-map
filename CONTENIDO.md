@@ -180,8 +180,8 @@ const ZONES = [
 
 ### Estructuras en 3D
 
-Algunas estructuras importantes (Urithiru, Kholinar y su palacio, Luthadel,
-Kredik Shaw y Elendel) se entienden mejor en volumen que desde arriba. Para esas, el mapa lleva un
+Algunos lugares importantes (Urithiru, Kholinar y su palacio, las Llanuras
+Quebradas, Luthadel, Kredik Shaw y Elendel) se entienden mejor en volumen que desde arriba. Para esas, el mapa lleva un
 modelo 3D que se abre primero; el botón **2D / 3D** pasa al plano y vuelve.
 
 ```js
@@ -213,6 +213,10 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   niebla. `stillShadows: true` en un modelo calcula las sombras una sola vez.
 - `js/content/roshar/urithiru-plano.js` son las medidas de Urithiru: las usan
   el plano y el modelo 3D. Si se cambian, hay que volver a pintar el relieve.
+- `js/content/roshar/llanuras-plano.js` es el plano de las Llanuras Quebradas:
+  el mapa plano y el modelo 3D usan las mismas mesetas. Si cambia, hay que
+  volver a pintar el relieve. En el modelo, `rockBuilder` levanta cualquier
+  contorno como meseta y `stormWall` pone una tormenta en el horizonte.
 - `js/content/scadrial/3d/gotico.js` son las piezas del Imperio Final (casas,
   fortalezas, cantones, muralla, fundiciones y el palacio), que comparten
   Luthadel y Kredik Shaw. También siguen una lámina hecha para el proyecto.
