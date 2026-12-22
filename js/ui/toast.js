@@ -2,7 +2,7 @@
 let el = null;
 let timer = 0;
 
-export function toast(text, ms = 2200) {
+export function toast(text) {
   if (!el) {
     el = document.createElement('div');
     el.className = 'toast';
@@ -14,5 +14,5 @@ export function toast(text, ms = 2200) {
   el.textContent = text;
   el.classList.add('shown');
   clearTimeout(timer);
-  timer = setTimeout(() => el.classList.remove('shown'), ms);
+  timer = setTimeout(() => el.classList.remove('shown'), 2200);
 }

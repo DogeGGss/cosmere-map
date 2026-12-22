@@ -18,6 +18,7 @@ import { createShare } from './ui/share.js';
 import { toast } from './ui/toast.js';
 import { createReadingDialog } from './ui/reading-dialog.js';
 import { createGallery } from './ui/gallery.js';
+import { createGuide } from './ui/guide.js';
 import { watchLayout } from './ui/layout.js';
 
 const $ = (s) => document.querySelector(s);
@@ -102,6 +103,7 @@ watchLayout();
 /** mode: 'cosmos' (vista espacial) o 'map'. */
 const state = { id: null, mode: null };
 let cosmos = null;
+let arriving = true; // la llegada al espacio, todavía en viaje
 let cosmosLoading = null;
 let cosmosStale = false;
 
@@ -153,6 +155,18 @@ function cosmosUniverse() {
   }
   return { systems, bodies, decor: resolve('cosmere').decor ?? [] };
 }
+
+/** La guía explica lo que hay en pantalla; mientras se viaja, se carga o hay otra ventana abierta, espera. */
+createGuide($('#guide-open'), {
+  look() {
+    if (busy || arriving || !state.id || reading.open || gallery.isOpen || document.body.classList.contains('search-open')) return null;
+    const place = resolve(state.id);
+    if (!place.exists) return null;
+    if (state.mode === 'cosmos') return { mode: 'cosmos', place };
+    if (!place.map || document.querySelector('.scene-loading, .terrain.painting')) return null;
+    return { mode: 'map', place, model: mapView.frame?.mode === '3d' };
+  },
+});
 
 /** Se muestra en la vista espacial: el Cosmere y los planetas sin mapa. */
 function inSpace(place) {
@@ -348,7 +362,7 @@ async function start() {
     if (path === 'nuevo') for (const tl of sagas()) if (!answered(tl)) setLimit(tl, NOTHING);
     if (path === 'lector') await askAll();
     await landed;
-    if (path === 'nuevo' && state.id === 'cosmere') toast('Tocá Roshar o Scadrial para acercarte', 5000);
+    arriving = false;
     return;
   }
   if (onMap) $('#cosmos').classList.add('hidden');
@@ -356,6 +370,7 @@ async function start() {
   const arrival = navigate(startId, { instant: true });
   loading.hide();
   await arrival;
+  arriving = false;
   if (onMap) warmUpCosmos();
 }
 

@@ -939,12 +939,12 @@ svg.lock { width: 9px; height: 11px; fill: none; stroke: currentColor; stroke-wi
 }
 
 /* ---------- Compartir ---------- */
-#share-open {
+#share-open, #guide-open {
   pointer-events: auto; flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 50%;
   background: var(--glass); border: 1px solid var(--glass-border); color: var(--muted);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
 }
-#share-open:hover { color: var(--gold); border-color: var(--gold-soft); }
+#share-open:hover, #guide-open:hover { color: var(--gold); border-color: var(--gold-soft); }
 #share-open svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .toast {
   position: fixed; left: 50%; top: calc(var(--inset-t, 64px) + 8px); z-index: 50; transform: translate(-50%, -6px);
@@ -1050,3 +1050,28 @@ svg.lock { width: 9px; height: 11px; fill: none; stroke: currentColor; stroke-wi
   .gl-sub { font-size: 13px; padding: 0 10px; line-height: 1.25; }
 }
 @media (max-width: 760px), (max-height: 720px) { .sigil { width: 110px; height: 110px; margin-bottom: 12px; } }
+
+/* ---------- Guía ---------- */
+#guide-open { font-family: var(--font-title); font-size: 16px; font-weight: 600; line-height: 1; }
+#guide { position: fixed; inset: 0; z-index: 43; pointer-events: none; }
+#guide[hidden], .gd-ring[hidden] { display: none; }
+.gd-dim { position: absolute; inset: 0; pointer-events: auto; background: rgba(2, 3, 8, 0.62); animation: gd-in 0.3s ease both; }
+.gd-ring { position: absolute; border: 2px solid var(--gold); box-shadow: 0 0 22px rgba(216, 180, 106, 0.55); pointer-events: none; }
+.gd-card {
+  position: absolute; left: 0; top: 0; width: min(330px, calc(100% - 24px)); padding: 16px 18px 12px; pointer-events: auto;
+  border-radius: 16px; background: rgba(10, 12, 24, 0.97); border: 1px solid var(--gold-soft); box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6);
+  animation: gd-in 0.3s ease both;
+}
+.gd-card h2 { margin: 0 0 5px; font-family: var(--font-title); font-weight: 600; font-size: 16px; letter-spacing: 0.03em; line-height: 1.3; color: var(--gold); }
+.gd-card p { margin: 0 0 12px; font-size: 18px; line-height: 1.35; }
+.gd-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gd-count { font-size: 15px; font-style: italic; color: var(--muted); }
+.gd-skip { min-height: 40px; padding: 0 6px; border: 0; background: none; color: var(--muted); font-style: italic; font-size: 16px; }
+.gd-skip:hover { color: var(--gold); }
+.gd-next { min-height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--gold); background: rgba(216, 180, 106, 0.2); color: var(--gold); font-family: var(--font-title); font-size: 13px; letter-spacing: 0.05em; }
+.gd-next:hover { background: rgba(216, 180, 106, 0.34); }
+@keyframes gd-in { from { opacity: 0; } }
+@media (max-width: 760px) {
+  /* en el celular la barra ya está llena: el "?" va debajo, contra el borde */
+  #guide-open { position: absolute; left: 0; top: calc(100% + 8px); width: 40px; height: 40px; }
+}

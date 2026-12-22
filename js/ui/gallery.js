@@ -75,5 +75,5 @@ export function createGallery({ onNavigate, onGo }) {
     e.stopImmediatePropagation();
     close();
   }, true);
-  return { open, close };
+  return { open, close, get isOpen() { return !box.hidden; } };
 }

@@ -7,6 +7,7 @@ Atlas interactivo del Cosmere de Brandon Sanderson. Empezás en el espacio, con 
 ## Cómo se usa
 
 - **Bienvenida:** la primera vez elegís por dónde empezar: "No leí nada" (sin spoilers), "Ya leí los libros" (pregunta hasta dónde) o "Ver las ciudades" (la galería en 3D).
+- **Guía:** la primera vez se muestra sola; el botón `?` de arriba la abre de nuevo y explica lo que hay en pantalla en ese momento.
 - **Espacio:** los sistemas con cartel dorado ya se pueden recorrer; los apagados, todavía no. Arrastrá para girar, rueda para acercar, clic en un planeta para viajar.
 - **Mapas:** arrastrá para mover, rueda o pellizco para hacer zoom, clic en un punto brillante para entrar.
 - **Ciudades en 3D:** el botón dorado del panel del Cosmere abre la galería.
@@ -23,7 +24,7 @@ js/main.js              Coordina vistas, navegación y línea del tiempo
 js/core/                Línea del tiempo, registro de lugares, direcciones
 js/views/cosmos.js      Vista espacial en 3D (Three.js)
 js/views/map.js         Mapas 2D en SVG: zoom, arrastre, transiciones
-js/ui/                  Panel de información, ubicación, galería, línea del tiempo, carga
+js/ui/                  Panel de información, ubicación, galería, guía, línea del tiempo, carga
 js/art/                 Herramientas de dibujo (costas, montañas, texturas)
 js/content/             TODO el contenido: épocas, planetas, mapas
 tools/servidor.ps1      Servidor local para probar

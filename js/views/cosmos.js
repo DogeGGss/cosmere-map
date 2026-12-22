@@ -987,7 +987,7 @@ export class CosmosView {
     const now = performance.now();
     if (this._zones && now - this._zonesAt < 250) return this._zones;
     const base = this.labelsEl.getBoundingClientRect();
-    this._zones = ['#go-back', '#breadcrumbs', '#search-open', '#share-open', '#info-panel', '#timeline', '#stub-badge']
+    this._zones = ['#go-back', '#breadcrumbs', '#search-open', '#share-open', '#guide-open', '#info-panel', '#timeline', '#stub-badge']
       .map((s) => document.querySelector(s))
       .filter((el) => el && el.offsetParent !== null && document.body.classList.contains('ready'))
       .map((el) => {
