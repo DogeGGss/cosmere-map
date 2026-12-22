@@ -139,6 +139,10 @@ function art() {
   ].join('');
 }
 
+const base = { width: 1000, height: 640, maxZoom: 8, theme: { ...THEMES.scadrialHarmonyTerrain, land2: '#a08f74' }, art, hotspots: [] };
+// modelo 3D: la vista que se abre primero, al atardecer o de noche según la época
+const scene = (look) => ({ load: () => import('./3d/elendel.js'), options: { look } });
+
 export default {
   id: 'elendel',
   parent: 'scadrial',
@@ -155,14 +159,13 @@ export default {
     'Centro político y comercial de la Cuenca',
   ],
   books: ['Aleación de ley', 'Sombras de identidad', 'Brazales de duelo', 'El metal perdido'],
-  map: {
-    width: 1000,
-    height: 640,
-    maxZoom: 8,
-    theme: { ...THEMES.scadrialHarmonyTerrain, land2: '#a08f74' },
-    art,
-    hotspots: [],
-    // modelo 3D (js/content/scadrial/3d/elendel.js): la vista que se abre primero
-    scene: { load: () => import('./3d/elendel.js'), options: {} },
-  },
+  map: { ...base, scene: scene('atardecer') },
+  states: [
+    {
+      from: 'metal-perdido',
+      summary:
+        'La capital de la Cuenca, años más tarde. La luz eléctrica ya llegó a casi todas las calles y los rascacielos se ven encendidos desde la bahía cuando bajan las brumas.',
+      map: { ...base, scene: scene('noche') },
+    },
+  ],
 };

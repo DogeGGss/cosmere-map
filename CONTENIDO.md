@@ -220,14 +220,19 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
 - `js/content/scadrial/3d/gotico.js` son las piezas del Imperio Final (casas,
   fortalezas, cantones, muralla, fundiciones y el palacio), que comparten
   Luthadel y Kredik Shaw. También siguen una lámina hecha para el proyecto.
-- `js/content/scadrial/3d/aire.js` es el aire del Imperio Final: el sol rojo, la
-  bruma baja y la ceniza acumulada (`atmosphere().dress(material)`), la ceniza
-  que cae (`ashfall`), el humo y las lomas. La ceniza y el humo se calculan en
-  la placa de video.
+- `js/content/scadrial/3d/era2.js` son las piezas de la Era 2 (casas de
+  ladrillo, oficinas, rascacielos, fábricas, puerto, trenes y puentes). Las usa
+  Elendel y sirven para Bilming o Nueva Seran. `lit` y `glow` dicen cuántas
+  ventanas hay encendidas y cuánto brillan.
+- `js/content/scadrial/3d/aire.js` es el aire de Scadrial: el sol, la bruma baja
+  y la ceniza acumulada (`atmosphere().dress(material)`), la ceniza que cae
+  (`ashfall`), el humo y las lomas. Sin decirle nada, usa el cielo rojo del
+  Imperio Final; con `look` recibe otro (en `elendel.js`, el atardecer y la
+  noche). La ceniza y el humo se calculan en la placa de video.
 - En modelos grandes conviene que los nombres no se comprueben contra los
   edificios, sino contra bloques invisibles (`shade` en `gotico.js`).
 - Cada época puede pasar otras opciones (`look`): Urithiru abandonada,
-  habitada u ocupada; el palacio en paz u ocupado.
+  habitada u ocupada; el palacio en paz u ocupado; Elendel al atardecer o de noche.
 - La vista está en `js/views/scene3d.js` (cámara, giro, nombres y limpieza).
   Sólo carga Three.js cuando hace falta y libera todo al salir del mapa.
 

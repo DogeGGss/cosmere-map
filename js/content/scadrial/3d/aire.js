@@ -1,6 +1,7 @@
 /**
- * El aire del Imperio Final: el sol rojo y enorme, la bruma pegada al suelo,
- * la ceniza que cae sin parar y la que se junta sobre los techos.
+ * El aire de Scadrial. En el Imperio Final (LOOK): el sol rojo y enorme, la
+ * bruma pegada al suelo, la ceniza que cae sin parar y la que se junta sobre
+ * los techos. Elendel usa las mismas funciones con otros cielos (`look`).
  *
  * La ceniza y el humo se mueven en la placa de video: aunque sean miles de
  * copos, no le cuestan nada al resto de la página.
@@ -21,7 +22,7 @@ export const LOOK = {
   exposure: 1.05,
 };
 
-const srgb = (THREE, hex) => {
+export const srgb = (THREE, hex) => {
   const c = new THREE.Color(hex).getRGB({}, THREE.SRGBColorSpace);
   return new THREE.Vector3(c.r, c.g, c.b);
 };
@@ -32,11 +33,11 @@ const srgb = (THREE, hex) => {
  * pies de los edificios y deja asomar las torres. `unit` es la escala de la
  * escena (1 = la ciudad).
  */
-export function atmosphere(THREE, { unit = 1, height = 1.5, density = 0.62 } = {}) {
+export function atmosphere(THREE, { unit = 1, height = 1.5, density = 0.62, look = LOOK } = {}) {
   const shared = {
     adTime: { value: 0 },
-    adHaze: { value: srgb(THREE, LOOK.haze) },
-    adColor: { value: new THREE.Color(LOOK.ash) },
+    adHaze: { value: srgb(THREE, look.haze) },
+    adColor: { value: new THREE.Color(look.ash ?? LOOK.ash) },
     adHeight: { value: height * unit },
     adDensity: { value: density },
     adScale: { value: 1 / unit },
@@ -83,32 +84,35 @@ export function atmosphere(THREE, { unit = 1, height = 1.5, density = 0.62 } = {
  * (x, z); `light`, de dónde viene la luz (algo más de costado, para que las
  * fachadas no queden todas en sombra).
  */
-export function skyAndSun(THREE, root, { dir = [0.86, -0.5], light = dir, span = 50, target = [0, 0, 0] } = {}) {
+export function skyAndSun(THREE, root, { dir = [0.86, -0.5], light = dir, span = 50, target = [0, 0, 0], look = LOOK } = {}) {
   const d = new THREE.Vector3(dir[0], 0, dir[1]).normalize();
-  root.add(skyDome(THREE, LOOK.sky, LOOK.fog));
-  // el disco, enorme, y su resplandor
-  const at = d.clone().multiplyScalar(2000).setY(300);
-  const halo = canvasTexture(THREE, 256, 256, (g) => {
-    const gr = g.createRadialGradient(128, 128, 20, 128, 128, 128);
-    gr.addColorStop(0, 'rgba(255,170,100,0.85)');
-    gr.addColorStop(0.35, 'rgba(255,120,70,0.32)');
-    gr.addColorStop(1, 'rgba(255,90,60,0)');
-    g.fillStyle = gr;
-    g.fillRect(0, 0, 256, 256);
-  });
-  const face = (geo, mat, order) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.copy(at);
-    m.lookAt(0, 0, 0);
-    m.renderOrder = order;
-    root.add(m);
-  };
-  const common = { fog: false, depthWrite: false, transparent: true };
-  face(new THREE.PlaneGeometry(2100, 2100), new THREE.MeshBasicMaterial({ map: halo, blending: THREE.AdditiveBlending, opacity: 0.7, ...common }), -0.9);
-  face(new THREE.CircleGeometry(215, 64), new THREE.MeshBasicMaterial({ color: '#ff5a30', opacity: 0.95, ...common }), -0.8);
+  root.add(skyDome(THREE, look.sky, look.fog));
+  // el disco y su resplandor (`disc: null`, sin sol a la vista)
+  const { r: size, y: up, color: tone, glow, halo: power = 0.7, pure = true } = look.disc === undefined ? { r: 215, y: 300, color: '#ff5a30', glow: ['255,170,100', '255,120,70', '255,90,60'] } : look.disc ?? {};
+  const at = d.clone().multiplyScalar(2000).setY(up ?? 0);
+  if (size) {
+    const halo = canvasTexture(THREE, 256, 256, (g) => {
+      const gr = g.createRadialGradient(128, 128, 20, 128, 128, 128);
+      gr.addColorStop(0, `rgba(${glow[0]},0.85)`);
+      gr.addColorStop(0.35, `rgba(${glow[1]},0.32)`);
+      gr.addColorStop(1, `rgba(${glow[2]},0)`);
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 256, 256);
+    });
+    const face = (geo, mat, order) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.copy(at);
+      m.lookAt(0, 0, 0);
+      m.renderOrder = order;
+      root.add(m);
+    };
+    const common = { fog: false, depthWrite: false, transparent: true };
+    face(new THREE.PlaneGeometry(2100, 2100), new THREE.MeshBasicMaterial({ map: halo, blending: THREE.AdditiveBlending, opacity: power, ...common }), -0.9);
+    face(new THREE.CircleGeometry(size, 64), new THREE.MeshBasicMaterial({ color: tone, opacity: 0.95, toneMapped: pure, ...common }), -0.8);
+  }
 
-  root.add(new THREE.HemisphereLight(...LOOK.hemi));
-  const sun = new THREE.DirectionalLight(LOOK.sunColor, LOOK.sun);
+  root.add(new THREE.HemisphereLight(...look.hemi));
+  const sun = new THREE.DirectionalLight(look.sunColor, look.sun);
   sun.position.set(target[0], target[1], target[2]).addScaledVector(new THREE.Vector3(light[0], 0, light[1]).normalize(), span * 1.5);
   sun.position.y += span * 0.85;
   sun.target.position.set(...target);
@@ -118,7 +122,7 @@ export function skyAndSun(THREE, root, { dir = [0.86, -0.5], light = dir, span =
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = span * 0.0012;
   // una luz suave del lado del que mira, para que las fachadas en sombra se lean
-  const fill = new THREE.DirectionalLight(...LOOK.fill);
+  const fill = new THREE.DirectionalLight(...look.fill);
   fill.position.set(-d.x, 0.8, -d.z);
   root.add(sun, sun.target, fill);
 }
@@ -220,8 +224,8 @@ export function ashfall(THREE, root, { box = [150, 80, 150], count = 13000, size
   return (t) => (pts.material.uniforms.uT.value = t);
 }
 
-/** Humo de chimeneas: `sources` es una lista de [x, y, z, escala]. */
-export function smoke(THREE, root, sources, { puffs = 12, seed = 'humo' } = {}) {
+/** Humo de chimeneas: `sources` es una lista de [x, y, z, escala]; `tones`, el color al salir y al deshacerse. */
+export function smoke(THREE, root, sources, { puffs = 12, seed = 'humo', tones = ['0.19, 0.14, 0.14', '0.56, 0.36, 0.31'] } = {}) {
   const r = rng(seed), n = sources.length * puffs;
   const pos = new Float32Array(n * 3), rnd = new Float32Array(n * 3);
   sources.forEach(([x, y, z, s], i) => {
@@ -248,7 +252,7 @@ export function smoke(THREE, root, sources, { puffs = 12, seed = 'humo' } = {}) 
     varying float vL; varying float vS;
     void main() {
       float k = 1.0 - smoothstep(0.1, 0.5, length(gl_PointCoord - 0.5));
-      vec3 c = mix(vec3(0.19, 0.14, 0.14), vec3(0.56, 0.36, 0.31), vL);
+      vec3 c = mix(vec3(${tones[0]}), vec3(${tones[1]}), vL);
       gl_FragColor = vec4(c, k * smoothstep(0.0, 0.1, vL) * (1.0 - vL) * 0.5);
     }`);
   pts.renderOrder = 4;
