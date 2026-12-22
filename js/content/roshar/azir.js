@@ -1,6 +1,6 @@
 import { THEMES } from '../themes.js';
-import { SHORE, RIVERS, BORDERS, RELIEF, rosharGround } from './roshar.js';
-import { rng, circlePts, nearPath, jagged, trail, landmass, regionLabel, seaLabel, label, townDot, graticule, compass, cartouche, frame, trimmed } from '../../art/svg.js';
+import { rosharShore, RIVERS, BORDERS, RELIEF, rosharGround } from './roshar.js';
+import { rng, once, circlePts, nearPath, jagged, trail, landmass, regionLabel, seaLabel, label, townDot, graticule, compass, cartouche, frame, trimmed } from '../../art/svg.js';
 import { houses, spread, dome, ROOFS } from '../../art/city.js';
 import { along, brush, polygon } from '../../art/barrios.js';
 
@@ -88,7 +88,7 @@ function details() {
     `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-15,5q-9,2 -16,1M-14,8q-8,2 -13,2" stroke="#d8f0f2" stroke-opacity="0.5" fill="none"/><path d="M-12,1h24l-4,6h-16Z" fill="#4a2f1f" stroke="#1d120b" stroke-width="0.8"/><path d="M-1,-15v16" stroke="#1d120b" stroke-width="1.2"/><path d="M0,-15q11,6 9,13h-9Z" fill="#efe0bd" stroke="#6b563a" stroke-width="0.6"/><path d="M-2,-12q-8,5 -7,10h7Z" fill="#cdb98f" stroke="#6b563a" stroke-width="0.6"/></g>`;
   const [ax, ay] = AZIMIR;
   return [
-    `<clipPath id="az-suelo"><path d="${LAND}"/></clipPath><g clip-path="url(#az-suelo)">`,
+    `<clipPath id="az-suelo"><path d="${LAND()}"/></clipPath><g clip-path="url(#az-suelo)">`,
     roads.map((d) => `<path d="${d}" fill="none" stroke="#3c2614" stroke-opacity="0.45" stroke-width="3.6"/><path d="${d}" fill="none" stroke="#ecd3a0" stroke-opacity="0.6" stroke-width="1.5"/>`).join(''),
     brush('az-matas', plants, '#5d6233'),
     `<path d="${polygon(circlePts(YEDDAW[0], YEDDAW[1], 31, 18, 12))}" fill="#a5834f" stroke="#4a3018" stroke-width="1"/><path d="${trench}" stroke="#2a1a0e" stroke-width="1.9" stroke-linecap="round"/><path d="${trench}" transform="translate(0 0.9)" stroke="#d9a75c" stroke-opacity="0.45" stroke-width="0.6"/>`,
@@ -101,10 +101,10 @@ function details() {
   ].join('');
 }
 
-const LAND = jagged(SHORE.map(W), { seed: 'azir-costa', amount: 0.06, detail: 4, bite: 0.4 });
+const LAND = once(() => jagged(rosharShore().map(W), { seed: 'azir-costa', amount: 0.06, detail: 4, bite: 0.4 }));
 
 function art() {
-  const land = LAND;
+  const land = LAND();
   const shore = trimmed(land); // para dibujar; el relieve usa la costa entera
   return [
     rosharGround('azir', W, [land], {

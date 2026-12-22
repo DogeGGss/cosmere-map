@@ -13,7 +13,7 @@
  * erosionado por las tormentas, es casi todo pilares de roca. La Torre es
  * una meseta enorme del lado este.
  */
-import { rng, coast, circlePts, fmt } from '../../art/svg.js';
+import { rng, coast, circlePts, fmt, once } from '../../art/svg.js';
 
 export const C = { x: 600, y: 320 };
 export const RINGS = [16, 30, 46, 64, 84, 106, 130, 156, 184, 214, 246, 282];
@@ -101,7 +101,7 @@ export const CRATERS = HIGHPRINCES.map((name, i) => {
 });
 
 /* Formas fijas: el abismo, cada meseta y cada pilar (se usan para el terreno y para los bordes). */
-export const CHASM = coast(circlePts(C.x, C.y, 296, 294, 24), { seed: 'abismo', depth: 3, amount: 0.05 });
+export const CHASM = once(() => coast(circlePts(C.x, C.y, 296, 294, 24), { seed: 'abismo', depth: 3, amount: 0.05 }));
 export const circleD = (x, y, r) => `M${fmt(x - r)},${fmt(y)} a${r},${r} 0 1 0 ${r * 2},0 a${r},${r} 0 1 0 -${r * 2},0Z`;
-export const MESAS = PLATEAUS.map((p) => (isPillar(p) ? circleD(p.cx, p.cy, 2.6) : coast(p.pts, { seed: p.seed, depth: 2, amount: 0.2 })));
-export const TORRE_D = coast(TORRE.pts, { seed: 'torre', depth: 2, amount: 0.1 });
+export const MESAS = once(() => PLATEAUS.map((p) => (isPillar(p) ? circleD(p.cx, p.cy, 2.6) : coast(p.pts, { seed: p.seed, depth: 2, amount: 0.2 }))));
+export const TORRE_D = once(() => coast(TORRE.pts, { seed: 'torre', depth: 2, amount: 0.1 }));

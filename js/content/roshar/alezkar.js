@@ -1,5 +1,5 @@
 import { THEMES } from '../themes.js';
-import { SHORE, AREA, rosharGround } from './roshar.js';
+import { rosharShore, AREA, rosharGround } from './roshar.js';
 import {
   coast, jagged, trail, crescent, landmass, regionLabel, seaLabel, label, townDot, mountainChain, mountains, hills,
   graticule, compass, cartouche, frame, trimmed,
@@ -63,7 +63,7 @@ function blades() {
 
 /** `divided`: antes de la unificación. `occupied`: después de la Tormenta Eterna. */
 function art({ divided = false, occupied = false } = {}) {
-  const land = jagged(SHORE.map(W), { seed: 'alez-costa', amount: 0.05, detail: 3, bite: 0.4 });
+  const land = jagged(rosharShore().map(W), { seed: 'alez-costa', amount: 0.05, detail: 3, bite: 0.4 });
   const shore = trimmed(land); // para dibujar; el relieve usa la costa entera
   const spears = jagged(SEA_OF_SPEARS.map(O), { seed: 'lanzas', amount: 0.1, detail: 5, bite: 0.4 });
   const alezkar = coast(AREA.alezkar.map(W), { seed: 'alez-zona', depth: 2, amount: 0.04 });

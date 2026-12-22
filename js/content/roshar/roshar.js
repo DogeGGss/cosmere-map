@@ -1,7 +1,7 @@
 import { THEMES } from '../themes.js';
 import {
   rng, coast, craggy, polyPath, jagged, trail, circlePts, landmass, regionLabel, seaLabel, label, townDot,
-  graticule, compass, cartouche, frame, inside, fmt,
+  graticule, compass, cartouche, frame, inside, fmt, once,
 } from '../../art/svg.js';
 import { ground, prepaint } from '../../art/terrain.js';
 
@@ -82,16 +82,16 @@ export const AREA = {
 const areaPath = (pts, seed) => coast(pts, { seed, depth: 2, amount: 0.06 });
 
 /** Costa del continente ya quebrada (también la usa el mapa de Alezkar, así coinciden). */
-export const SHORE = craggy(OUTLINE, { seed: 'roshar', bite: ([, y]) => (y > 436 ? 1.7 : 1.2) });
+export const rosharShore = once(() => craggy(OUTLINE, { seed: 'roshar', bite: ([, y]) => (y > 436 ? 1.7 : 1.2) }));
 
 /* Costas ya trazadas (se usan para la textura del terreno y para las líneas de costa). */
-const COAST = {
-  roshar: polyPath(SHORE),
+const COAST = once(() => ({
+  roshar: polyPath(rosharShore()),
   thaylenah: polyPath(craggy(THAYLENAH, { seed: 'thaylenah', bite: 0.8 })),
   aimia: polyPath(craggy(AIMIA, { seed: 'aimia', bite: 0.7 })),
   lagopuro: polyPath(craggy(LAGOPURO, { seed: 'lagopuro', bite: 0.6 })),
   rathalas: polyPath(craggy([[736, 414], [738, 404], [746, 402], [752, 394], [762, 394], [768, 387], [770, 396], [762, 402], [760, 410], [750, 410], [744, 418]], { seed: 'rathalas', bite: 0.45 })),
-};
+}));
 
 /* Las altas tormentas soplan desde el Origen, en el este, hacia el oeste. */
 function storms() {
@@ -151,7 +151,7 @@ function everstorm() {
  * Reshi, que sigue por la costa de Herdaz y dobla hacia el sur por el este;
  * al oeste, las de Iri; al sur, la hilera que une Tukar con Aimia.
  */
-const ISLANDS = (() => {
+const ISLANDS = once(() => {
   const big = [
     // Iri
     [264, 148, 9, 3.5, -0.5], [244, 164, 5, 3, -0.6], [234, 178, 7, 3.5, -0.8], [218, 188, 7, 3, -0.7], [226, 202, 5, 2.6, -0.9], [208, 208, 6, 3, -1],
@@ -179,18 +179,18 @@ const ISLANDS = (() => {
   );
   // peñascos pegados a la costa: más al sur, donde la orilla está más rota
   const skerries = [];
-  for (let i = 0; i < SHORE.length; i += 5) {
-    const [x, y] = SHORE[i];
+  for (let i = 0; i < rosharShore().length; i += 5) {
+    const [x, y] = rosharShore()[i];
     if (r() > (y > 436 ? 0.3 : 0.12)) continue;
     const t = r() * Math.PI * 2, d = 4 + r() * 5;
     const p = [x + Math.cos(t) * d, y + Math.sin(t) * d];
-    if (![[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([dx, dy]) => inside(p[0] + dx, p[1] + dy, SHORE))) skerries.push([...p, 1.1 + r() * 1.7, 0.8 + r() * 0.8, r() * 3]);
+    if (![[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([dx, dy]) => inside(p[0] + dx, p[1] + dy, rosharShore()))) skerries.push([...p, 1.1 + r() * 1.7, 0.8 + r() * 0.8, r() * 3]);
   }
   return [...big, ...small, ...skerries].map(([x, y, a, b, rot], i) => {
     const pts = circlePts(0, 0, a, b, a > 9 || b > 9 ? 11 : 7).map(([px, py]) => [x + px * Math.cos(rot) - py * Math.sin(rot), y + px * Math.sin(rot) + py * Math.cos(rot)]);
     return polyPath(craggy(pts, { seed: `isla${i}`, step: 1.2, bite: Math.min(0.55, b * 0.13) }));
   });
-})();
+});
 
 /* Ríos: [grosor, puntos], del nacimiento a la boca. */
 export const RIVERS = [
@@ -303,24 +303,24 @@ export function rosharGround(key, T, land, { lakes = [], islands = [], relief = 
   return ground({ key, seed: 'roshar-terreno', land, base: BASE, zones: [...ZONES.map(move), ...zones], sea: { ...SEA, zones: SEA.zones.map(move) }, lakes, islands, relief, snow, over, overScale });
 }
 
-const TERRAIN = {
+const TERRAIN = once(() => ({
   key: 'roshar',
   seed: 'roshar-terreno',
-  land: [COAST.roshar, COAST.thaylenah, COAST.aimia, ...ISLANDS],
+  land: [COAST().roshar, COAST().thaylenah, COAST().aimia, ...ISLANDS()],
   base: BASE,
   zones: ZONES,
   sea: SEA,
   relief: RELIEF,
   lakes: [
-    { d: COAST.lagopuro, color: '#3a9a9a' },
-    { d: COAST.rathalas, color: '#2b7f9c' },
+    { d: COAST().lagopuro, color: '#3a9a9a' },
+    { d: COAST().rathalas, color: '#2b7f9c' },
   ],
-};
-// Se pide de antemano, en un momento libre, para que el mapa ya esté listo al entrar.
-(window.requestIdleCallback ?? ((fn) => setTimeout(fn, 1500)))(() => prepaint(TERRAIN), { timeout: 4000 });
+}));
+// Se pide de antemano, cuando ya se ve lo primero, para que el mapa esté listo al entrar.
+addEventListener('cosmere:calma', () => prepaint(TERRAIN()), { once: true });
 
 function terrainLayer() {
-  return ground(TERRAIN);
+  return ground(TERRAIN());
 }
 
 /*
@@ -380,14 +380,14 @@ function art({ occupied = [], eternal = false } = {}) {
     terrainLayer(),
     graticule(1000, 640),
     eternal ? '' : storms(),
-    ...[COAST.roshar, COAST.thaylenah, COAST.aimia].map((d) => landmass(d, 'land-edge')),
-    ISLANDS.map((d) => `<path class="land-edge" d="${d}"/>`).join(''),
-    `<path class="water-edge" d="${COAST.lagopuro}"/>`,
-    `<path class="water-edge" d="${COAST.rathalas}"/>`,
-    `<clipPath id="roshar-tierra"><path d="${COAST.roshar}"/></clipPath>`,
+    ...[COAST().roshar, COAST().thaylenah, COAST().aimia].map((d) => landmass(d, 'land-edge')),
+    ISLANDS().map((d) => `<path class="land-edge" d="${d}"/>`).join(''),
+    `<path class="water-edge" d="${COAST().lagopuro}"/>`,
+    `<path class="water-edge" d="${COAST().rathalas}"/>`,
+    `<clipPath id="roshar-tierra"><path d="${COAST().roshar}"/></clipPath>`,
     rivers(),
     occupation(occupied),
-    eternal ? `<path class="occupied-zone" d="${COAST.thaylenah}"/>${onLand(`<path class="free-zone" d="${areaPath(AREA.llanuras, 'a-llanuras')}"/>`)}` : '',
+    eternal ? `<path class="occupied-zone" d="${COAST().thaylenah}"/>${onLand(`<path class="free-zone" d="${areaPath(AREA.llanuras, 'a-llanuras')}"/>`)}` : '',
     onLand(borders()),
     eternal ? everstorm() : '',
 

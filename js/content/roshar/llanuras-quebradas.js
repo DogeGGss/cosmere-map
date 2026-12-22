@@ -1,6 +1,6 @@
 import { THEMES } from '../themes.js';
 import { ground } from '../../art/terrain.js';
-import { rng, circlePts, trail, label, compass, cartouche, frame, fmt } from '../../art/svg.js';
+import { rng, circlePts, trail, label, compass, cartouche, frame, fmt, once } from '../../art/svg.js';
 import { C, RINGS, PLATEAUS, TORRE, CRATERS, CHASM, MESAS, TORRE_D, circleD } from './llanuras-plano.js';
 
 function craters(era) {
@@ -30,7 +30,7 @@ function bridges() {
  * del este, más expuestas, son más grises. Al oeste, junto al río, hay algo
  * de vida. Los abismos son profundos y oscuros.
  */
-const TERRAIN = {
+const TERRAIN = once(() => ({
   key: 'llanuras',
   seed: 'llanuras-terreno',
   land: ['M0,0 H1000 V640 H0Z'],
@@ -42,20 +42,20 @@ const TERRAIN = {
   ],
   relief: [{ blob: [60, 330, 50, 290], height: 0.3 }],
   sea: { deep: '#0a2135', shelf: '#1b5a76' },
-  lakes: [{ d: CHASM, color: '#1a1611' }],
-  islands: [...MESAS, TORRE_D, circleD(C.x, C.y, 15)],
-};
+  lakes: [{ d: CHASM(), color: '#1a1611' }],
+  islands: [...MESAS(), TORRE_D(), circleD(C.x, C.y, 15)],
+}));
 
 function art({ era = 'guerra' } = {}) {
   const narakLabel = { oyentes: 'Narak · ciudad de los oyentes', guerra: 'Narak · bastión parshendi', tormenta: 'Narak · Puerta Juramentada', libre: 'Narak · nación de los oyentes' }[era];
   return [
-    ground(TERRAIN),
+    ground(TERRAIN()),
     `<path class="river" d="${trail([[180, -10], [200, 120], [186, 250], [206, 380], [190, 520], [210, 650]], { seed: 'vandonas' })}"/>`,
     label(166, 300, 'Río Vandonas', { cls: 'lbl lbl-small', size: 11, rotate: -88 }),
-    `<path class="chasm-edge" d="${CHASM}"/>`,
+    `<path class="chasm-edge" d="${CHASM()}"/>`,
     `<circle class="contour" cx="${C.x}" cy="${C.y}" r="200"/><circle class="contour" cx="${C.x}" cy="${C.y}" r="120"/>`,
-    MESAS.map((d) => `<path class="plateau-edge" d="${d}"/>`).join(''),
-    era === 'guerra' ? `<path class="plateau-hi" d="${TORRE_D}"/>` : '',
+    MESAS().map((d) => `<path class="plateau-edge" d="${d}"/>`).join(''),
+    era === 'guerra' ? `<path class="plateau-hi" d="${TORRE_D()}"/>` : '',
     `<circle class="plateau-hi" cx="${C.x}" cy="${C.y}" r="15"/>`,
     era === 'tormenta' ? `<circle class="oathgate" cx="${C.x}" cy="${C.y}" r="9"/>` : '',
     era === 'guerra' ? bridges() : '',

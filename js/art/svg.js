@@ -8,6 +8,12 @@ import { rng } from './random.js';
 
 export { rng };
 
+/** Guarda el resultado de una cuenta larga y la hace recién la primera vez que se la pide: así abrir la página no paga los mapas que no se miran. */
+export const once = (fn) => {
+  let v;
+  return () => (v ??= fn());
+};
+
 export const fmt = (v) => String(Math.round(v * 10) / 10);
 
 export function esc(s) {
@@ -408,8 +414,8 @@ export function frame(W, H) {
 export function inside(x, y, poly) {
   let r = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i], [xj, yj] = poly[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) r = !r;
+    const a = poly[i], b = poly[j], ya = a[1], yb = b[1];
+    if (ya > y !== yb > y && x < ((b[0] - a[0]) * (y - ya)) / (yb - ya) + a[0]) r = !r;
   }
   return r;
 }

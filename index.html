@@ -20,18 +20,19 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Ccircle r='46' fill='%2305060c' stroke='%23d8b46a' stroke-width='4'/%3E%3Ccircle r='28' fill='none' stroke='%23d8b46a' stroke-width='3'/%3E%3Ccircle r='9' fill='%238fe6ff'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap">
   <link rel="stylesheet" href="css/styles.css">
+  <!-- las letras no frenan lo primero que se ve: llegan enseguida y se cambian solas -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" media="print" onload="this.media='all'">
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
       }
     }
   </script>
   <!-- se piden ya, en paralelo con el resto: son lo más pesado de la carga (van después del importmap) -->
-  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" crossorigin>
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js" crossorigin>
   <!-- precarga: los módulos del sitio, todos juntos; si no, el navegador los descubre de a tandas (lo rehace tools/precarga.pl) -->
   <link rel="modulepreload" href="js/main.js">
@@ -57,6 +58,7 @@
   <link rel="modulepreload" href="js/art/textures.js">
   <link rel="modulepreload" href="js/art/random.js">
   <link rel="modulepreload" href="js/art/svg.js">
+  <link rel="modulepreload" href="js/views/preparar.js">
   <link rel="modulepreload" href="js/content/index.js">
   <link rel="modulepreload" href="js/art/terrain.js">
   <link rel="modulepreload" href="js/content/cosmere.js">
@@ -85,8 +87,8 @@
   <link rel="modulepreload" href="js/art/city.js">
   <link rel="modulepreload" href="js/content/roshar/llanuras-plano.js">
   <link rel="modulepreload" href="js/content/roshar/urithiru-plano.js">
-  <link rel="modulepreload" href="js/content/scadrial/kredik-layout.js">
   <link rel="modulepreload" href="js/art/barrios.js">
+  <link rel="modulepreload" href="js/content/scadrial/kredik-layout.js">
   <!-- fin precarga -->
 </head>
 <body>

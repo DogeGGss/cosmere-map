@@ -12,7 +12,7 @@
 import { LITE, canvasTexture } from '../../../views/scene3d.js';
 import { rng } from '../../../art/random.js';
 import { roughen } from '../../../art/svg.js';
-import { earth, flagstones, scaled } from '../../../art/piezas3d.js';
+import { earth, flagstones, scaled, fuse } from '../../../art/piezas3d.js';
 import { L, ls, WALL, RIVER, KREDIK, FOUNTAIN, GATES, AVENUES, inside, nearRiver } from '../luthadel.js';
 import { HILL } from '../kredik-layout.js';
 import { gothic } from './gotico.js';
@@ -170,13 +170,8 @@ export function build(THREE) {
     return !avenues.some((a) => distToLine(x, z, a) < pad + 0.42);
   };
   const put = (piece, list) => root.add(piece.instances(mats, list));
-  const solid = (piece, x, z, s, ry) => {
-    const g = piece.group(mats, { occludes: false });
-    g.position.set(x, 0, z);
-    g.rotation.y = ry;
-    g.scale.setScalar(s);
-    root.add(g);
-  };
+  const fixed = new G.Pieza(); // los edificios sueltos, todos juntos: una malla por material
+  const solid = (piece, x, z, s, ry) => fixed.absorb(piece, x, 0, z, ry, s);
 
   const names = [];
   for (const [kind, px, py, s, ry, name, h] of LANDMARKS) {
@@ -368,6 +363,9 @@ export function build(THREE) {
   ];
 
   let t = 40;
+  root.add(fixed.group(mats, { occludes: false }));
+  fuse(THREE, root);
+
   return {
     root,
     target: new THREE.Vector3(8, 6.6, 1),

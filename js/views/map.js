@@ -19,6 +19,15 @@ export function setPrefer3D(v) {
   prefer3D = !!v;
 }
 
+/** Pide de una vez todo lo que hace falta para el modelo 3D de un lugar; si no, cada archivo se descubre recién al llegar el anterior. */
+export function preload3D(map) {
+  if (!map?.scene || !prefer3D) return;
+  const quiet = (p) => p.catch(() => {}); // si falla, lo avisa setMode
+  quiet(import('./scene3d.js'));
+  quiet(import('../art/piezas3d.js'));
+  quiet(map.scene.load());
+}
+
 function renderArt(map) {
   if (typeof map.art !== 'function') return map.art ?? '';
   if (!artCache.has(map)) artCache.set(map, map.art());
@@ -97,6 +106,12 @@ export class MapView {
     this.onSetMoment = onSetMoment;
     this.tooltip = tooltip;
     this.frame = null;
+    // las pastillas y los nombres se miden de nuevo cuando llega su letra
+    document.fonts?.addEventListener('loadingdone', () => {
+      if (!this.frame?.svg) return;
+      for (const t of this.frame.texts ?? []) t.shown = null;
+      this.scheduleDeclutter(this.frame);
+    });
   }
 
   get visible() {
@@ -126,11 +141,14 @@ export class MapView {
     const spots = visibleHotspots(place).map((h) => ({ h, target: resolve(h.place) }));
     for (const { h, target } of spots) f.hotspots.set(target.id, { x: h.x, y: h.y });
 
+    // el plano de una estructura que se abre en 3D no se ve: se dibuja (y se baja su imagen) recién si se lo pide
+    f.planPending = !!map.scene && prefer3D;
+    preload3D(map);
     f.el.innerHTML =
       `<svg class="map-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa de ${esc(place.name)}">` +
       `<g class="viewport"><rect class="sea" width="${W}" height="${H}"/>` +
       // el dibujo no se sale del cuadro (caminos, ríos y costas siguen de largo)
-      `<svg x="0" y="0" width="${W}" height="${H}" overflow="hidden">${renderArt(map)}</svg>` +
+      `<svg class="map-art" x="0" y="0" width="${W}" height="${H}" overflow="hidden">${f.planPending ? '' : renderArt(map)}</svg>` +
       `<g class="hotspots">${spots.map((s) => this.hotspotSvg(s)).join('')}</g></g></svg>` +
       `<div class="scene3d"></div>` +
       `<div class="map-controls">${map.scene ? `<button type="button" class="mode-toggle" data-mode aria-label="Cambiar entre 3D y plano"></button>` : ''}<button type="button" data-zoom="in" aria-label="Acercar">+</button><button type="button" data-zoom="out" aria-label="Alejar">−</button><button type="button" data-zoom="reset" aria-label="Ver todo">⤢</button></div>`;
@@ -142,11 +160,22 @@ export class MapView {
     this.apply(f);
     f.ro = new ResizeObserver(() => this.scheduleDeclutter(f));
     f.ro.observe(f.svg);
-    document.fonts?.ready.then(() => this.scheduleDeclutter(f)); // las pastillas se miden con la letra ya cargada
     if (map.scene) {
       f.sceneDef = map.scene;
+      f.map = map;
       this.setMode(f, prefer3D ? '3d' : 'plan');
     }
+  }
+
+  /** Dibuja el plano que había quedado pendiente. */
+  drawPlan(f) {
+    if (!f.planPending) return;
+    f.planPending = false;
+    f.el.querySelector('.map-art').innerHTML = renderArt(f.map);
+    f.texts = null;
+    if (!f.el.isConnected) return;
+    settle(f.el);
+    this.home(f);
   }
 
   hotspotSvg({ h, target }) {
@@ -390,7 +419,7 @@ export class MapView {
   }
 
   home(f) {
-    if (!f.viewport) return;
+    if (!f.viewport || f.planPending) return;
     f.view = this.homeView(f);
     this.apply(f);
   }
@@ -449,6 +478,7 @@ export class MapView {
     }
     if (mode !== '3d') {
       f.scene?.stop();
+      this.drawPlan(f);
       this.scheduleDeclutter(f, 0);
       return;
     }
@@ -517,7 +547,7 @@ export class MapView {
         await zoom;
         await wait(350);
       } else if (direction === 'out' && old) {
-        const p = next.hotspots.get(focusId);
+        const p = !next.planPending && next.hotspots.get(focusId);
         this.layer.insertBefore(next.el, old.el);
         settle(next.el);
         this.home(next);
@@ -527,7 +557,7 @@ export class MapView {
         }
         this.enter(next, 'enter-out');
         old.el.classList.add('leave-out');
-        await (p ? this.animateView(next, this.homeView(next), 1000) : wait(800));
+        await (p ? this.animateView(next, this.homeView(next), 1000) : wait(next.planPending ? 1000 : 800));
       } else if (direction === 'space') {
         this.layer.appendChild(next.el);
         settle(next.el);
@@ -581,6 +611,7 @@ export class MapView {
   /* ---------- etiquetas que no se pisan ---------- */
 
   scheduleDeclutter(f, delay = 140) {
+    if (f.planPending) return;
     clearTimeout(f.dcTimer);
     f.dcTimer = setTimeout(() => this.declutter(f), delay);
   }
@@ -591,7 +622,7 @@ export class MapView {
    * puntos clicables nunca se ocultan: si chocan entre sí, uno pasa arriba.
    */
   declutter(f) {
-    if (!f.el.isConnected || !f.svg) return;
+    if (!f.el.isConnected || !f.svg || f.planPending) return;
     if (!f.texts) {
       f.texts = [...f.svg.querySelectorAll('.viewport text')]
         .map((el, i) => {

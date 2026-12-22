@@ -10,6 +10,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as textures from '../art/textures.js';
 import { rng } from '../art/random.js';
 import { esc } from '../art/svg.js';
+import { prepare } from './preparar.js';
 
 const TAU = Math.PI * 2;
 /** Tamaño de los sistemas vistos de lejos; `other`: los vecinos del que se está mirando, para que no parezcan un segundo sol. */
@@ -185,6 +186,7 @@ export class CosmosView {
 
   async init(progress = () => {}) {
     const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' }));
+    renderer.debug.checkShaderErrors = ['localhost', '127.0.0.1'].includes(location.hostname); // revisar cada programa frena la carga
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -249,6 +251,7 @@ export class CosmosView {
    * arma llevaba más tiempo que armarla.
    */
   async start() {
+    await prepare(this.renderer, this.scene, this.camera); // la placa de video los prepara todos a la vez, sin frenar la página
     await this.warmUp();
     this.clock.getDelta();
     requestAnimationFrame(this.loop);
@@ -541,6 +544,10 @@ export class CosmosView {
       mesh: new THREE.SphereGeometry(1, 64, 48),
       halo: new THREE.SphereGeometry(1.2, 48, 32),
       rim: new THREE.SphereGeometry(1.005, 48, 32),
+      // de lejos, cuando el planeta mide unos pocos puntos, alcanza con muchos menos triángulos
+      far: [1, 1.2, 1.005].map((k) => new THREE.SphereGeometry(k, 24, 16)),
+      moon: new THREE.SphereGeometry(1, 32, 24),
+      moonHalo: new THREE.SphereGeometry(1.2, 32, 24),
     });
     const mesh = new THREE.Mesh(geo.mesh, new THREE.MeshLambertMaterial());
     const halo = new THREE.Mesh(geo.halo, shellMaterial(HALO_FRAG, THREE.BackSide, 1.0));
@@ -751,11 +758,12 @@ export class CosmosView {
     } else {
       material = new THREE.MeshLambertMaterial({ map: this.moonTex, color: def.color });
     }
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(def.radius, 32, 24), material);
+    const mesh = new THREE.Mesh(this.bodyGeo.moon, material);
+    mesh.scale.setScalar(def.radius);
     mesh.position.x = def.distance;
     spinner.add(mesh);
     if (def.planet) {
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(def.radius * 1.2, 32, 24), shellMaterial(HALO_FRAG, THREE.BackSide, 1.0));
+      const halo = new THREE.Mesh(this.bodyGeo.moonHalo, shellMaterial(HALO_FRAG, THREE.BackSide, 1.0));
       halo.material.uniforms.uColor.value.set('#9fd0ff');
       mesh.add(halo);
     }
@@ -1002,6 +1010,17 @@ export class CosmosView {
     for (const s of this.systems.values()) {
       for (const c of s.group.children) if (c.isPoints && c.userData.spin) c.rotation.y += dt * c.userData.spin;
       s.core.rotation.y += dt * 0.02;
+    }
+
+    // El detalle de cada esfera, según lo que mide en la pantalla (con margen, para que no vaya y venga)
+    const perUnit = this.canvas.clientHeight / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    for (const b of this.bodies.values()) {
+      const px = (b.radius * b.grow * b.group.scale.x * perUnit) / b.group.position.distanceTo(this.camera.position);
+      const far = px < (b.far ? 16 : 13);
+      if (far === b.far) continue;
+      b.far = far;
+      const g = this.bodyGeo;
+      [b.mesh.geometry, b.halo.geometry, b.rim.geometry] = far ? g.far : [g.mesh, g.halo, g.rim];
     }
 
     // La cámara acompaña al planeta elegido

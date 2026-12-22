@@ -121,11 +121,14 @@ export function createGuide(btn, { look }) {
   const dim = root.querySelector('.gd-dim'), ring = root.querySelector('.gd-ring'), card = root.querySelector('.gd-card');
   const next = root.querySelector('.gd-next');
   let steps = [], i = 0, lastFocus = null;
+  let size = null, spot = ''; // lo que mide el cartel y dónde quedó: medir y mover en cada cuadro frena al celular
+  document.fonts?.addEventListener('loadingdone', () => (size = null));
 
   function close() {
     if (root.hidden) return;
     root.hidden = true;
     steps = [];
+    spot = '';
     if (root.contains(document.activeElement) || document.activeElement === document.body) lastFocus?.focus?.({ preventScroll: true });
   }
 
@@ -136,6 +139,7 @@ export function createGuide(btn, { look }) {
     root.querySelector('#gd-text').textContent = steps[i].text;
     root.querySelector('.gd-count').textContent = steps.length > 1 ? `${i + 1} de ${steps.length}` : '';
     next.textContent = i === steps.length - 1 ? 'Listo' : 'Siguiente';
+    size = null;
     place();
     next.focus({ preventScroll: true });
   }
@@ -148,9 +152,14 @@ export function createGuide(btn, { look }) {
       box = { l: Math.max(2, box.l - PAD), t: Math.max(2, box.t - PAD), r: Math.min(W - 2, box.r + PAD), b: Math.min(H - 2, box.b + PAD) };
       if (box.r - box.l < 8 || box.b - box.t < 8) box = null;
     }
+    const inset = parseFloat(document.body.style.getPropertyValue('--inset-b')) || 0;
+    const now = [W, H, inset, i, ...(box ? Object.values(box) : [])].join();
+    if (size && now === spot) return;
+    if (!size || !spot.startsWith(`${W},${H},`)) size = [card.offsetWidth, card.offsetHeight];
+    spot = now;
     ring.hidden = !box;
-    const w = card.offsetWidth, h = card.offsetHeight;
-    let x = (W - w) / 2, y = H - h - GAP - (parseFloat(document.body.style.getPropertyValue('--inset-b')) || 0); // sin nada que señalar, abajo, para no tapar
+    const [w, h] = size;
+    let x = (W - w) / 2, y = H - h - GAP - inset; // sin nada que señalar, abajo, para no tapar
     if (box) {
       const { l, t, r, b } = box, k = Math.min(16, (b - t) / 2);
       Object.assign(ring.style, { left: `${l}px`, top: `${t}px`, width: `${r - l}px`, height: `${b - t}px`, borderRadius: `${k}px` });
@@ -171,9 +180,10 @@ export function createGuide(btn, { look }) {
     card.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 
+  let turn = 0;
   function follow() {
     if (root.hidden) return;
-    place(); // en el espacio, lo señalado se mueve
+    if (++turn % 2) place(); // en el espacio y en los modelos, lo señalado se mueve
     requestAnimationFrame(follow);
   }
 

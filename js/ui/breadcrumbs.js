@@ -7,7 +7,7 @@ export function createBreadcrumbs(el, { onNavigate, back }) {
   // en el celular entra en una línea: que se vea siempre el final, aunque cambie el tamaño o la letra
   const toEnd = () => (el.scrollLeft = el.scrollWidth);
   new ResizeObserver(toEnd).observe(el);
-  document.fonts?.ready.then(toEnd);
+  document.fonts?.addEventListener('loadingdone', toEnd);
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-place]');
     if (b) onNavigate(b.dataset.place);

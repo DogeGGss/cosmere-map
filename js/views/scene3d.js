@@ -8,6 +8,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { esc } from '../art/svg.js';
+import { painted } from '../art/pixeles.js';
+import { prepare } from './preparar.js';
 
 const css = (name) => parseFloat(getComputedStyle(document.body).getPropertyValue(name)) || 0;
 
@@ -22,6 +24,34 @@ const MEMORY = navigator.deviceMemory ?? 8;
 const CORES = navigator.hardwareConcurrency ?? 8;
 export const LITE = (COARSE && (MEMORY <= 4 || CORES <= 4)) || MEMORY <= 2;
 const MAX_RATIO = LITE ? 1.25 : COARSE ? 1.75 : 2;
+
+/** Deja que la página atienda lo suyo (la animación de carga, un toque) y sigue. */
+const breathe = () => new Promise((r) => setTimeout(r));
+
+/**
+ * Un mismo material en mallas comunes y en mallas repetidas obliga a Three.js a
+ * rehacer cuentas en cada cuadro, cada vez que pasa de una a otra. Acá cada
+ * clase de malla recibe su propia copia. Devuelve las copias con su original.
+ */
+function splitMaterials(root) {
+  const uses = new Map(), twins = [];
+  root.traverse((o) => {
+    const m = o.material;
+    if (!o.isMesh || Array.isArray(m) || m.isShaderMaterial) return;
+    const kind = !o.isInstancedMesh ? 'sola' : o.instanceColor ? 'teñida' : 'repetida';
+    const own = uses.get(m) ?? new Map([[kind, m]]);
+    uses.set(m, own);
+    if (!own.has(kind)) {
+      const copy = m.clone();
+      copy.onBeforeCompile = m.onBeforeCompile;
+      copy.customProgramCacheKey = m.customProgramCacheKey;
+      own.set(kind, copy);
+      twins.push([copy, m]);
+    }
+    o.material = own.get(kind);
+  });
+  return twins;
+}
 
 export class Scene3D {
   /**
@@ -44,7 +74,12 @@ export class Scene3D {
   async init(scene, cameraState, arrival = null) {
     const mod = await scene.load();
     if (this.disposed) return;
+    await breathe();
+    if (this.disposed) return;
     const model = (this.model = mod.build(THREE, scene.options ?? {}));
+    this.twins = splitMaterials(model.root);
+    await breathe();
+    if (this.disposed) return;
 
     const canvas = document.createElement('canvas');
     canvas.className = 'scene3d-canvas';
@@ -56,6 +91,7 @@ export class Scene3D {
     this.host.append(canvas, labels, hint);
 
     const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE, powerPreference: 'high-performance' }));
+    renderer.debug.checkShaderErrors = ['localhost', '127.0.0.1'].includes(location.hostname); // revisar cada programa frena la carga
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_RATIO));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = model.toneMapping ?? THREE.ACESFilmicToneMapping;
@@ -107,8 +143,13 @@ export class Scene3D {
     controls.update();
 
     this.buildLabels(model.labels ?? []);
+    // la placa de video prepara los materiales por su cuenta mientras terminan de pintarse las texturas
+    await Promise.all([painted(), prepare(renderer, s, camera)]);
+    if (this.disposed) return;
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(this.host);
+    this.onFonts = () => this.labels.forEach((l) => (l.size = null));
+    document.fonts?.addEventListener('loadingdone', this.onFonts);
     this.raycaster = new THREE.Raycaster();
     this.occluders = [];
     model.root.traverse((o) => o.isMesh && o.userData.occludes && this.occluders.push(o));
@@ -226,6 +267,7 @@ export class Scene3D {
     const f = this.freeArea();
     this.camera.setViewOffset(W, H, W / 2 - (f.x + f.w / 2), H / 2 - (f.y + f.h / 2), W, H);
     this.camera.updateProjectionMatrix();
+    for (const l of this.labels ?? []) l.size = null; // la letra cambia entre celular y computadora
   }
 
   buildLabels(list) {
@@ -242,7 +284,7 @@ export class Scene3D {
       }
       this.labelsEl.appendChild(el);
       const prio = { title: 100, link: 90, major: 70, small: 40, note: 20 }[l.place ? 'link' : l.kind ?? 'small'] ?? 40;
-      return { ...l, el, prio, pos: new THREE.Vector3(...l.at), hidden: false, occluded: false };
+      return { ...l, el, prio, pos: new THREE.Vector3(...l.at), occluded: false, size: null, css: '', cls: '' };
     });
     this.labels.sort((a, b) => b.prio - a.prio);
   }
@@ -253,7 +295,9 @@ export class Scene3D {
     const check = frame % 2 ? null : this.labels[(frame / 2) % this.labels.length];
     const { w: W, h: H } = this.size;
     const placed = [];
-    const v = new THREE.Vector3();
+    const v = (this.probe ??= new THREE.Vector3());
+    // se mide una sola vez y todas juntas: medir después de mover cada una obliga a recalcular la página
+    for (const l of this.labels) l.size ??= [l.el.offsetWidth, l.el.offsetHeight];
     const camPos = this.camera.position;
     for (const l of this.labels) {
       v.copy(l.pos).project(this.camera);
@@ -266,8 +310,7 @@ export class Scene3D {
         this.raycaster.far = dist - 1.5;
         l.occluded = this.raycaster.intersectObjects(this.occluders, false).length > 0;
       }
-      l.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
-      const w = l.el.offsetWidth, h = l.el.offsetHeight;
+      const [w, h] = l.size;
       // un nombre que no entra entero en la pantalla no se muestra (quedaría cortado)
       const off = behind || x - w / 2 < 2 || x + w / 2 > W - 2 || y - h / 2 < 2 || y + h / 2 > H - 2;
       const boxAt = (dy) => [x - w / 2 - 3, y + dy - h / 2 - 2, x + w / 2 + 3, y + dy + h / 2 + 2];
@@ -282,12 +325,16 @@ export class Scene3D {
           box = b;
         }
       }
-      l.el.style.transform = `translate(${x.toFixed(1)}px, ${(y + dy).toFixed(1)}px) translate(-50%, -50%)`;
       const hit = !off && clash(box);
       // los que quedan detrás del modelo no se ocultan: se atenúan
       const hide = off || (hit && l.prio < 90);
-      l.el.classList.toggle('hidden', hide);
-      l.el.classList.toggle('occluded', !hide && l.occluded);
+      const css = `translate(${x.toFixed(1)}px, ${(y + dy).toFixed(1)}px) translate(-50%, -50%)`, cls = hide ? 'hidden' : l.occluded ? 'occluded' : '';
+      if (css !== l.css) l.el.style.transform = l.css = css;
+      if (cls !== l.cls) {
+        l.cls = cls;
+        l.el.classList.toggle('hidden', cls === 'hidden');
+        l.el.classList.toggle('occluded', cls === 'occluded');
+      }
       if (!hide) placed.push(box);
     }
   }
@@ -309,6 +356,7 @@ export class Scene3D {
         this.scene.fog.far = this.fog.far + back;
       }
       this.model.update?.(dt, this.camera);
+      for (const [copy, m] of this.twins) copy.emissiveIntensity = m.emissiveIntensity; // lo que titila, titila en todas
       this.renderer.render(this.scene, this.camera);
       this.placeLabels(this.frame++);
     };
@@ -370,9 +418,10 @@ export class Scene3D {
     this.disposed = true;
     this.stop();
     this.ro?.disconnect();
+    document.fonts?.removeEventListener('loadingdone', this.onFonts);
     this.controls?.dispose();
     this.tooltip?.hide();
-    this.scene?.traverse((o) => {
+    (this.scene ?? this.model?.root)?.traverse((o) => {
       o.geometry?.dispose();
       for (const m of [].concat(o.material ?? [])) {
         for (const v of Object.values(m)) if (v?.isTexture) v.dispose();

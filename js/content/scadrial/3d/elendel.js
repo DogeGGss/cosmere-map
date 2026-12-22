@@ -15,7 +15,7 @@
 import { LITE, canvasTexture } from '../../../views/scene3d.js';
 import { rng, makeNoise3, fbm } from '../../../art/random.js';
 import { roughen } from '../../../art/svg.js';
-import { earth, flagstones, scaled } from '../../../art/piezas3d.js';
+import { earth, flagstones, scaled, fuse } from '../../../art/piezas3d.js';
 import { E, es, R, BAY, RIVER, CANALS, SPOTS, RAILS, nearWater } from '../elendel.js';
 import { atmosphere, skyAndSun, smoke, srgb } from './aire.js';
 import { industrial } from './era2.js';
@@ -49,23 +49,50 @@ const LOOKS = {
 
 /* ---------- geometría en el plano ---------- */
 
+/** Los puntos de una línea en una lista plana, con su recuadro: se recorren miles de veces. */
+const flats = new WeakMap();
+function flat(pts) {
+  let f = flats.get(pts);
+  if (!f) {
+    f = { p: Float64Array.from(pts.flat()), x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+    for (const [x, z] of pts) {
+      f.x0 = Math.min(f.x0, x);
+      f.x1 = Math.max(f.x1, x);
+      f.z0 = Math.min(f.z0, z);
+      f.z1 = Math.max(f.z1, z);
+    }
+    flats.set(pts, f);
+  }
+  return f;
+}
+
 function inPoly(x, z, pts) {
+  const f = flat(pts), p = f.p, n = p.length;
+  if (x > f.x1 || x < f.x0 || z > f.z1 || z < f.z0) return false;
   let ok = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [xi, zi] = pts[i], [xj, zj] = pts[j];
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) ok = !ok;
+  for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
+    const zi = p[i + 1], zj = p[j + 1];
+    if (zi > z !== zj > z && x < ((p[j] - p[i]) * (z - zi)) / (zj - zi) + p[i]) ok = !ok;
   }
   return ok;
 }
 
 function distToLine(x, z, pts) {
+  const { p } = flat(pts);
   let best = Infinity;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1)));
-    best = Math.min(best, Math.hypot(x - (ax + t * (bx - ax)), z - (az + t * (bz - az))));
+  for (let i = 0; i < p.length - 2; i += 2) {
+    const ax = p[i], az = p[i + 1], ex = p[i + 2] - ax, ez = p[i + 3] - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)));
+    const dx = x - (ax + t * ex), dz = z - (az + t * ez), d = dx * dx + dz * dz;
+    if (d < best) best = d;
   }
-  return best;
+  return Math.sqrt(best);
+}
+
+/** ¿Pasa la línea a menos de `d`? */
+function within(x, z, pts, d) {
+  const f = flat(pts);
+  return x > f.x0 - d && x < f.x1 + d && z > f.z0 - d && z < f.z1 + d && distToLine(x, z, pts) < d;
 }
 
 /** Una curva suave por esos puntos, con un punto cada `step`. */
@@ -210,14 +237,8 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     if (!shadow) g.traverse((o) => (o.castShadow = false));
     root.add(g);
   };
-  const solid = (piece, x, z, ry = 0, s = C, y = 0) => {
-    const g = piece.group(mats, { occludes: false });
-    g.position.set(x, y, z);
-    g.rotation.y = ry;
-    g.scale.setScalar(s);
-    root.add(g);
-    return g;
-  };
+  const fixed = new G.Pieza(); // los edificios sueltos, todos juntos: una malla por material
+  const solid = (piece, x, z, ry = 0, s = C, y = 0) => fixed.absorb(piece, x, y, z, ry, s);
   const r = rng('elendel-3d'), pick = (list) => list[Math.floor(r() * list.length)];
   const tint = (list) => new THREE.Color(pick(list));
 
@@ -307,12 +328,12 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     [...es(RAILS[2].slice(1)).map(P), [-25.6, 27], [-20, 38], [-11.6, 46]],
   ].map((pts) => smooth(THREE, pts, 0.6));
 
-  const road = mats.calle;
+  const road = mats.calle, dirt = lam({ color: '#a89a7c' });
   for (const a of AVENUES) {
     const pts = Array.from({ length: 30 }, (_, i) => polar(a, 2.6 + (i / 29) * (RAD + 0.4)));
     lay(ribbon(THREE, pts, 0.7, 0.02), road);
     const out = Array.from({ length: 40 }, (_, i) => polar(a + Math.sin(i * 0.22) * 0.03, RAD + 2 + i * 1.6)).filter(([x, z]) => !inBay(x, z));
-    if (out.length > 3) lay(ribbon(THREE, out, 0.42, 0.0), lam({ color: '#a89a7c' }));
+    if (out.length > 3) lay(ribbon(THREE, out, 0.42, 0.0), dirt);
   }
   for (const [d, w] of [[RAD + 0.05, 0.86], [MID, 0.62], [MOAT + 0.42, 0.5]]) lay(ribbon(THREE, ringPts(d), w, 0.022), road);
 
@@ -329,7 +350,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     });
   };
   const close = rails.map((pts) => pts.filter(([x, z], i) => Math.hypot(x, z) < 80 && i % 2 === 0));
-  const onRail = (x, z, pad) => close.some((pts) => distToLine(x, z, pts) < pad + 0.3);
+  const onRail = (x, z, pad) => close.some((pts) => within(x, z, pts, pad + 0.3));
   const wetAt = (x, z, pad = 0) => nearWater(x * 10 + 500, z * 10 + 320) || (pad && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => nearWater((x + a * pad) * 10 + 500, (z + b * pad) * 10 + 320)));
 
   const labels = [];
@@ -527,7 +548,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   /* ---------- afuera: campos, quintas y arboledas ---------- */
 
   const rf = rng('el-campos'), farms = [], strips = [];
-  const outside = (x, z, pad) => Math.hypot(x, z) > RAD + 3.6 && !basins.some(([p, q]) => Math.hypot(p - x, q - z) < pad + 1.6) && !nearBay(x, z, pad + 1) && distToLine(x, z, river) > pad + 1.4 && !onRail(x, z, pad);
+  const outside = (x, z, pad) => Math.hypot(x, z) > RAD + 3.6 && !basins.some(([p, q]) => Math.hypot(p - x, q - z) < pad + 1.6) && !nearBay(x, z, pad + 1) && !within(x, z, river, pad + 1.4) && !onRail(x, z, pad);
   for (let i = 0; i < 3600 && farms.length < 430; i++) {
     const a = rf() * TAU, d = RAD + 5 + Math.pow(rf(), 0.8) * 46, [x, z] = polar(a, d);
     if (!outside(x, z, 1.8) || farms.some(([p, q]) => Math.hypot(p - x, q - z) < 3.5)) continue;
@@ -620,16 +641,34 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
 
   /* ---------- lo que se mueve: trenes, automóviles y barcazas ---------- */
 
-  const moving = (piece) => {
-    const g = piece.group(mats, { occludes: false });
-    g.traverse((o) => (o.castShadow = false));
-    g.scale.setScalar(C);
+  root.add(fixed.group(mats, { occludes: false }));
+
+  // las copias de un mismo vehículo se dibujan de una vez; `moved` las lleva adonde se las puso
+  const fleets = [];
+  const moving = (piece, n) => {
+    const g = piece.instances(mats, Array.from({ length: n }, () => ({ x: 0, z: 0 })));
+    g.traverse((o) => {
+      o.castShadow = o.frustumCulled = false;
+    });
     root.add(g);
-    return g;
+    const cars = Array.from({ length: n }, () => new THREE.Object3D());
+    for (const c of cars) c.scale.setScalar(C);
+    fleets.push([g.children, [...cars]]);
+    return cars;
+  };
+  const moved = () => {
+    for (const [meshes, cars] of fleets) {
+      cars.forEach((c, i) => {
+        c.updateMatrix();
+        for (const m of meshes) m.setMatrixAt(i, c.matrix);
+      });
+      for (const m of meshes) m.instanceMatrix.needsUpdate = true;
+    }
   };
   // cada tren va y vuelve por su línea; `from`: hasta dónde llega sin salirse de la ciudad
+  const engines = moving(G.engine(), 3), coaches = moving(G.coach(), 14);
   const trains = [[rails[0], 5, 2.3, 60], [rails[1], 6, 2.6, 190], [rails[2], 3, 1.5, 0]].map(([pts, n, v, s]) => {
-    const way = track(pts), cars = [moving(G.engine()), ...Array.from({ length: n }, () => moving(G.coach()))];
+    const way = track(pts), cars = [engines.pop(), ...coaches.splice(0, n)];
     return { way, cars, v, s, len: n * 1.02 };
   });
   const moveTrain = (tr, dt) => {
@@ -677,7 +716,8 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     for (const m of fleet) m.instanceMatrix.needsUpdate = true;
   };
 
-  const boats = [[east, 6, 1], [east, 26, 1], [west, 4, 1], [west, 12, 1]].map(([pts, s]) => ({ way: track(pts), s, mesh: moving(G.barge()) }));
+  const barges = moving(G.barge(), 4);
+  const boats = [[east, 6, 1], [east, 26, 1], [west, 4, 1], [west, 12, 1]].map(([pts, s], i) => ({ way: track(pts), s, mesh: barges[i] }));
   const moveBoats = (dt) => {
     for (const b of boats) {
       b.s += dt * 0.32;
@@ -689,6 +729,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   for (const tr of trains) moveTrain(tr, 0);
   moveAutos(0);
   moveBoats(0);
+  moved();
 
   const fumes = smoke(THREE, root, [...plumes, ...hearths], { tones: look.smoke, seed: 'el-humo' });
 
@@ -703,6 +744,8 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   mark('Bahía Hammondar', -36, 0.5, 5, null, 'note');
   mark('Río Irongate', 33, 0.6, river.reduce((b, p) => (Math.abs(p[0] - 33) < Math.abs(b[0] - 33) ? p : b))[1], null, 'note');
   labels.push({ at: [-3, 15.5, -12], text: 'Elendel', sub: 'Capital de la Cuenca', kind: 'title' });
+
+  fuse(THREE, root);
 
   let t = 30;
   return {
@@ -725,6 +768,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       for (const tr of trains) moveTrain(tr, dt);
       moveAutos(dt);
       moveBoats(dt);
+      moved();
     },
   };
 }

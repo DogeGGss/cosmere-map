@@ -7,7 +7,7 @@ import { getMoment, setMoment, onMomentChange, isMoment, setActiveTimeline, acti
 import { resolve, ancestry, getPlace, planetOf, hasMap, explorable, timelineOf, placesOfKind } from './core/registry.js';
 import { allowed, answered, limitOrder, onLimitChange, setLimit, NOTHING } from './core/reading.js';
 import { DEFAULT_TIMELINE, TIMELINES } from './content/timeline.js';
-import { MapView, setPrefer3D } from './views/map.js';
+import { MapView, setPrefer3D, preload3D } from './views/map.js';
 import { createLoading } from './ui/loading.js';
 import { createTooltip } from './ui/tooltip.js';
 import { createBreadcrumbs } from './ui/breadcrumbs.js';
@@ -55,6 +55,7 @@ const initial = parseHash();
 if (initial.v === 'plano') setPrefer3D(false); // un link compartido desde la vista en plano
 setActiveTimeline(timelineOf(getPlace(initial.id) ? initial.id : 'cosmere'));
 applyHashMoment(initial.id, initial.t);
+if (getPlace(initial.id)) preload3D(resolve(initial.id).map);
 
 const go = (id) => setHash(id);
 const loading = createLoading($('#loading'));
@@ -320,6 +321,9 @@ async function askAll() {
   }
 }
 
+/** Ya está lo que se vino a ver: es el momento de adelantar otras descargas (ver content/roshar/roshar.js). */
+const calm = () => dispatchEvent(new Event('cosmere:calma'));
+
 async function start() {
   const startId = initial.id && getPlace(initial.id) ? initial.id : 'cosmere';
   const onMap = !inSpace(resolve(startId));
@@ -335,7 +339,10 @@ async function start() {
       loading.error('No se pudo iniciar el mapa. Revisá tu conexión o probá con otro navegador (hace falta WebGL).');
       return;
     }
-    if (!direct) path = await loading.ready();
+    if (!direct) {
+      calm();
+      path = await loading.ready();
+    }
   }
   markSeen();
   document.body.classList.add('ready');
@@ -363,6 +370,7 @@ async function start() {
     if (path === 'lector') await askAll();
     await landed;
     arriving = false;
+    calm();
     return;
   }
   if (onMap) $('#cosmos').classList.add('hidden');
@@ -371,21 +379,25 @@ async function start() {
   loading.hide();
   await arrival;
   arriving = false;
+  for (let i = 0; i < 60 && document.querySelector('.scene-loading, .terrain.painting'); i++) await sleep(500);
+  calm();
   if (onMap) warmUpCosmos();
 }
 
 /**
  * Deja lista la vista espacial mientras se mira un mapa. Espera a que la placa
  * de video termine con el mapa y a un momento de calma: si no, los dos trabajos
- * se pisan y la página se traba unos segundos.
+ * se pisan y la página se traba unos segundos. En un celular, además, espera a
+ * que no haya un modelo 3D en pantalla.
  */
 async function warmUpCosmos() {
   let touched = 0;
+  const busy3D = matchMedia('(pointer: coarse)').matches ? '.scene-loading, .terrain.painting, .map-frame.mode-3d' : '.scene-loading, .terrain.painting';
   const touch = () => (touched = performance.now());
   const events = ['pointermove', 'pointerdown', 'wheel', 'keydown', 'hashchange'];
   for (const e of events) window.addEventListener(e, touch, { passive: true });
   await sleep(6000);
-  while (!cosmosLoading && (document.hidden || performance.now() - touched < 1500 || document.querySelector('.scene-loading, .terrain.painting'))) await sleep(500);
+  while (!cosmosLoading && (document.hidden || performance.now() - touched < 1500 || document.querySelector(busy3D))) await sleep(500);
   for (const e of events) window.removeEventListener(e, touch);
   ensureCosmos().catch((err) => console.error(err)); // si falla, se vuelve a intentar al ir al espacio
 }

@@ -7,7 +7,8 @@
  */
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasTexture } from '../views/scene3d.js';
-import { rng, makeNoise3, fbm } from './random.js';
+import { rng } from './random.js';
+import { paintPixels } from './pixeles.js';
 
 /* ---------- plantas ---------- */
 
@@ -18,6 +19,29 @@ export const oct = (w, d, c = 0) => {
   return [[x, z - c], [x - c, z], [c - x, z], [-x, z - c], [-x, c - z], [c - x, -z], [x - c, -z], [x, c - z]];
 };
 export const ngon = (r, n = 24) => Array.from({ length: n }, (_, i) => [Math.cos((i / n) * Math.PI * 2) * r, Math.sin((i / n) * Math.PI * 2) * r]);
+
+/** Junta en una sola malla las que están sueltas en `root`, quietas y con el mismo material (calles, muelles, vías). */
+export function fuse(THREE, root) {
+  const by = new Map();
+  for (const o of root.children) {
+    if (!o.isMesh || o.isInstancedMesh || !o.visible || o.children.length) continue;
+    const key = [o.material.uuid, o.castShadow, o.receiveShadow, o.renderOrder, !!o.geometry.index, Object.keys(o.geometry.attributes).sort()].join();
+    by.set(key, [...(by.get(key) ?? []), o]);
+  }
+  for (const list of by.values()) {
+    if (list.length < 2) continue;
+    const [first] = list;
+    const mesh = new THREE.Mesh(mergeGeometries(list.map((o) => {
+      o.updateMatrix();
+      return o.geometry.applyMatrix4(o.matrix);
+    })), first.material);
+    mesh.castShadow = first.castShadow;
+    mesh.receiveShadow = first.receiveShadow;
+    mesh.renderOrder = first.renderOrder;
+    root.remove(...list);
+    root.add(mesh);
+  }
+}
 
 /* ---------- la pieza ---------- */
 
@@ -68,6 +92,13 @@ export function toolkit(THREE) {
     use(other, x, y, z, ry = 0, s = 1) {
       const m = place(x, y, z, ry, s);
       for (const [mat, list] of Object.entries(other.parts)) for (const g of list) (this.parts[mat] ??= []).push(g.clone().applyMatrix4(m));
+      return this;
+    }
+
+    /** Como `use`, pero la otra pieza se gasta: no se copia nada. Para juntar muchos edificios en una sola malla por material. */
+    absorb(other, x, y, z, ry = 0, s = 1) {
+      const m = place(x, y, z, ry, s);
+      for (const [mat, list] of Object.entries(other.parts)) for (const g of list) (this.parts[mat] ??= []).push(g.applyMatrix4(m));
       return this;
     }
 
@@ -294,88 +325,17 @@ export function blocks(THREE, color, seed, { rows = 6, cols = 4, vary = 0.1, gap
   }, { repeat: [1, 1] });
 }
 
-/** Dibuja punto por punto una textura chica; `fn(u, v)` devuelve [r, g, b]. */
-function pixels(THREE, size, fn) {
-  return canvasTexture(THREE, size, size, (g) => {
-    const img = g.createImageData(size, size);
-    for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i += 4) {
-      const c = fn(x / size, y / size);
-      img.data[i] = c[0];
-      img.data[i + 1] = c[1];
-      img.data[i + 2] = c[2];
-      img.data[i + 3] = 255;
-    }
-    g.putImageData(img, 0, 0);
-  }, { repeat: [1, 1] });
-}
+/** Textura chica pintada punto por punto (ver pixeles.js, que dice cómo es cada una). */
+const pixels = (THREE, size, fn, ...args) => canvasTexture(THREE, size, size, (g) => paintPixels(g, size, fn, ...args), { repeat: [1, 1] });
 
 /** Losas irregulares. */
-export function flagstones(THREE, color, seed, cells = 6) {
-  const r = rng(seed);
-  const base = [16, 8, 0].map((s) => (parseInt(color.slice(1), 16) >> s) & 255);
-  const pts = Array.from({ length: cells * cells }, (_, i) => [((i % cells) + 0.15 + r() * 0.7), (Math.floor(i / cells) + 0.15 + r() * 0.7), 0.9 + r() * 0.2]);
-  return pixels(THREE, 256, (u, v) => {
-    const x = u * cells, y = v * cells, cx = Math.floor(x), cy = Math.floor(y);
-    let d1 = 9, d2 = 9, k = 1;
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-      const gx = cx + i, gy = cy + j;
-      const p = pts[((gy + cells) % cells) * cells + ((gx + cells) % cells)];
-      const d = Math.hypot(p[0] + (gx < 0 ? -cells : gx >= cells ? cells : 0) - x, p[1] + (gy < 0 ? -cells : gy >= cells ? cells : 0) - y);
-      if (d < d1) [d2, d1, k] = [d1, d, p[2]];
-      else if (d < d2) d2 = d;
-    }
-    const edge = d2 - d1;
-    const m = k * (edge < 0.06 ? 0.78 : edge < 0.12 ? 0.94 : 1);
-    return base.map((c) => c * m);
-  });
-}
-
-/** Suelo o roca sin forma definida: manchas de ruido que se repiten sin costuras. */
-export function earth(THREE, seed, dark, light, { layers = 0, size = 256 } = {}) {
-  const n = makeNoise3(seed);
-  const rgb = (h) => [16, 8, 0].map((s) => (parseInt(h.slice(1), 16) >> s) & 255);
-  const A = rgb(dark), B = rgb(light), TAU = Math.PI * 2;
-  return pixels(THREE, size, (u, v) => {
-    // el ruido se recorre en círculos para que los bordes coincidan
-    const x = Math.cos(u * TAU) * 1.4 + 9, y = Math.sin(u * TAU) * 1.4 + 9, z = Math.cos(v * TAU) * 1.4 + 9, w = Math.sin(v * TAU) * 1.4;
-    let k = fbm(n, x + w, y - w, z, 5) * 0.75 + n(u * 90, v * 90, 3) * 0.25;
-    if (layers) k = k * 0.7 + (0.5 + 0.5 * Math.sin((v * layers + k * 1.2) * TAU)) * 0.3;
-    k = Math.max(0, Math.min(1, (k - 0.28) * 2.1));
-    return A.map((c, i) => c + (B[i] - c) * k);
-  });
-}
-
+export const flagstones = (THREE, color, seed, cells = 6) => pixels(THREE, 256, 'flagstones', color, seed, cells);
+/** Suelo o roca sin forma definida. */
+export const earth = (THREE, seed, dark, light, { layers = 0, size = 256 } = {}) => pixels(THREE, size, 'earth', seed, dark, light, layers);
 /** Surcos de un campo sembrado. */
-function furrows(THREE) {
-  const n = makeNoise3('surcos');
-  return pixels(THREE, 128, (u, v) => {
-    const k = Math.pow(0.5 + 0.5 * Math.sin(v * Math.PI * 2 * 4), 0.7), g = 0.9 + n(u * 40, v * 40, 1) * 0.2;
-    return [(112 + 34 * k) * g, (96 + 50 * k) * g, (62 + 22 * k) * g];
-  });
-}
-
-const SANDSTONE = [[158, 100, 78], [180, 118, 90], [194, 138, 102], [206, 170, 140], [172, 108, 84], [214, 188, 160], [186, 124, 90], [164, 102, 82]];
-/** Vetas onduladas rojas, blancas y naranjas, como las de las cuchillas de viento. */
-export function strata(THREE, seed, tones = SANDSTONE) {
-  const n = makeNoise3(seed), r = rng(seed);
-  // capas de grosor desparejo
-  const bands = [];
-  for (let at = 0, k = 0; at < 1; k++) {
-    bands.push([at, tones[k % tones.length].map((c) => c * (0.94 + r() * 0.12))]);
-    at += 0.014 + r() * r() * 0.075;
-  }
-  const TAU = Math.PI * 2;
-  return pixels(THREE, 512, (u, v) => {
-    const wob = Math.sin(u * TAU) * 0.035 + Math.sin(u * TAU * 3 + 1.3) * 0.012 + Math.sin(v * TAU * 2 + u * TAU * 2) * 0.012;
-    const f = (v + wob + 2) % 1;
-    let i = bands.length - 1;
-    while (i > 0 && bands[i][0] > f) i--;
-    const next = bands[(i + 1) % bands.length], end = i + 1 < bands.length ? next[0] : 1;
-    const t = Math.max(0, (f - (end - 0.012)) / 0.012);
-    const grain = 0.88 + n(u * 24, v * 120, 0) * 0.14 + n(u * 90, v * 90, 5) * 0.1;
-    return bands[i][1].map((c, k) => (c + (next[1][k] - c) * t * 0.5) * grain);
-  });
-}
+const furrows = (THREE) => pixels(THREE, 128, 'furrows');
+/** Vetas onduladas, como las de las cuchillas de viento. */
+export const strata = (THREE, seed, tones) => pixels(THREE, 512, 'strata', seed, tones);
 
 /** Ajusta una textura para que mida `k` unidades. */
 export const scaled = (t, k) => {
