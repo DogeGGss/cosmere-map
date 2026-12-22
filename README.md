@@ -6,9 +6,11 @@ Atlas interactivo del Cosmere de Brandon Sanderson. Empezás en el espacio, con 
 
 ## Cómo se usa
 
-- **Espacio:** arrastrá para girar, rueda para acercar, clic en un planeta para viajar.
+- **Bienvenida:** la primera vez elegís por dónde empezar: "No leí nada" (sin spoilers), "Ya leí los libros" (pregunta hasta dónde) o "Ver las ciudades" (la galería en 3D).
+- **Espacio:** los sistemas con cartel dorado ya se pueden recorrer; los apagados, todavía no. Arrastrá para girar, rueda para acercar, clic en un planeta para viajar.
 - **Mapas:** arrastrá para mover, rueda o pellizco para hacer zoom, clic en un punto brillante para entrar.
-- **Volver:** las migas de pan de arriba, o la tecla `Esc`.
+- **Ciudades en 3D:** el botón dorado del panel del Cosmere abre la galería.
+- **Volver:** el botón de arriba a la izquierda, o la tecla `Esc`, suben un nivel; con la ubicación de al lado se salta a cualquiera.
 - **Línea del tiempo:** clic en una época, o las flechas `←` `→`.
 - Cada vista tiene su dirección propia, para compartirla: `#/kholinar?t=tormenta-eterna`.
 
@@ -21,11 +23,12 @@ js/main.js              Coordina vistas, navegación y línea del tiempo
 js/core/                Línea del tiempo, registro de lugares, direcciones
 js/views/cosmos.js      Vista espacial en 3D (Three.js)
 js/views/map.js         Mapas 2D en SVG: zoom, arrastre, transiciones
-js/ui/                  Panel de información, migas, línea del tiempo, carga
+js/ui/                  Panel de información, ubicación, galería, línea del tiempo, carga
 js/art/                 Herramientas de dibujo (costas, montañas, texturas)
 js/content/             TODO el contenido: épocas, planetas, mapas
 tools/servidor.ps1      Servidor local para probar
 tools/relieves.html     Pinta los terrenos y los guarda en img/terreno/
+tools/fotos.html        Saca las fotos de la galería y las guarda en img/ciudades/
 tools/precarga.pl       Rehace en index.html la lista de módulos que se piden al entrar
 ```
 

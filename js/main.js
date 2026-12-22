@@ -4,9 +4,9 @@
  */
 import { parseHash, setHash, hashFor } from './core/router.js';
 import { getMoment, setMoment, onMomentChange, isMoment, setActiveTimeline, activeTimeline, momentsOf } from './core/timeline.js';
-import { resolve, ancestry, getPlace, planetOf, hasMap, timelineOf, placesOfKind } from './core/registry.js';
-import { allowed, answered, limitOrder, onLimitChange } from './core/reading.js';
-import { DEFAULT_TIMELINE } from './content/timeline.js';
+import { resolve, ancestry, getPlace, planetOf, hasMap, explorable, timelineOf, placesOfKind } from './core/registry.js';
+import { allowed, answered, limitOrder, onLimitChange, setLimit, NOTHING } from './core/reading.js';
+import { DEFAULT_TIMELINE, TIMELINES } from './content/timeline.js';
 import { MapView, setPrefer3D } from './views/map.js';
 import { createLoading } from './ui/loading.js';
 import { createTooltip } from './ui/tooltip.js';
@@ -17,6 +17,7 @@ import { createSearch } from './ui/search.js';
 import { createShare } from './ui/share.js';
 import { toast } from './ui/toast.js';
 import { createReadingDialog } from './ui/reading-dialog.js';
+import { createGallery } from './ui/gallery.js';
 import { watchLayout } from './ui/layout.js';
 
 const $ = (s) => document.querySelector(s);
@@ -58,8 +59,23 @@ const go = (id) => setHash(id);
 const loading = createLoading($('#loading'));
 const tooltip = createTooltip($('#tooltip'));
 const mapView = new MapView($('#map-layer'), { onNavigate: go, onSetMoment: requestMoment, tooltip });
-const breadcrumbs = createBreadcrumbs($('#breadcrumbs'), { onNavigate: go });
-const info = createInfoPanel($('#info-panel'), { onNavigate: go, onSetMoment: requestMoment });
+const breadcrumbs = createBreadcrumbs($('#breadcrumbs'), { onNavigate: go, back: $('#go-back') });
+const goAt = (id, t) => (location.hash = `#/${id}?t=${t}`);
+// desde la galería se entra directo, sin la pregunta de los libros: sin respuesta sólo se ve la primera época
+const gallery = createGallery({
+  onNavigate(id) {
+    askedNow.add(timelineOf(id));
+    go(id);
+  },
+  // de una época sin leer: se pregunta antes de viajar y, si no, se vuelve a la galería
+  async onGo(id, t) {
+    const tl = timelineOf(id), from = state.id;
+    askedNow.add(tl);
+    if (allowed(t, tl) || (await reading.ask(tl, { wanted: t }))) goAt(id, t);
+    else if (state.id === from) gallery.open();
+  },
+});
+const info = createInfoPanel($('#info-panel'), { onNavigate: go, onSetMoment: requestMoment, onGallery: () => gallery.open() });
 const timeline = createTimelineBar($('#timeline'), { onChange: requestMoment, onReading: () => reading.ask(activeTimeline()) });
 
 // Si baja lo leído y la época que se mira queda bloqueada, se vuelve a la última leída.
@@ -71,7 +87,7 @@ onLimitChange((tl) => {
 });
 const stubBadge = $('#stub-badge');
 // el buscador: si el lugar no existe en la época que se está mirando, se abre en la primera en la que existe
-createSearch($('#search-open'), { onNavigate: go, onGo: (id, t) => (location.hash = `#/${id}?t=${t}`) });
+createSearch($('#search-open'), { onNavigate: go, onGo: goAt });
 // compartir: el link de lo que se mira (lugar, época, y si una estructura se ve en plano)
 createShare($('#share-open'), {
   current() {
@@ -119,7 +135,9 @@ function cosmosUniverse() {
   for (const raw of placesOfKind('sistema')) {
     const sys = resolve(raw.id);
     if (!sys.exists || !sys.system) continue;
-    systems.push({ id: sys.id, name: sys.short ?? sys.name, tagline: sys.tagline, ...sys.system });
+    // de los que se pueden recorrer se dice qué saga es; los demás avisan que falta
+    const open = explorable(sys);
+    systems.push({ id: sys.id, name: sys.short ?? sys.name, tagline: open ? sys.books?.[0] ?? sys.tagline : 'Próximamente', explorable: open, ...sys.system });
     (sys.system.bodies ?? []).forEach((b, i) => {
       if (b.place) {
         const p = resolve(b.place);
@@ -277,9 +295,21 @@ function markSeen() {
   }
 }
 
+const sagas = () => Object.keys(TIMELINES).filter((tl) => tl !== DEFAULT_TIMELINE);
+
+/** "Ya leí los libros": pregunta saga por saga. Si se va a otro lado o cierra una, no insiste. */
+async function askAll() {
+  const list = sagas();
+  for (const [i, tl] of list.entries()) {
+    askedNow.add(tl);
+    if (!(await reading.ask(tl, { step: `${i + 1} de ${list.length}` })) || state.id !== 'cosmere') return;
+  }
+}
+
 async function start() {
   const startId = initial.id && getPlace(initial.id) ? initial.id : 'cosmere';
   const onMap = !inSpace(resolve(startId));
+  let path = null; // qué eligió en la bienvenida
   if (!onMap) {
     const direct = seenBefore() || startId !== 'cosmere';
     try {
@@ -291,7 +321,7 @@ async function start() {
       loading.error('No se pudo iniciar el mapa. Revisá tu conexión o probá con otro navegador (hace falta WebGL).');
       return;
     }
-    if (!direct) await loading.ready();
+    if (!direct) path = await loading.ready();
   }
   markSeen();
   document.body.classList.add('ready');
@@ -313,7 +343,12 @@ async function start() {
     setHash('cosmere', true);
     renderChrome();
     cosmos.setVisible(true);
-    await cosmos.intro();
+    if (path === 'ciudades') gallery.open();
+    const landed = cosmos.intro();
+    if (path === 'nuevo') for (const tl of sagas()) if (!answered(tl)) setLimit(tl, NOTHING);
+    if (path === 'lector') await askAll();
+    await landed;
+    if (path === 'nuevo' && state.id === 'cosmere') toast('Tocá Roshar o Scadrial para acercarte', 5000);
     return;
   }
   if (onMap) $('#cosmos').classList.add('hidden');

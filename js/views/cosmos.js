@@ -346,6 +346,8 @@ export class CosmosView {
       }
       sys.data = s;
       sys.label.innerHTML = `<span class="cl-name">${esc(s.name)}</span><span class="cl-sub">${esc(s.tagline ?? '')}</span>`;
+      sys.label.classList.toggle('ready', !!s.explorable);
+      sys.label.classList.toggle('soon', !s.explorable);
       sys.label._size = null;
     }
     for (const [id, sys] of this.systems) {
@@ -797,8 +799,16 @@ export class CosmosView {
     this.controls.autoRotateSpeed = 0.12;
     const f = this.fit();
     this.setDistanceLimits(300, 3600 * f);
-    const pos = this.homeTarget.clone().add(this.homePos.clone().sub(this.homeTarget).multiplyScalar(f));
-    return this.animateTo(pos, this.homeTarget, dur);
+    const target = this.homeTarget.clone(), offset = this.homePos.clone().sub(target).multiplyScalar(f);
+    if (this.camera.aspect < 0.9) {
+      // en el celular: más cerca, más desde arriba y corrido hacia los sistemas que se pueden recorrer
+      const open = [...this.systems.values()].filter((s) => s.data.explorable);
+      const mid = open.reduce((v, s) => v.addScaledVector(s.group.position, 1 / open.length), new THREE.Vector3());
+      if (open.length) target.lerp(mid, 0.6);
+      const away = offset.length() * 0.7;
+      offset.set(0, 1.45, 1).setLength(away);
+    }
+    return this.animateTo(target.clone().add(offset), target, dur);
   }
 
   intro() {
@@ -947,7 +957,8 @@ export class CosmosView {
       // De lejos la estrella brilla mucho para verse; de cerca, menos, para no tapar los planetas.
       const near = s.id === this.focusSystemId ? 1 : 0;
       s.nearT = (s.nearT ?? 0) + (near - (s.nearT ?? 0)) * Math.min(1, dt * 2);
-      s.outer.material.opacity = (0.28 + s.hoverT * 0.35) * (1 - s.nearT * 0.75);
+      const lit = s.data.explorable ? 1.5 : 0.6; // los que se pueden recorrer brillan más
+      s.outer.material.opacity = (0.28 * (lit + (1 - lit) * s.nearT) + s.hoverT * 0.35) * (1 - s.nearT * 0.75);
       s.inner.scale.setScalar(s.data.star.size * ((6 + s.hoverT * 3) * (1 - s.nearT * 0.3) + Math.sin(t * 1.3) * 0.25));
     }
     for (const b of this.bodies.values()) {
@@ -976,7 +987,7 @@ export class CosmosView {
     const now = performance.now();
     if (this._zones && now - this._zonesAt < 250) return this._zones;
     const base = this.labelsEl.getBoundingClientRect();
-    this._zones = ['#breadcrumbs', '#info-panel', '#timeline', '#stub-badge']
+    this._zones = ['#go-back', '#breadcrumbs', '#search-open', '#share-open', '#info-panel', '#timeline', '#stub-badge']
       .map((s) => document.querySelector(s))
       .filter((el) => el && el.offsetParent !== null && document.body.classList.contains('ready'))
       .map((el) => {
@@ -1010,7 +1021,8 @@ export class CosmosView {
       const show = lvl === 'cosmos' || (lvl === 'system' && !mine);
       s.label.classList.toggle('hover', this.hovered === s.id);
       s.label.classList.toggle('dim', lvl !== 'cosmos');
-      add(s.label, show, lvl === 'cosmos' ? 50 : 5, around(p, size * 1.4, Math.max(size * 3.2, s.extent * 0.62)), s.id);
+      add(s.label, show, lvl === 'cosmos' ? (s.data.explorable ? 200 + p.distanceTo(this.camera.position) / 1000 : 50) : 5, // los que se pueden recorrer, siempre con nombre (primero el de más atrás, que queda arriba)
+         around(p, size * 1.4, Math.max(size * 3.2, s.extent * 0.62)), s.id);
       const star = around(p, size * 1.3, size * 1.5);
       add(s.starLabel, lvl === 'system' && mine, 60, [star[1], star[0], star[2], star[3]]);
     }

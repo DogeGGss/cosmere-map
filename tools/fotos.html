@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Fotos de las ciudades</title>
+<style>body { margin: 20px; background: #0a0c18; color: #ece4d2; font: 16px sans-serif; } img { width: 240px; margin: 6px; }</style>
+<h1>Fotos para la galería</h1>
+<p>Saca una foto de cada modelo 3D, en su primera época, y la guarda en img/ciudades/. Hace falta el servidor con -Guardar.</p>
+<button id="go">Sacar las fotos</button> <span id="log"></span>
+<div id="out"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { PLACES } from '../js/content/index.js';
+import { resolve, momentsWhereExists } from '../js/core/registry.js';
+
+const W = 480, H = 300;
+/** Cuánto se acerca cada una respecto de la vista de entrada (menos es más cerca). */
+const NEAR = { default: 1.75, urithiru: 2.5, 'kredik-shaw': 2.3, luthadel: 1.95 };
+const log = document.querySelector('#log');
+async function photo(id) {
+  const { load, options } = resolve(id, momentsWhereExists(id)[0]).map.scene;
+  const model = (await load()).build(THREE, options ?? {});
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(W * 2, H * 2, false);
+  renderer.toneMapping = model.toneMapping ?? THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = model.exposure ?? 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  scene.add(model.root);
+  if (model.sky) scene.background = model.sky;
+  if (model.fog) scene.fog = model.fog;
+  const camera = new THREE.PerspectiveCamera(38, W / H, 0.5, 5000);
+  camera.position.copy(model.target).add(new THREE.Vector3(...model.view).normalize().multiplyScalar(model.radius * (NEAR[id] ?? NEAR.default)));
+  camera.lookAt(model.target);
+  for (let i = 0; i < 3; i++) {
+    model.update?.(0.1, camera);
+    renderer.render(scene, camera);
+  }
+  const small = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const g = small.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(renderer.domElement, 0, 0, W, H);
+  renderer.dispose();
+  renderer.forceContextLoss();
+  const blob = await new Promise((r) => small.toBlob(r, 'image/webp', 0.82));
+  const res = await fetch(`../img/ciudades/${id}.webp`, { method: 'PUT', headers: { 'X-Relieves': '1' }, body: blob });
+  if (!res.ok) throw new Error(`${id}: ${res.status}`);
+  document.querySelector('#out').append(Object.assign(new Image(), { src: URL.createObjectURL(blob), title: id }));
+}
+window.ids = PLACES.filter((p) => p.map?.scene || p.states?.some((s) => s.map?.scene)).map((p) => p.id);
+window.photo = photo;
+document.querySelector('#go').onclick = async () => {
+  for (const id of ids) {
+    log.textContent = id;
+    await photo(id);
+  }
+  log.textContent = 'listo';
+};
+</script>
+</html>

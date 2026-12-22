@@ -7,11 +7,15 @@ const MESSAGES = [
   'Pintando los mares de esporas…',
 ];
 
-/** Pantalla de carga: barra de progreso, mensajes y botón para entrar. */
+/**
+ * Pantalla de carga y bienvenida: qué es esto, la barra de progreso y, cuando
+ * está listo, tres caminos para entrar. `ready()` devuelve el elegido:
+ * 'nuevo', 'lector' o 'ciudades'.
+ */
 export function createLoading(root) {
   const fill = root.querySelector('.loading-fill');
   const msg = root.querySelector('.loading-msg');
-  const btn = root.querySelector('.loading-enter');
+  const paths = root.querySelector('.loading-paths');
   let i = 0;
   const timer = setInterval(() => {
     msg.textContent = MESSAGES[++i % MESSAGES.length];
@@ -24,10 +28,15 @@ export function createLoading(root) {
     ready() {
       clearInterval(timer);
       root.classList.add('is-ready');
-      msg.textContent = 'El Cosmere te espera.';
-      btn.hidden = false;
-      btn.focus();
-      return new Promise((resolve) => btn.addEventListener('click', resolve, { once: true }));
+      msg.textContent = '¿Por dónde querés empezar?';
+      paths.hidden = false;
+      paths.querySelector('button').focus({ preventScroll: true });
+      return new Promise((resolve) =>
+        paths.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-path]');
+          if (b) resolve(b.dataset.path);
+        }),
+      );
     },
     hide() {
       clearInterval(timer);

@@ -78,6 +78,12 @@ export function hasMap(place) {
   return !!place && (place.view === 'cosmos' || !!place.map);
 }
 
+/** ¿Hay algo para recorrer adentro? Un sistema, si alguno de sus planetas tiene mapa. */
+export function explorable(place) {
+  if (place?.kind === 'sistema') return spaceChildren(place.id).some((id) => explorable(resolve(id)));
+  return hasMap(place);
+}
+
 export function momentsWhereExists(id) {
   const place = byId.get(id);
   if (!place) return [];

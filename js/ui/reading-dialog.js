@@ -1,5 +1,5 @@
 import { TIMELINES } from '../content/timeline.js';
-import { answered, limitOrder, setLimit, NO_LIMIT } from '../core/reading.js';
+import { answer, answered, limitOrder, setLimit, NO_LIMIT, NOTHING } from '../core/reading.js';
 import { esc } from '../art/svg.js';
 
 /**
@@ -44,18 +44,17 @@ export function createReadingDialog() {
   }
 
   /** ¿Hasta dónde leíste? */
-  function renderQuestion(tl, wanted) {
+  function renderQuestion(tl, wanted, step = '') {
     const t = TIMELINES[tl];
-    const cur = answered(tl) ? limitOrder(tl) : -1;
-    const all = answered(tl) && cur === t.moments.length - 1;
-    const options = t.moments.map((m, i) => {
-      const title = i === 0 ? 'Todavía nada' : m.books?.[m.books.length - 1] ?? m.label;
-      const sub = i === 0 ? (m.books?.length ? `o sólo ${and(m.books)} · se ve ${m.label}` : `se ve sólo ${m.label}`) : `${and(m.books ?? [])} · hasta ${m.label}`;
-      return { value: m.id, title, sub, current: i === cur && !all };
-    });
+    const now = answer(tl), last = t.moments[t.moments.length - 1].id;
+    const all = now === NO_LIMIT || now === last;
+    const options = [{ value: NOTHING, title: 'Todavía nada', sub: `se ve sólo ${t.moments[0].label}`, current: now === NOTHING || (now === t.moments[0].id && !t.moments[0].books?.length) }];
+    for (const m of t.moments) if (m.books?.length) {
+      options.push({ value: m.id, title: m.books[m.books.length - 1], sub: `${and(m.books)} · hasta ${m.label}`, current: m.id === now && !all });
+    }
     options.push({ value: NO_LIMIT, title: 'Leí todo, o no me importan los spoilers', sub: 'se ve todo, sin límite', current: all });
     panel.innerHTML =
-      `<p class="rd-kicker">Sin spoilers</p>` +
+      `<p class="rd-kicker">Sin spoilers${step ? ` · ${esc(step)}` : ''}</p>` +
       `<h2 id="rd-title">¿Hasta dónde leíste ${esc(t.saga ?? t.name)}?</h2>` +
       `<p class="rd-text">Así el mapa no te muestra épocas de libros que todavía no leíste. Lo podés cambiar cuando quieras desde la línea del tiempo.</p>` +
       `<div class="rd-options">${options
@@ -118,12 +117,12 @@ export function createReadingDialog() {
       close(false);
       return asking;
     },
-    ask(tl, { wanted = null } = {}) {
+    ask(tl, { wanted = null, step = '' } = {}) {
       if (!TIMELINES[tl]) return Promise.resolve(true);
       close(false); // si había otra pregunta abierta, queda sin respuesta
       asking = tl;
       if (wanted) renderWanted(tl, wanted);
-      else renderQuestion(tl);
+      else renderQuestion(tl, null, step);
       open();
       return new Promise((resolve) => (finish = resolve));
     },

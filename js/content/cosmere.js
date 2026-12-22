@@ -9,7 +9,7 @@ export default {
   view: 'cosmos',
   name: 'El Cosmere',
   summary:
-    'Un universo compartido. Hace miles de años, Adonalsium fue fragmentado en dieciséis Esquirlas; sus portadores se dispersaron por las estrellas y dieron forma a mundos muy distintos. Cada luz es un sistema estelar: entrá en uno para ver sus planetas y sus lunas.',
+    'El universo que comparten las novelas de fantasía de Brandon Sanderson. Cada saga pasa en un mundo distinto, y todos están conectados. Cada luz es un sol con sus planetas: tocá uno para acercarte.',
   facts: [
     'Tres Reinos: Físico, Cognitivo y Espiritual',
     'Dieciséis Esquirlas de Adonalsium',

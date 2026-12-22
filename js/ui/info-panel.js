@@ -1,6 +1,6 @@
 import { momentsOf, getMoment, momentInfo, activeTimeline } from '../core/timeline.js';
 import { DEFAULT_TIMELINE } from '../content/timeline.js';
-import { resolve, hasMap, momentsWhereExists, visibleHotspots, spaceChildren } from '../core/registry.js';
+import { resolve, explorable, momentsWhereExists, visibleHotspots, spaceChildren } from '../core/registry.js';
 import { allowed } from '../core/reading.js';
 import { LOCK } from './timeline-bar.js';
 import { esc } from '../art/svg.js';
@@ -29,7 +29,7 @@ function blurb(p) {
 function linkList(list) {
   return `<div class="ip-links">${list
     .map((p) => {
-      const ready = hasMap(p);
+      const ready = explorable(p);
       const tag = p.map?.scene ? '<span class="ip-tag">3D</span>' : ready ? '' : '<span class="ip-tag ip-soon">pronto</span>';
       return (
         `<button type="button" class="ip-link${ready ? '' : ' soon'}" data-place="${esc(p.id)}">` +
@@ -41,13 +41,26 @@ function linkList(list) {
     .join('')}</div>`;
 }
 
+/** Los lugares de adentro: en el espacio, primero los que ya se pueden recorrer y aparte los que faltan. */
+function inside(place, links) {
+  if (!links.length) return '';
+  if (place.view !== 'cosmos') return `<h3>Lugares adentro</h3>${linkList(links)}`;
+  const ready = links.filter(explorable), soon = links.filter((p) => !explorable(p));
+  const planets = place.kind === 'sistema';
+  return (
+    (ready.length ? `<h3>${planets ? 'Para entrar' : 'Empezá por acá'}</h3>${linkList(ready)}` : '') +
+    (place.kind === 'cosmos' ? '<button type="button" class="ip-gallery">Ver las ciudades en 3D</button>' : '') +
+    (soon.length ? `<h3>${planets ? 'Sin mapa todavía' : 'Próximamente'}</h3>${linkList(soon)}` : '')
+  );
+}
+
 /**
  * Panel con la información del lugar en la época elegida. En la computadora
  * es una columna a la derecha que se pliega en un botón; en el celular es una
  * hoja que asoma abajo con el nombre del lugar y se abre tocándola o
  * deslizándola hacia arriba (y se cierra deslizándola hacia abajo).
  */
-export function createInfoPanel(el, { onNavigate, onSetMoment }) {
+export function createInfoPanel(el, { onNavigate, onSetMoment, onGallery }) {
   const mobile = matchMedia('(max-width: 760px)');
   el.innerHTML =
     `<button type="button" class="ip-toggle" aria-expanded="true">Información</button>` +
@@ -108,6 +121,7 @@ export function createInfoPanel(el, { onNavigate, onSetMoment }) {
   el.addEventListener('click', (e) => {
     const p = e.target.closest('.ip-body [data-place]');
     if (p) onNavigate(p.dataset.place);
+    if (e.target.closest('.ip-gallery')) onGallery();
     const m = e.target.closest('.ip-body [data-moment]');
     if (m) onSetMoment(m.dataset.moment);
   });
@@ -130,7 +144,7 @@ export function createInfoPanel(el, { onNavigate, onSetMoment }) {
         (place.exists
           ? `<p class="ip-summary">${esc(place.summary ?? '')}</p>`
           : `<p class="ip-summary ip-warn">No existe en esta época.</p>`) +
-        (links.length ? `<h3>Lugares adentro</h3>${linkList(links)}` : '') +
+        inside(place, links) +
         (place.exists && place.facts?.length ? `<h3>Datos</h3><ul class="ip-facts">${place.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : '') +
         (near.length ? `<h3>Cerca de acá</h3>${linkList(near)}` : '') +
         (place.books?.length ? `<h3>Libros</h3><div class="ip-books">${place.books.map((b) => `<span class="chip">${esc(b)}</span>`).join('')}</div>` : '') +

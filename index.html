@@ -51,6 +51,7 @@
   <link rel="modulepreload" href="js/ui/share.js">
   <link rel="modulepreload" href="js/ui/toast.js">
   <link rel="modulepreload" href="js/ui/reading-dialog.js">
+  <link rel="modulepreload" href="js/ui/gallery.js">
   <link rel="modulepreload" href="js/ui/layout.js">
   <link rel="modulepreload" href="js/art/textures.js">
   <link rel="modulepreload" href="js/art/random.js">
@@ -96,6 +97,7 @@
     </main>
 
     <header id="topbar">
+      <button type="button" id="go-back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg><span>Volver</span></button>
       <nav id="breadcrumbs" aria-label="Ubicación"></nav>
       <button type="button" id="search-open" aria-label="Buscar un lugar (Ctrl+K)" title="Buscar un lugar (Ctrl+K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span class="so-label">Buscar</span><kbd>Ctrl K</kbd></button>
       <button type="button" id="share-open" aria-label="Compartir este lugar" title="Compartir el link de este lugar y esta época"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1"/></svg></button>
@@ -120,9 +122,14 @@
       </svg>
       <h1 class="loading-title">Cosmere</h1>
       <p class="loading-sub">Atlas interactivo</p>
+      <p class="loading-what">El universo que comparten las novelas de fantasía de Brandon Sanderson, como <em>El Archivo de las Tormentas</em> y <em>Nacidos de la Bruma</em>. Acá podés viajar por sus mundos y entrar en sus ciudades.</p>
       <div class="loading-bar"><div class="loading-fill"></div></div>
       <p class="loading-msg" aria-live="polite">Reuniendo los fragmentos de Adonalsium…</p>
-      <button type="button" class="loading-enter" hidden>Entrar al Cosmere</button>
+      <div class="loading-paths" hidden>
+        <button type="button" data-path="nuevo"><strong>No leí nada</strong><span>Recorrelo sin spoilers</span></button>
+        <button type="button" data-path="lector"><strong>Ya leí los libros</strong><span>Decí hasta dónde llegaste</span></button>
+        <button type="button" data-path="ciudades"><strong>Ver las ciudades</strong><span>Lo más lindo, en 3D</span></button>
+      </div>
     </div>
     <p class="loading-legal">Proyecto de fans, no oficial. El Cosmere y sus obras pertenecen a Brandon Sanderson y Dragonsteel. Mapas estilizados, hechos para este sitio.</p>
   </div>

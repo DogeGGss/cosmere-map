@@ -233,6 +233,9 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   edificios, sino contra bloques invisibles (`shade` en `gotico.js`).
 - Cada época puede pasar otras opciones (`look`): Urithiru abandonada,
   habitada u ocupada; el palacio en paz u ocupado; Elendel al atardecer o de noche.
+- Todo lugar con `scene` aparece solo en la galería "Ciudades en 3D". Su foto
+  se saca con `tools/fotos.html` (con el servidor en `-Guardar`, igual que los
+  relieves); si sale muy cerca o cortada, se ajusta en `NEAR`, en ese archivo.
 - La vista está en `js/views/scene3d.js` (cámara, giro, nombres y limpieza).
   Sólo carga Three.js cuando hace falta y libera todo al salir del mapa.
 

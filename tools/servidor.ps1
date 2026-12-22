@@ -1,6 +1,6 @@
 # Servidor local mínimo para probar el sitio sin instalar nada.
 # Uso:  powershell -ExecutionPolicy Bypass -File tools/servidor.ps1   (luego abrir http://localhost:8080)
-# Con -Guardar acepta además los terrenos que genera tools/relieves.html (sólo esos archivos).
+# Con -Guardar acepta además los terrenos de tools/relieves.html y las fotos de tools/fotos.html (sólo esos archivos).
 param([int]$Port = 8080, [switch]$Guardar)
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -22,7 +22,7 @@ while ($listener.IsListening) {
     $path = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath.TrimStart('/'))
     if ($ctx.Request.HttpMethod -eq 'PUT') {
       # el encabezado propio impide que otra página web escriba acá: el navegador se lo bloquea
-      if ($Guardar -and $ctx.Request.Headers['X-Relieves'] -eq '1' -and $path -cmatch '^(img/terreno/[a-z0-9-]+\.webp|js/art/baked\.js)$') {
+      if ($Guardar -and $ctx.Request.Headers['X-Relieves'] -eq '1' -and $path -cmatch '^(img/(terreno|ciudades)/[a-z0-9-]+\.webp|js/art/baked\.js)$') {
         $dest = Join-Path $root $path
         [void](New-Item -ItemType Directory -Force (Split-Path $dest))
         $out = [System.IO.File]::Create($dest)
