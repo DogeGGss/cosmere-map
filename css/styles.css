@@ -84,8 +84,10 @@ body.ready #topbar, body.ready #info-panel, body.ready #timeline { opacity: 1; }
 .cosmos-label.sys.ready .cl-name { font-size: 18px; color: #f6e6bd; }
 .cosmos-label.sys.ready .cl-sub { font-size: 15px; }
 .cosmos-label.sys.ready.hover { border-color: var(--gold); background: rgba(48, 38, 16, 0.85); }
-.cosmos-label.sys.soon .cl-name { font-size: 12px; color: var(--muted); }
-.cosmos-label.sys.soon .cl-sub { font-size: 12px; opacity: 0.75; }
+.cosmos-label.sys.soon .cl-name { font-size: 12px; color: #b9bccb; }
+/* "Próximamente" sólo al pasar por encima: repetido en cada sistema, tapaba el cielo */
+.cosmos-label.sys.soon .cl-sub { position: absolute; left: 50%; top: 100%; margin-top: -4px; transform: translateX(-50%); font-size: 12px; opacity: 0; transition: opacity 0.2s; }
+.cosmos-label.sys.soon.hover .cl-sub { opacity: 0.85; }
 .cosmos-label.sys.soon.hover .cl-name { color: var(--text); }
 .cosmos-label.minor, .cosmos-label.moon, .cosmos-label.decor, .cosmos-label.star-name { pointer-events: none; }
 .cosmos-label.minor .cl-name { font-size: 10.5px; letter-spacing: 0.14em; color: var(--muted); }

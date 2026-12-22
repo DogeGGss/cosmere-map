@@ -108,7 +108,7 @@ export default [
     ],
     books: ['Elantris', 'El alma del emperador'],
     system: {
-      position: [-276, 50, 502],
+      position: [-300, 20, 580],
       star: { name: 'Mashe', color: '#fff1c8', size: 4 },
       belts: [{ inner: 21, outer: 24, type: 'asteroides' }, { inner: 44, outer: 48, type: 'cometas' }],
       bodies: [
@@ -139,7 +139,7 @@ export default [
     ],
     books: ['El aliento de los dioses'],
     system: {
-      position: [-126, -50, 468],
+      position: [-70, -40, 510],
       star: { name: 'Sol de Nalthis', color: '#ffeab0', size: 4 },
       belts: [{ inner: 48, outer: 53, type: 'cometas' }],
       bodies: [

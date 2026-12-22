@@ -126,7 +126,87 @@ export function planetTexture(g, W = 512, H = 256) {
   return canvas;
 }
 
-/** Nube de nebulosa con transparencia, para el fondo del espacio. */
+/**
+ * El cielo entero en una sola imagen (proyección equirrectangular): una franja
+ * de galaxia con polvo oscuro y nubes de color. Va detrás de todo. La franja
+ * pasa por debajo del horizonte porque la cámara siempre mira un poco hacia abajo.
+ */
+export function skyTexture(seed = 'cielo', W = 1280, H = 640) {
+  const canvas = newCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(W, H);
+  const n = makeNoise3(seed);
+  const deep = [3, 4, 13], cold = [46, 74, 138], violet = [92, 52, 128], warm = [150, 104, 74], teal = [22, 84, 96];
+  let k = 1;
+  for (let y = 0; y < H; y++) {
+    const lat = (0.5 - (y + 0.5) / H) * Math.PI;
+    const cl = Math.cos(lat), sl = Math.sin(lat);
+    for (let x = 0; x < W; x++) {
+      const lon = ((x + 0.5) / W) * Math.PI * 2;
+      const px = cl * Math.cos(lon), pz = cl * Math.sin(lon);
+      const warp = fbm(n, px * 1.7 + 9, sl * 1.7, pz * 1.7, 3) - 0.5;
+      const off = (lat - skyBand(lon) + warp * 0.5) / 0.34;
+      const band = Math.exp(-off * off);
+      const cloud = fbm(n, px * 3.4, sl * 3.4 + 5, pz * 3.4, 5);
+      const dust = smoothstep(0.46, 0.66, fbm(n, px * 5.2 + 20, sl * 8 + 3, pz * 5.2, 4)) * Math.exp(-off * off * 3);
+      const tint = fbm(n, px * 1.3 + 31, sl * 1.3, pz * 1.3, 2);
+      const glow = band * (0.18 + 0.95 * smoothstep(0.3, 0.75, cloud)) * (1 - dust * 0.75);
+      let col = mix(cold, violet, smoothstep(0.38, 0.62, tint));
+      col = mix(col, warm, Math.exp(-off * off * 5) * smoothstep(0.42, 0.7, cloud) * 0.8);
+      const wisp = smoothstep(0.52, 0.8, cloud) * (1 - band) * 0.5;
+      k = (k * 16807) % 2147483647; // un poco de grano: sin él se notan escalones en lo oscuro
+      const grain = (k / 2147483647 - 0.5) * 2.4;
+      const i = (y * W + x) * 4;
+      for (let c = 0; c < 3; c++) img.data[i + c] = deep[c] + col[c] * glow * 0.62 + teal[c] * wisp * 0.6 + grain;
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+/** Altura de la franja de la galaxia (latitud, en radianes) según la longitud. */
+export const skyBand = (lon) => -0.5 + 0.2 * Math.sin(lon + 0.6) + 0.08 * Math.sin(lon * 2);
+
+/** Corona de una estrella: resplandor con rayos suaves e irregulares. Se tiñe del color de cada sol. */
+export function coronaTexture(size = 256) {
+  const canvas = newCanvas(size, size);
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  const n = makeNoise3('corona');
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = (x + 0.5) / size * 2 - 1, v = (y + 0.5) / size * 2 - 1;
+      const d = Math.hypot(u, v) || 1e-4;
+      const rays = fbm(n, (u / d) * 3.2 + 5, (v / d) * 3.2 + 5, d * 1.1, 4);
+      const a = Math.exp(-d * (4.6 - rays * 2.6)) * smoothstep(1, 0.45, d);
+      const i = (y * size + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+      img.data[i + 3] = clamp01(a * 1.25) * 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+/** Destello de cuatro puntas para las estrellas que se pueden visitar, vistas de lejos. */
+export function flareTexture(size = 256) {
+  const canvas = newCanvas(size, size);
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = Math.abs((x + 0.5) / size * 2 - 1), v = Math.abs((y + 0.5) / size * 2 - 1);
+      const spike = (a, b) => Math.exp(-b * 90) * Math.pow(clamp01(1 - a), 2.4);
+      const i = (y * size + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+      img.data[i + 3] = clamp01(spike(u, v) + spike(v, u)) * 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+/** Nube de nebulosa con transparencia (la usa la Cicatriz). */
 export function nebulaTexture(seed, color, size = 256) {
   const canvas = newCanvas(size, size);
   const ctx = canvas.getContext('2d');
@@ -214,36 +294,6 @@ export function ringTexture(color, seed = 'anillo', size = 256, inner = 0.55) {
       img.data[i + 1] = g;
       img.data[i + 2] = b;
       img.data[i + 3] = clamp01(a) * 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  return canvas;
-}
-
-/** Superficie de una estrella: granulado brillante con manchas más oscuras. */
-export function starTexture(color, seed = 'estrella', W = 256, H = 128) {
-  const canvas = newCanvas(W, H);
-  const ctx = canvas.getContext('2d');
-  const img = ctx.createImageData(W, H);
-  const n = makeNoise3(seed);
-  const base = hex(color);
-  const white = [255, 255, 255];
-  for (let y = 0; y < H; y++) {
-    const lat = (0.5 - (y + 0.5) / H) * Math.PI;
-    const cl = Math.cos(lat), sl = Math.sin(lat);
-    for (let x = 0; x < W; x++) {
-      const lon = ((x + 0.5) / W) * Math.PI * 2;
-      const px = cl * Math.cos(lon), pz = cl * Math.sin(lon);
-      const g = fbm(n, px * 9, sl * 9, pz * 9, 4);
-      const spots = fbm(n, px * 2.2 + 7, sl * 2.2, pz * 2.2, 3);
-      let col = mix(base, white, clamp01(0.25 + g * 0.7));
-      const dark = 0.72 + clamp01(spots * 1.4) * 0.28;
-      col = [col[0] * dark, col[1] * dark, col[2] * dark];
-      const i = (y * W + x) * 4;
-      img.data[i] = col[0];
-      img.data[i + 1] = col[1];
-      img.data[i + 2] = col[2];
-      img.data[i + 3] = 255;
     }
   }
   ctx.putImageData(img, 0, 0);

@@ -12,6 +12,8 @@ import { rng } from '../art/random.js';
 import { esc } from '../art/svg.js';
 
 const TAU = Math.PI * 2;
+/** Tamaño de los sistemas vistos de lejos; `other`: los vecinos del que se está mirando, para que no parezcan un segundo sol. */
+const FAR_SCALE = { open: 1.4, soon: 1.2, other: 0.35 };
 const ORBIT_K = 0.9; // velocidad angular de una órbita = ORBIT_K / radio^1.5
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 /** Deja que la página atienda lo suyo y sigue enseguida (sin esperar al próximo cuadro, que durante la carga puede tardar). */
@@ -89,6 +91,47 @@ const RIM_FRAG = /* glsl */ `
     gl_FragColor = vec4(uColor * f * uIntensity, 1.0);
   }`;
 
+/* Superficie de un sol: granos que se mueven, claro en el centro y del color de la estrella hacia el borde. */
+const SUN_VERT = /* glsl */ `
+  varying vec3 vN;
+  varying vec3 vV;
+  varying vec3 vP;
+  void main() {
+    vP = normalize(position);
+    vN = normalize(normalMatrix * normal);
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vV = normalize(-mv.xyz);
+    gl_Position = projectionMatrix * mv;
+  }`;
+const SUN_FRAG = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uTime;
+  varying vec3 vN;
+  varying vec3 vV;
+  varying vec3 vP;
+  float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float noise(vec3 x) {
+    vec3 i = floor(x), f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+  void main() {
+    float mu = clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0);
+    vec3 p = vP * 5.0;
+    float g = noise(p + uTime * 0.05) * 0.55 + noise(p * 2.3 - uTime * 0.08) * 0.3 + noise(p * 5.1 + uTime * 0.12) * 0.15;
+    float heat = pow(mu, 0.6) * (0.5 + 0.75 * g);
+    vec3 col = mix(uColor * 0.75, vec3(1.0), smoothstep(0.35, 1.0, heat));
+    gl_FragColor = vec4(col, 1.0);
+    #include <colorspace_fragment>
+  }`;
+
+/** El color de una estrella, más intenso: el de los datos es casi blanco y no se distinguiría uno de otro. */
+function vivid(color) {
+  const c = new THREE.Color(color), hsl = c.getHSL({});
+  return c.setHSL(hsl.h, Math.max(hsl.s, 0.8), Math.min(hsl.l, 0.68));
+}
+
 function shellMaterial(frag, side, intensity) {
   return new THREE.ShaderMaterial({
     vertexShader: ATMO_VERT,
@@ -162,10 +205,15 @@ export class CosmosView {
     controls.autoRotateSpeed = 0.12;
     this.setDistanceLimits(300, 3600);
 
-    this.scene.add(new THREE.AmbientLight('#8da2d8', 0.16));
+    this.scene.add((this.ambient = new THREE.AmbientLight('#a9b8e0', 0.2)));
+    this.sunTime = { value: 0 }; // el reloj de la superficie de todos los soles
 
     this.glowTex = new THREE.CanvasTexture(textures.glowTexture());
     this.glowTex.userData.shared = true;
+    this.coronaTex = new THREE.CanvasTexture(textures.coronaTexture());
+    this.coronaTex.userData.shared = true;
+    this.flareTex = new THREE.CanvasTexture(textures.flareTexture());
+    this.flareTex.userData.shared = true;
     // mientras no está su textura, cada cuerpo lleva una blanca: así usa desde el principio el mismo shader
     this.blankTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     this.blankTex.colorSpace = THREE.SRGBColorSpace;
@@ -183,7 +231,7 @@ export class CosmosView {
     this.buildStars();
     progress(0.4);
     await breathe();
-    this.buildNebulae();
+    this.buildSky();
     progress(1);
 
     this.resize();
@@ -250,16 +298,18 @@ export class CosmosView {
   buildStars() {
     const r = rng('estrellas');
     const palette = ['#ffffff', '#cfe0ff', '#a9c6ff', '#ffe7c2', '#ffd1a1', '#ffc4d6'].map((c) => new THREE.Color(c));
-    const make = (count, rMin, rMax, sizeMin, sizeMax) => {
+    const make = (count, rMin, rMax, sizeMin, sizeMax, band = false) => {
       const pos = new Float32Array(count * 3);
       const col = new Float32Array(count * 3);
       const size = new Float32Array(count);
       const phase = new Float32Array(count);
       for (let i = 0; i < count; i++) {
-        const u = r() * 2 - 1, th = r() * TAU;
+        const th = r() * TAU;
+        // las de la franja se juntan sobre la galaxia pintada en el cielo
+        const u = band ? Math.sin(textures.skyBand(th) + (r() + r() + r() - 1.5) * 0.36) : r() * 2 - 1;
         const s = Math.sqrt(1 - u * u);
         const rad = rMin + r() * (rMax - rMin);
-        pos.set([s * Math.cos(th) * rad, u * rad * 0.85, s * Math.sin(th) * rad], i * 3);
+        pos.set([s * Math.cos(th) * rad, u * rad, s * Math.sin(th) * rad], i * 3);
         const c = palette[Math.floor(r() * palette.length)];
         const b = 0.55 + r() * 0.45;
         col.set([c.r * b, c.g * b, c.b * b], i * 3);
@@ -282,20 +332,22 @@ export class CosmosView {
       this.scene.add(new THREE.Points(geo, mat));
       return mat;
     };
-    this.starMats = [make(9000, 7000, 12000, 1.2, 5.5), make(1600, 2400, 5200, 0.4, 1.4)];
+    this.starMats = [make(5500, 7000, 12000, 1.2, 5.5), make(5500, 8000, 12000, 1, 3.4, true), make(1600, 2400, 5200, 0.4, 1.4)];
   }
 
-  buildNebulae() {
-    const r = rng('nebulosas');
-    const colors = ['#4b2a8a', '#1d5a7a', '#7a2a5e', '#2a3f8a', '#5a2a7a', '#1d6a66'];
-    colors.forEach((color, i) => {
-      const sprite = this.nebulaSprite(`neb${i}`, color, 0.55);
-      const th = r() * TAU, ph = (r() - 0.5) * 1.2;
-      const dist = 8000 + r() * 2000;
-      sprite.position.set(Math.cos(th) * Math.cos(ph) * dist, Math.sin(ph) * dist * 0.6, Math.sin(th) * Math.cos(ph) * dist);
-      sprite.scale.setScalar(5000 + r() * 4000);
-      sprite.material.rotation = r() * Math.PI;
-      this.scene.add(sprite);
+  /** El cielo: una esfera enorme con la galaxia pintada por dentro. Es una sola imagen, así que casi no cuesta dibujarla. */
+  buildSky() {
+    const mat = new THREE.MeshBasicMaterial({ map: this.blankTex, color: '#02030a', side: THREE.BackSide, depthWrite: false, toneMapped: false });
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(15000, 48, 32), mat);
+    // para que la longitud de la imagen coincida con la de las estrellas
+    this.sky.scale.x = -1;
+    this.sky.renderOrder = -10;
+    this.sky.frustumCulled = false;
+    this.scene.add(this.sky);
+    this.paintLater(null, 'skyTexture', ['cielo'], (canvas) => {
+      mat.map = new THREE.CanvasTexture(canvas);
+      mat.map.colorSpace = THREE.SRGBColorSpace;
+      this.skyFade = 0; // aparece de a poco
     });
   }
 
@@ -308,10 +360,14 @@ export class CosmosView {
     return sprite;
   }
 
-  glowSprite(color, size, opacity) {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity }));
+  glowSprite(color, size, opacity, map = this.glowTex) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity }));
     s.scale.setScalar(size);
     return s;
+  }
+
+  sunMaterial(color) {
+    return new THREE.ShaderMaterial({ vertexShader: SUN_VERT, fragmentShader: SUN_FRAG, uniforms: { uColor: { value: vivid(color) }, uTime: this.sunTime } });
   }
 
   makeLabel(cls, id, clickable) {
@@ -409,23 +465,14 @@ export class CosmosView {
     const group = new THREE.Group();
     group.position.set(...s.position);
     const { star } = s;
-    const color = new THREE.Color(star.color);
+    const color = vivid(star.color);
 
-    const surface = new THREE.MeshBasicMaterial({ color, map: this.blankTex });
-    const core = new THREE.Mesh(new THREE.SphereGeometry(star.size, 48, 32), surface);
-    this.paintLater(s.id, 'starTexture', [star.color, s.id], (canvas) => {
-      if (!this.systems.has(s.id)) return;
-      surface.map = new THREE.CanvasTexture(canvas);
-      surface.map.colorSpace = THREE.SRGBColorSpace;
-      surface.color.set('#ffffff');
-    });
-    const corona = new THREE.Mesh(new THREE.SphereGeometry(star.size * 1.25, 48, 32), shellMaterial(HALO_FRAG, THREE.BackSide, 1.6));
-    corona.material.uniforms.uColor.value.copy(color);
-    core.add(corona);
-    const inner = this.glowSprite(color, star.size * 6, 0.9);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(star.size, 48, 32), this.sunMaterial(star.color));
+    const inner = this.glowSprite(color, star.size * 8, 1, this.coronaTex);
     const outer = this.glowSprite(color, star.size * 24, 0.28);
-    const light = new THREE.PointLight(color, 2.6, 200, 0);
-    group.add(core, inner, outer, light);
+    const flare = this.glowSprite(color.clone().lerp(new THREE.Color('#ffffff'), 0.4), star.size * 46, 0, this.flareTex);
+    const light = new THREE.PointLight(new THREE.Color(star.color), 2.8, 200, 0);
+    group.add(core, inner, outer, flare, light);
 
     const proxy = new THREE.Mesh(new THREE.SphereGeometry(55, 12, 8), new THREE.MeshBasicMaterial({ visible: false }));
     proxy.userData.id = s.id;
@@ -439,7 +486,7 @@ export class CosmosView {
     const label = this.makeLabel('sys ready', s.id, true);
     const starLabel = this.makeLabel('star-name', s.id, false);
     starLabel.innerHTML = `<span class="cl-name">${esc(star.name)}</span>`;
-    return { id: s.id, data: s, group, core, inner, outer, light, proxy, orbits, label, starLabel, extent: 60, hoverT: 0 };
+    return { id: s.id, data: s, group, core, inner, outer, flare, light, proxy, orbits, label, starLabel, extent: 60, hoverT: 0, nearT: 0, k: 1 };
   }
 
   makeBelt({ inner, outer, type }, seed) {
@@ -454,7 +501,7 @@ export class CosmosView {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      size: comets ? 0.9 : 0.55, map: this.glowTex, color: comets ? '#9fc8ff' : '#c8b898',
+      size: comets ? 1.1 : 0.95, map: this.glowTex, color: comets ? '#9fc8ff' : '#c8b898',
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: comets ? 0.6 : 0.85,
     });
     const pts = new THREE.Points(geo, mat);
@@ -505,7 +552,7 @@ export class CosmosView {
     group.add(tilt, extras);
     this.scene.add(group);
     const label = this.makeLabel(b.clickable ? 'body' : 'body minor', b.id, b.clickable);
-    return { id: b.id, data: b, group, tilt, mesh, halo, rim, extras, moons: [], label, radius: 1.5, hoverT: 0, orbitLine: null, sig: null };
+    return { id: b.id, data: b, group, tilt, mesh, halo, rim, extras, moons: [], label, radius: 1.5, hoverT: 0, grow: 1, orbitLine: null, sig: null };
   }
 
   /**
@@ -584,17 +631,16 @@ export class CosmosView {
     // Superficie: primero un color liso; la textura se pinta después, sin frenar la carga (ver paintLater)
     const old = body.mesh.material;
     const flat = b.globe ? b.globe.land?.[0] ?? b.globe.sea?.[0] : b.colors?.[0];
-    const mat = isStar ? new THREE.MeshBasicMaterial({ color: flat ?? '#ffffff', map: this.blankTex }) : new THREE.MeshLambertMaterial({ color: flat ?? '#888888', map: this.blankTex });
+    const mat = isStar ? this.sunMaterial(b.colors[0]) : new THREE.MeshLambertMaterial({ color: flat ?? '#888888', map: this.blankTex });
     body.mesh.material = mat;
-    const [fn, ...args] = isStar ? ['starTexture', b.colors[0], b.id]
-      : b.globe ? ['planetTexture', b.globe, 512, 256]
+    const [fn, ...args] = b.globe ? ['planetTexture', b.globe, 512, 256]
       : b.type === 'gigante' ? ['gasTexture', b.colors, b.id]
       : ['planetTexture', { seed: b.id, sea: [b.colors[0], b.colors[0]], land: [b.colors[0], b.colors[1]], seaLevel: 0.3, freq: 2.6 }, 256, 128];
-    this.paintLater(b.system, fn, args, (canvas) => {
+    if (!isStar) this.paintLater(b.system, fn, args, (canvas) => {
       if (body.removed || body.mesh.material !== mat) return; // ya cambió o ya no está
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
-      if (!isStar) tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
       mat.map = tex;
       mat.color.set('#ffffff');
     });
@@ -677,7 +723,7 @@ export class CosmosView {
       const a = (k / 160) * TAU;
       pts.push(new THREE.Vector3(Math.cos(a) * b.orbit, Math.sin(a) * b.orbit * body.incl, Math.sin(a) * b.orbit));
     }
-    body.orbitLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: isStar ? '#ffe0c0' : '#8fa6d8', transparent: true, opacity: 0.14, depthWrite: false }));
+    body.orbitLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: b.hasMap ? '#f0c76a' : isStar ? '#ffe0c0' : '#8fa6d8', transparent: true, opacity: 0.14, depthWrite: false }));
     this.systems.get(b.system).orbits.add(body.orbitLine);
 
     body.label.classList.toggle('ready', !!b.hasMap);
@@ -790,6 +836,19 @@ export class CosmosView {
     return dir.normalize();
   }
 
+  /** Desde dónde mirar un planeta para verlo bien: del lado del día, con el sol a un costado y sin girar de más. */
+  litDir(at, sun) {
+    const dir = this.viewDir(at, 0.18);
+    const toSun = sun.clone().sub(at);
+    if (toSun.lengthSq() < 1e-6) return dir;
+    toSun.normalize();
+    const side = dir.addScaledVector(toSun, -dir.dot(toSun));
+    if (side.lengthSq() < 0.01) side.crossVectors(toSun, this.camera.up);
+    dir.copy(side.normalize()).multiplyScalar(0.76).addScaledVector(toSun, 0.65);
+    dir.y = Math.min(0.5, Math.max(0.18, dir.y));
+    return dir.normalize();
+  }
+
   home(dur = 1.8) {
     this.level = 'cosmos';
     this.focusSystemId = null;
@@ -842,7 +901,7 @@ export class CosmosView {
     const r = body.radius;
     const far = Math.max(r * 5.6, ...body.moons.map((m) => m.def.distance * 1.9)) * this.fit(2);
     const at = body.group.position;
-    const offset = this.viewDir(at, 0.18).multiplyScalar(far);
+    const offset = this.litDir(at, this.systems.get(body.data.system)?.group.position ?? at).multiplyScalar(far);
     this.controls.autoRotate = false;
     this.setDistanceLimits(r * 1.5, Math.max(far * 6, 60));
     return this.animateTo(() => at.clone().add(offset), () => at.clone(), dur);
@@ -852,17 +911,22 @@ export class CosmosView {
 
   bindEvents() {
     const c = this.canvas;
-    c.addEventListener('pointermove', (e) => {
+    const track = (e) => {
       const rect = c.getBoundingClientRect();
       this.pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       this.pointerInside = true;
-    });
+    };
+    c.addEventListener('pointermove', track);
     c.addEventListener('pointerleave', () => (this.pointerInside = false));
     c.addEventListener('pointerdown', (e) => (this.downAt = [e.clientX, e.clientY]));
     c.addEventListener('click', (e) => {
       if (!this.downAt || this.anim) return;
       const moved = Math.hypot(e.clientX - this.downAt[0], e.clientY - this.downAt[1]) > 6;
-      if (!moved && this.hovered) this.onSelect(this.hovered);
+      if (moved) return;
+      // se busca acá mismo: con el dedo no hay movimiento previo, y en una compu lenta el último cuadro puede ser viejo
+      track(e);
+      const id = this.pick();
+      if (id) this.onSelect(id);
     });
   }
 
@@ -908,13 +972,29 @@ export class CosmosView {
     this.time += dt;
     const t = this.time;
 
+    // De lejos los sistemas se dibujan más grandes para que se distingan; al entrar en uno, ese vuelve a su tamaño y los demás se achican.
+    const step = (from, to, speed) => from + (to - from) * Math.min(1, dt * speed);
+    for (const s of this.systems.values()) {
+      s.nearT = step(s.nearT, s.id === this.focusSystemId ? 1 : 0, 2);
+      const size = s.id === this.focusSystemId ? 1 : this.focusSystemId ? FAR_SCALE.other : s.data.explorable ? FAR_SCALE.open : FAR_SCALE.soon;
+      s.k = step(s.k, size, 2);
+      s.group.scale.setScalar(s.k);
+    }
+    // Con un planeta cerca, la noche es bien oscura; de lejos hace falta algo de luz para verles el color.
+    this.ambient.intensity = step(this.ambient.intensity, this.level === 'body' ? 0.2 : 1.1, 2);
+
     // Planetas en sus órbitas
     for (const b of this.bodies.values()) {
       const sys = this.systems.get(b.data.system);
       if (!sys) continue;
       const a = b.phase + t * b.speed;
       const p = sys.group.position;
-      b.group.position.set(p.x + Math.cos(a) * b.orbit, p.y + Math.sin(a) * b.orbit * b.incl, p.z + Math.sin(a) * b.orbit);
+      const o = b.orbit * sys.k;
+      b.group.position.set(p.x + Math.cos(a) * o, p.y + Math.sin(a) * o * b.incl, p.z + Math.sin(a) * o);
+      b.group.scale.setScalar(sys.k);
+      // en la vista del sistema, los mundos con página se agrandan para que no se pierdan entre los gigantes
+      const wide = this.level === 'body' && this.focusId === b.id ? 1 : b.data.hasMap ? 1.65 : b.data.clickable ? 1.35 : 1;
+      b.grow = step(b.grow, wide, 2.5);
       if (b.data.faceStar) b.mesh.rotation.y = -a;
       else b.mesh.rotation.y += dt * b.spin;
       for (const m of b.moons) m.spinner.rotation.y = m.def.lock ? b.mesh.rotation.y + m.phase : m.phase + t * m.speed;
@@ -955,20 +1035,26 @@ export class CosmosView {
       const target = this.hovered === s.id ? 1 : 0;
       s.hoverT += (target - s.hoverT) * Math.min(1, dt * 8);
       // De lejos la estrella brilla mucho para verse; de cerca, menos, para no tapar los planetas.
-      const near = s.id === this.focusSystemId ? 1 : 0;
-      s.nearT = (s.nearT ?? 0) + (near - (s.nearT ?? 0)) * Math.min(1, dt * 2);
       const lit = s.data.explorable ? 1.5 : 0.6; // los que se pueden recorrer brillan más
-      s.outer.material.opacity = (0.28 * (lit + (1 - lit) * s.nearT) + s.hoverT * 0.35) * (1 - s.nearT * 0.75);
-      s.inner.scale.setScalar(s.data.star.size * ((6 + s.hoverT * 3) * (1 - s.nearT * 0.3) + Math.sin(t * 1.3) * 0.25));
+      s.outer.material.opacity = (0.28 * (lit + (1 - lit) * s.nearT) + s.hoverT * 0.35) * (1 - s.nearT * 0.55);
+      s.inner.scale.setScalar(s.data.star.size * ((s.data.explorable ? 13 : 10) * (1 - s.nearT) + 8.5 * s.nearT + s.hoverT * 3 + Math.sin(t * 1.3) * 0.25));
+      s.flare.material.opacity = (this.focusSystemId ? 0 : 1 - s.nearT) * Math.min(1, (s.data.explorable ? 0.6 + 0.12 * Math.sin(t * 0.9 + s.group.position.x) : 0) + s.hoverT * 0.4);
+      s.flare.visible = s.flare.material.opacity > 0.01;
     }
     for (const b of this.bodies.values()) {
       const target = this.hovered === b.id ? 1 : 0;
       b.hoverT += (target - b.hoverT) * Math.min(1, dt * 8);
-      b.tilt.scale.setScalar(1 + b.hoverT * 0.07);
+      b.tilt.scale.setScalar(b.grow * (1 + b.hoverT * 0.07));
       b.halo.material.uniforms.uIntensity.value = b.baseHalo + b.hoverT * 0.8;
-      b.orbitLine.material.opacity = (b.data.system === this.focusSystemId ? 0.2 : 0.1) + b.hoverT * 0.3 + (this.focusId === b.id ? 0.15 : 0);
+      b.orbitLine.material.opacity = (b.data.system === this.focusSystemId ? 0.22 : 0.16) + (b.data.hasMap ? 0.3 : 0) + b.hoverT * 0.3 + (this.focusId === b.id ? 0.15 : 0);
     }
     for (const m of this.starMats) m.uniforms.uTime.value = t;
+    this.sunTime.value = t;
+    this.sky.position.copy(this.camera.position);
+    if (this.skyFade < 1) {
+      this.skyFade = Math.min(1, this.skyFade + dt / 1.5);
+      this.sky.material.color.setScalar(this.skyFade);
+    }
 
     this.renderer.render(this.scene, this.camera);
     this.updateLabels();
@@ -1012,17 +1098,32 @@ export class CosmosView {
     ];
     const add = (el, show, prio, anchors, hoverId) => {
       if (hoverId && this.hovered === hoverId) prio += 1000;
-      items.push({ el, show, prio, anchors });
+      items.push({ el, show, prio, anchors, id: hoverId });
+    };
+    // Lo que las etiquetas de los demás no deberían tapar: soles, planetas y, de lejos, sistemas enteros.
+    const discs = [];
+    const perUnit = h / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const disc = (id, pos, rx, ry = rx) => {
+      const px = perUnit / Math.max(0.01, pos.distanceTo(this.camera.position));
+      const v = pos.clone().project(this.camera);
+      if (v.z >= 1) return;
+      const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
+      discs.push({ id, l: x - rx * px, r: x + rx * px, t: y - ry * px, b: y + ry * px });
     };
 
     for (const s of this.systems.values()) {
       const mine = s.id === this.focusSystemId;
       const p = s.group.position, size = s.data.star.size;
+      // un sistema es un disco acostado: cuánto se ve de alto depende de desde dónde se lo mira
+      const look = this.camera.position.clone().sub(p).normalize();
+      const flat = Math.abs(look.y), rise = Math.min(1.6, flat / Math.max(0.3, Math.hypot(look.x, look.z)));
       const show = lvl === 'cosmos' || (lvl === 'system' && !mine);
       s.label.classList.toggle('hover', this.hovered === s.id);
       s.label.classList.toggle('dim', lvl !== 'cosmos');
       add(s.label, show, lvl === 'cosmos' ? (s.data.explorable ? 200 + p.distanceTo(this.camera.position) / 1000 : 50) : 5, // los que se pueden recorrer, siempre con nombre (primero el de más atrás, que queda arriba)
-         around(p, size * 1.4, Math.max(size * 3.2, s.extent * 0.62)), s.id);
+         around(p, s.extent * s.k * 0.95, Math.max(size * 3.6, s.extent * rise * 1.08) * s.k), s.id);
+      if (lvl === 'cosmos') disc(s.id, p, Math.max(size * 3, s.extent * 0.6) * s.k, Math.max(size * 3, s.extent * 0.6 * flat) * s.k);
+      else if (mine) disc(null, p, size * 1.05);
       const star = around(p, size * 1.3, size * 1.5);
       add(s.starLabel, lvl === 'system' && mine, 60, [star[1], star[0], star[2], star[3]]);
     }
@@ -1035,7 +1136,8 @@ export class CosmosView {
       b.label.classList.toggle('dim', !!this.focusId && !focused);
       // Primero el planeta elegido, después los que tienen mapa, los demás lugares y al final los cuerpos menores.
       const prio = focused ? 90 : this.focusId ? (b.data.clickable ? 30 : 0) : b.data.hasMap ? 80 : b.data.clickable ? 70 : 40 + b.radius;
-      add(b.label, show, prio, around(p, b.radius * 1.15, b.radius * 1.3 + 0.4), b.id);
+      add(b.label, show, prio, around(p, b.radius * b.grow * 1.15, b.radius * b.grow * 1.3 + 0.4), b.id);
+      if (mine && (lvl === 'system' || focused)) disc(b.id, p, b.radius * b.grow * 0.8);
       for (const m of b.moons) {
         if (!m.label) continue;
         const mp = m.mesh.getWorldPosition(new THREE.Vector3());
@@ -1046,46 +1148,49 @@ export class CosmosView {
 
     const placed = [...this.uiZones()];
     items.sort((a, b) => b.prio - a.prio);
-    for (const it of items) this.placeLabel(it, w, h, placed);
+    for (const it of items) {
+      const avoid = discs.filter((d) => d.id === null || d.id !== it.id);
+      // si no hay ningún lugar libre de planetas, alcanza con que no choque con otro texto
+      const ok = it.show && (this.placeLabel(it, w, h, placed, avoid) || this.placeLabel(it, w, h, placed, []));
+      it.el.classList.toggle('off', !ok);
+    }
   }
 
-  /** Prueba cada posición posible de la etiqueta; si todas chocan con otra, la oculta. */
-  placeLabel({ el, show, anchors }, w, h, placed) {
-    if (show) {
-      const { w: lw, h: lh } = this.labelSize(el);
-      const toScreen = (pos) => {
-        const v = pos.clone().project(this.camera);
-        return v.z < 1 ? [(v.x * 0.5 + 0.5) * w, (-v.y * 0.5 + 0.5) * h] : null;
-      };
-      for (const [mode, pos, radius] of anchors) {
-        const c = toScreen(pos);
-        if (!c) continue;
-        let [x, y] = c;
-        let r, shift;
-        if (mode === 'right' || mode === 'left') {
-          // Radio del cuerpo en la pantalla, para poner la etiqueta justo al costado.
-          const edge = toScreen(pos.clone().addScaledVector(this.camera.up, radius));
-          const rpx = edge ? Math.hypot(edge[0] - x, edge[1] - y) : 0;
-          x += mode === 'right' ? rpx + 4 : -rpx - 4;
-          r = mode === 'right' ? { l: x, r: x + lw } : { l: x - lw, r: x };
-          r.t = y - lh / 2;
-          r.b = y + lh / 2;
-          shift = mode === 'right' ? '0%, -50%' : '-100%, -50%';
-        } else {
-          const below = mode === 'below';
-          r = { l: x - lw / 2, r: x + lw / 2, t: below ? y : y - lh, b: below ? y + lh : y };
-          shift = below ? '-50%, 0%' : '-50%, -100%';
-        }
-        if (r.l < 2 || r.r > w - 2 || r.t < 2 || r.b > h - 2) continue;
-        if (placed.some((o) => r.l < o.r && o.l < r.r && r.t < o.b && o.t < r.b)) continue;
-        placed.push(r);
-        el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${shift})`;
-        const align = mode === 'right' ? 'left' : mode === 'left' ? 'right' : '';
-        if (el.style.textAlign !== align) el.style.textAlign = align;
-        el.classList.remove('off');
-        return;
+  /** Prueba cada posición posible de la etiqueta; si todas chocan con algo, devuelve false. */
+  placeLabel({ el, anchors }, w, h, placed, avoid) {
+    const { w: lw, h: lh } = this.labelSize(el);
+    const toScreen = (pos) => {
+      const v = pos.clone().project(this.camera);
+      return v.z < 1 ? [(v.x * 0.5 + 0.5) * w, (-v.y * 0.5 + 0.5) * h] : null;
+    };
+    for (const [mode, pos, radius] of anchors) {
+      const c = toScreen(pos);
+      if (!c) continue;
+      let [x, y] = c;
+      let r, shift;
+      if (mode === 'right' || mode === 'left') {
+        // Radio del cuerpo en la pantalla, para poner la etiqueta justo al costado.
+        const edge = toScreen(pos.clone().addScaledVector(this.camera.up, radius));
+        const rpx = edge ? Math.hypot(edge[0] - x, edge[1] - y) : 0;
+        x += mode === 'right' ? rpx + 4 : -rpx - 4;
+        r = mode === 'right' ? { l: x, r: x + lw } : { l: x - lw, r: x };
+        r.t = y - lh / 2;
+        r.b = y + lh / 2;
+        shift = mode === 'right' ? '0%, -50%' : '-100%, -50%';
+      } else {
+        const below = mode === 'below';
+        r = { l: x - lw / 2, r: x + lw / 2, t: below ? y : y - lh, b: below ? y + lh : y };
+        shift = below ? '-50%, 0%' : '-50%, -100%';
       }
+      if (r.l < 2 || r.r > w - 2 || r.t < 2 || r.b > h - 2) continue;
+      const hits = (o) => r.l < o.r && o.l < r.r && r.t < o.b && o.t < r.b;
+      if (placed.some(hits) || avoid.some(hits)) continue;
+      placed.push(r);
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${shift})`;
+      const align = mode === 'right' ? 'left' : mode === 'left' ? 'right' : '';
+      if (el.style.textAlign !== align) el.style.textAlign = align;
+      return true;
     }
-    el.classList.add('off');
+    return false;
   }
 }

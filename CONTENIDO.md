@@ -250,6 +250,8 @@ Ocultar sólo sirve cuando un texto choca con el nombre de un punto clicable, po
 
 El espacio se arma en tres niveles: el Cosmere → un **sistema estelar** → un planeta.
 
+De lejos los sistemas se dibujan más grandes de lo que son (`FAR_SCALE` en `js/views/cosmos.js`), y dentro de un sistema los mundos con página también. Los que ya se pueden recorrer llevan un destello, y su órbita va en dorado. El color de cada sol sale de `star.color`, que se intensifica solo. El cielo es una única imagen que pinta `skyTexture` (`js/art/textures.js`).
+
 **Sistemas** (`js/content/sistemas.js`). Cada uno es un lugar con `kind: 'sistema'` y un campo `system`:
 
 ```js
