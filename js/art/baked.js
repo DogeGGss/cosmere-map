@@ -6,7 +6,7 @@ export default {
   'bilming': 'd02bb5f5',
   'ciudad-thaylen': 'ee4fd421',
   'elendel': 'eeef93b1',
-  'fadrex': 'bed727e9',
+  'fadrex': 'efaff711',
   'kharbranth': '668a5985',
   'kholinar': '59b50072',
   'llanuras': '1adcd7ba',
@@ -17,5 +17,5 @@ export default {
   'scadrial-cuenca': 'cd2d52ab',
   'scadrial-imperio': 'dd8c73ec',
   'urithiru': 'd19ae8f3',
-  'urteau': 'ec411fba',
+  'urteau': 'f4cbf53b',
 };

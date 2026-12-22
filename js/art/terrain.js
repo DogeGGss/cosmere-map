@@ -15,6 +15,9 @@
  *     islands: [d, …],           tierra dentro de los lagos
  *     relief: [{ chain: [[x, y], …], width, height } | { blob: [cx, cy, rx, ry], height }]
  *                                cordilleras y macizos (height 1 = montaña alta, 0.3 = colinas)
+ *     over: () => svg,           dibujo que se pinta encima y queda en la misma imagen (ciudades con miles de casas:
+ *                                como imagen se mueven sin trabarse). Sin clases de CSS: los colores van en cada trazo
+ *     overScale,                 píxeles por unidad cuando hay `over` (3)
  *     snow,                      cuánto blanquean las cumbres (1 = nieve; 0 = nada, como en el Imperio Final)
  *   })
  *
@@ -186,7 +189,7 @@ export function fingerprint(opts) {
   const code = [paint, soft, boxBlur, shape, noise2, fbm2, smoothstep, roughen].map(String).join('').replace(/\s+/g, '');
   const data = JSON.stringify(opts, (_, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v));
   let h = 2166136261;
-  for (const ch of code + data) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+  for (const ch of code + data + (opts.over?.() ?? '')) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
@@ -208,8 +211,25 @@ const load = (url) => new Promise((ok, fail) => {
   im.src = url;
 });
 
+/** El terreno pintado y, si lleva un dibujo encima, ya con él. */
+async function finished(opts) {
+  const base = await paint(opts);
+  if (!opts.over) return base;
+  const { width: W = 1000, height: H = 640, overScale: k = 3 } = opts;
+  const out = canvas(W * k, H * k), ctx = out.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(base, 0, 0, W * k, H * k);
+  const url = URL.createObjectURL(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="${W * k}" height="${H * k}" viewBox="0 0 ${W} ${H}">${opts.over()}</svg>`], { type: 'image/svg+xml' }));
+  const im = new Image();
+  im.src = url;
+  await im.decode();
+  ctx.drawImage(im, 0, 0);
+  URL.revokeObjectURL(url);
+  return out;
+}
+
 const live = async (opts) => {
-  const c = await paint(opts);
+  const c = await finished(opts);
   return URL.createObjectURL(await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88)));
 };
 
@@ -227,7 +247,7 @@ export function collect(draw) {
 
 /** Para tools/relieves.html: pinta un terreno y lo devuelve como archivo webp. */
 export async function bake(opts, quality) {
-  const c = await paint(opts);
+  const c = await finished(opts);
   return new Promise((r) => c.toBlob(r, 'image/webp', quality));
 }
 

@@ -966,10 +966,6 @@ svg.lock { width: 9px; height: 11px; fill: none; stroke: currentColor; stroke-wi
 .map-svg .mesa-shadow { fill: #000; opacity: 0.32; }
 .map-svg .mesa-side { fill: var(--mesa-side, var(--land)); }
 .map-svg .mesa-top { fill: var(--mesa-top, var(--land2)); stroke: var(--mesa-edge, var(--label)); stroke-opacity: 0.45; stroke-width: 1; }
-.map-svg .dry-canal { fill: none; stroke: #1d1512; stroke-width: 21; stroke-linejoin: round; stroke-linecap: round; }
-.map-svg .dry-canal-in { fill: none; stroke: #8a7259; stroke-width: 15; stroke-linejoin: round; stroke-linecap: round; }
-.map-svg .dry-canal-mid { fill: none; stroke: #6b5744; stroke-width: 5; stroke-dasharray: 9 5; }
-.map-svg .pit { fill: #8a7259; stroke: #1d1512; stroke-width: 4; }
 .map-svg .stall-a { fill: #a8553a; }
 .map-svg .stall-b { fill: #b89a5a; }
 .map-svg .stall-c { fill: #6b6f78; }
