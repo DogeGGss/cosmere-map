@@ -2,7 +2,7 @@
 export default {
   'alezkar': '7623233c',
   'azimir': 'd852aacd',
-  'azir': '39e6da41',
+  'azir': '0692091c',
   'bilming': 'd02bb5f5',
   'ciudad-thaylen': 'ee4fd421',
   'elendel': 'eeef93b1',

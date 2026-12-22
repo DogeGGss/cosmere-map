@@ -34,7 +34,7 @@ const LLANURAS = O([891, 1030]);
 
 const TOWNS = [
   ['Varikev', [650, 233]], ['Relanas', [514, 282]], ['Dalilak', [266, 188], { dy: 15 }], ['Mourn\'s Vault', [167, 303]],
-  ['Revolar', [254, 510]], ['Farcoast', [111, 558]], ['Shulin', [650, 521]], ['Kelathar', [248, 684]],
+  ['Revolar', [254, 510]], ['Farcoast', [111, 558], { dy: 15 }], ['Shulin', [650, 521]], ['Kelathar', [248, 684]],
   ['Savalashi', [355, 830], { anchor: 'start', dx: 7, dy: 4 }], ['Davinar', [421, 958]], ['Shamel', [316, 987]], ['Darkhill', [260, 1107]],
   ['Rashir', [359, 1151]], ['Karanak', [264, 1297]], ['Dumadari', [124, 1281]],
 ];
@@ -61,6 +61,7 @@ function blades() {
     .join('');
 }
 
+/** `divided`: antes de la unificación. `occupied`: después de la Tormenta Eterna. */
 function art({ divided = false, occupied = false } = {}) {
   const land = jagged(SHORE.map(W), { seed: 'alez-costa', amount: 0.05, detail: 3, bite: 0.4 });
   const shore = trimmed(land); // para dibujar; el relieve usa la costa entera
@@ -71,7 +72,11 @@ function art({ divided = false, occupied = false } = {}) {
     graticule(1000, 640),
     landmass(shore, 'land-edge'),
     `<path class="water-edge" d="${spears}"/>`,
-    occupied ? `<path class="occupied-zone" d="${alezkar}"/>` : '',
+    // la ocupación: un borde violeta hacia adentro, sin tapar el relieve ni meterse en el mar
+    occupied
+      ? `<clipPath id="alez-tierra"><path d="${shore}"/></clipPath><clipPath id="alez-reino"><path d="${alezkar}"/></clipPath><g clip-path="url(#alez-tierra)"><g clip-path="url(#alez-reino)" class="occupied-edge">` +
+        [64, 40, 18].map((w) => `<path d="${alezkar}" stroke-width="${w}"/>`).join('') + '</g></g>'
+      : '',
 
     // fronteras
     border([[678, 214], [678, 272], [672, 318], [674, 380], [684, 430]].map(W), 'f-jk'),
@@ -105,18 +110,15 @@ function art({ divided = false, occupied = false } = {}) {
     label(430, 300, 'Montañas del Hacedor de Soles', { cls: 'lbl lbl-small', size: 10 }),
     label(...O([470, 1020]), 'Mar de Lanzas', { cls: 'lbl lbl-small', size: 10 }),
     label(...O([420, 470]), 'Río Corredor del Viento', { cls: 'lbl lbl-small', size: 10, rotate: 22 }),
-    PRINCEDOMS.map(([n, p]) => label(...O(p), n, { cls: 'lbl lbl-note', size: 12 })).join(''),
+    PRINCEDOMS.map(([n, p]) => label(...O(p), n, { cls: 'lbl lbl-domain', size: 10.5, spacing: 1.6, upper: true })).join(''),
 
     // ciudades
     TOWNS.map(([n, p, o]) => townDot(...O(p), n, { size: 10, dy: -7, ...o })).join(''),
     townDot(...O([260, 324]), 'Piedralar', { size: 11, dy: 15 }),
     townDot(...O([510, 905]), 'Rathalas', { size: 11, dy: -7 }),
 
-    divided ? label(540, 462, 'Principados rivales, sin un rey en común', { cls: 'lbl lbl-note', size: 13 }) : '',
-    occupied ? label(540, 462, 'Ocupada por los cantores y los Fusionados', { cls: 'lbl lbl-alert', size: 13 }) : '',
-
     compass(935, 80, 30),
-    cartouche(150, 38, 'Alezkar', 'Con el norte arriba'),
+    cartouche(150, 38, 'Alezkar', occupied ? 'Ocupada por los Fusionados' : divided ? 'Principados rivales, sin un rey' : 'Los diez principados'),
     frame(1000, 640),
   ].join('');
 }

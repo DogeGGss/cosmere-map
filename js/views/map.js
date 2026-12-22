@@ -32,12 +32,13 @@ const LABEL_PRIORITY = [
   ['.lbl-alert', 80],
   ['.lbl-region', 70],
   ['.lbl-sea', 60],
+  ['.lbl-domain', 50],
   ['.lbl-town', 40],
   ['.lbl-small', 30],
   ['.lbl-note', 20],
 ];
 // Lo más chico que puede verse una letra en la pantalla, en px (las de `--font-body` son más menudas).
-const MIN_PX = [['.lbl-region, .lbl-alert', 10.5], ['.lbl-town', 13.5], ['.lbl-sea, .lbl-small, .lbl-note, .ct-sub', 13]];
+const MIN_PX = [['.lbl-region, .lbl-alert, .lbl-domain', 10.5], ['.lbl-town', 13.5], ['.lbl-sea, .lbl-small, .lbl-note, .ct-sub', 13]];
 const MAX_GROWTH = 1.7;
 const KEEP = 90; // desde esta prioridad la etiqueta nunca se oculta
 

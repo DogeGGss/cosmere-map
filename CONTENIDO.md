@@ -143,7 +143,7 @@ const ZONES = [
   angostas. Devuelve puntos; se dibujan con `polyPath`. `bite` puede ser una
   función del punto, para que una costa sea más bravía que otra.
 - Ciudades vistas desde arriba, en `js/art/city.js`: `houses(semilla, [[x, y, largo, ancho, ángulo], …], techos)` dibuja muchas casas con techo y sombra; `block` es un edificio con volumen, `dome` una cúpula, `rampart` una muralla y `tower` una torre
-- Barrios enteros, en `js/art/barrios.js` (los usan Urteau y Fadrex): `district(semilla, polígono, opciones)` parte un barrio en manzanas, lotes y casas, y `rooftops(casas)` las dibuja todas juntas con techo, pared y sombra. `along: [{ pts, margin }]` dice qué lados dan a un canal o una avenida (con los mismos puntos que el polígono) y `free(x, y)` deja lugar para los edificios grandes. También hay `trenches` (canales hundidos), `footbridges`, `crowd`, `lamps`, `fortress`, `ministry`, `turret` y `brush`. Una ciudad así tiene miles de casas: se pasa como `over` del terreno (`ground({ ...TERRAIN, over: city })`) y queda pintada en la imagen; sólo los nombres y la bruma siguen siendo dibujo
+- Barrios enteros, en `js/art/barrios.js` (los usan Urteau, Fadrex y, para sus aldeas, Azir): `district(semilla, polígono, opciones)` parte un barrio en manzanas, lotes y casas, y `rooftops(casas)` las dibuja todas juntas con techo, pared y sombra. `along: [{ pts, margin }]` dice qué lados dan a un canal o una avenida (con los mismos puntos que el polígono) y `free(x, y)` deja lugar para los edificios grandes. También hay `trenches` (canales hundidos), `footbridges`, `crowd`, `lamps`, `fortress`, `ministry`, `turret` y `brush`. Una ciudad así tiene miles de casas: se pasa como `over` del terreno (`ground({ ...TERRAIN, over: city })`) y queda pintada en la imagen; sólo los nombres y la bruma siguen siendo dibujo
 - Fronteras: dos trazos con el mismo camino, `border-under` (sombra) y
   `border` (punto y raya); con la clase `major` se marcan más.
 - Las zonas se funden en los bordes, así que alcanza con un polígono
@@ -242,7 +242,7 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
 
 ### Textos que no se pisan
 
-Cuando dos textos del mapa se tocan, el menos importante se oculta y vuelve a aparecer al acercar. El orden de importancia es: título, nombres de los puntos clicables, avisos (`lbl-alert`), regiones, mares, pueblos, textos chicos (`lbl-small`) y notas (`lbl-note`).
+Cuando dos textos del mapa se tocan, el menos importante se oculta y vuelve a aparecer al acercar. El orden de importancia es: título, nombres de los puntos clicables, avisos (`lbl-alert`), regiones, mares, principados (`lbl-domain`), pueblos, textos chicos (`lbl-small`) y notas (`lbl-note`).
 
 Ocultar sólo sirve cuando un texto choca con el nombre de un punto clicable, porque esos achican al acercar. Si chocan dos textos del dibujo, chocan con cualquier zoom: hay que moverlos a mano (con `dx`/`dy`/`anchor` en `townDot`, o cambiando la posición). Para revisarlo, abrí el mapa y fijate qué textos quedan ocultos sin acercar.
 

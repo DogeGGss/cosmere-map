@@ -253,11 +253,12 @@ export const RELIEF = [
 
 /**
  * Terreno de Roshar para un mapa que muestra una parte del mundo (Alezkar,
- * por ejemplo): `T` pasa un punto del mapa de Roshar al otro mapa.
+ * por ejemplo): `T` pasa un punto del mapa de Roshar al otro mapa. `zones`
+ * agrega zonas propias de ese mapa y `over`, un dibujo que se pinta encima.
  */
-export function rosharGround(key, T, land, { lakes = [], islands = [], relief = [], snow = 1 } = {}) {
+export function rosharGround(key, T, land, { lakes = [], islands = [], relief = [], snow = 1, zones = [], over, overScale } = {}) {
   const move = (z) => ({ ...z, pts: z.pts.map(T) });
-  return ground({ key, seed: 'roshar-terreno', land, base: BASE, zones: ZONES.map(move), sea: { ...SEA, zones: SEA.zones.map(move) }, lakes, islands, relief, snow });
+  return ground({ key, seed: 'roshar-terreno', land, base: BASE, zones: [...ZONES.map(move), ...zones], sea: { ...SEA, zones: SEA.zones.map(move) }, lakes, islands, relief, snow, over, overScale });
 }
 
 const TERRAIN = {

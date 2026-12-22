@@ -245,14 +245,15 @@ body.panel-open { --inset-r: 372px; }
 .map-svg .crest { fill: none; stroke: var(--label); stroke-opacity: 0.55; stroke-width: 1.1; stroke-linejoin: round; }
 .map-svg .lbl { fill: var(--label); font-family: var(--font-title); }
 /* Mapas con terreno pintado: las letras llevan un borde oscuro para leerse sobre cualquier color. */
-.map-svg .lbl { paint-order: stroke; stroke: var(--halo, none); stroke-width: 2.6px; stroke-linejoin: round; }
+.map-svg .lbl { paint-order: stroke; stroke: var(--halo, none); stroke-width: 3.2px; stroke-linejoin: round; }
 .map-svg .terrain { pointer-events: none; transition: opacity 0.6s ease; }
 .map-svg .terrain.painting { opacity: 0; }
 .map-svg .land-edge { fill: none; stroke: var(--ink); stroke-opacity: 0.75; stroke-width: 1.4; stroke-linejoin: round; }
 .map-svg .water-edge { fill: none; stroke: var(--water); stroke-opacity: 0.8; stroke-width: 0.9; }
 .map-svg text { transition: opacity 0.25s ease; }
 .map-svg text.lbl-hidden { opacity: 0; }
-.map-svg .lbl-region { opacity: 0.92; stroke-width: 3.4px; }
+.map-svg .lbl-region { stroke-width: 4px; }
+.map-svg .lbl-domain { fill: #f5cf7a; font-weight: 600; stroke-width: 3.6px; }
 .map-svg .lbl-sea { font-family: var(--font-body); font-style: italic; fill: var(--muted); }
 .map-svg .lbl-small { fill: var(--muted); font-family: var(--font-body); font-style: italic; }
 .map-svg .lbl-town { font-family: var(--font-body); font-weight: 600; }
@@ -314,6 +315,7 @@ body.panel-open { --inset-r: 372px; }
 .map-svg .plateau-rim { fill: none; stroke: var(--ink); stroke-opacity: 0.55; stroke-width: 7; stroke-linejoin: round; }
 .map-svg .occupied-veil { fill: #3b2370; opacity: 0.34; pointer-events: none; }
 .map-svg .occupied-zone { fill: #8a5cff; fill-opacity: 0.2; stroke: #b99bff; stroke-opacity: 0.7; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.map-svg .occupied-edge path { fill: #8a5cff; fill-opacity: 0.035; stroke: #a47bff; stroke-opacity: 0.17; stroke-linejoin: round; }
 .map-svg .tower-tier { stroke: var(--label); stroke-opacity: 0.35; stroke-width: 1; }
 .map-svg .tier-field { fill: none; stroke: var(--plant); stroke-opacity: 0.6; stroke-width: 6; stroke-dasharray: 10 3; }
 .map-svg .tier-field.dead { stroke: #6b5f4c; stroke-opacity: 0.45; }
@@ -349,7 +351,7 @@ body.panel-open { --inset-r: 372px; }
 .map-svg .compass-star { fill: var(--accent); fill-opacity: 0.25; stroke: var(--label); stroke-opacity: 0.7; stroke-width: 0.9; }
 .map-svg .compass-n { fill: var(--label); }
 .map-svg .ct-title { fill: var(--label); font-family: var(--font-title); font-weight: 600; }
-.map-svg .ct-sub { fill: var(--muted); font-family: var(--font-body); font-style: italic; }
+.map-svg .ct-sub { paint-order: stroke; stroke: var(--halo, none); stroke-width: 3px; fill: var(--label); font-family: var(--font-body); font-style: italic; }
 .map-svg .ct-line { fill: none; stroke: var(--label); stroke-opacity: 0.6; }
 .map-svg .ct-diamond { fill: var(--accent); }
 .map-svg .mapframe rect { fill: none; stroke: var(--label); stroke-opacity: 0.35; stroke-width: 1.5; }
