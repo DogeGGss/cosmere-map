@@ -83,6 +83,14 @@ export const TIMELINES = {
         description:
           'Un año después, la guerra se estanca en Emul. Los Fusionados toman Urithiru y dejan a los Radiantes sin su torre (El ritmo de la guerra).',
       },
+      {
+        id: 'viento-verdad',
+        label: 'Los diez días',
+        short: 'Viento y verdad',
+        books: ['Viento y verdad'],
+        description:
+          'Diez días de batallas, y el mundo que queda después: Odium se convierte en Retribución, la luz tormentosa se apaga y la Tormenta Eterna cubre Roshar (Viento y verdad).',
+      },
     ],
   },
 

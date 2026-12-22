@@ -189,5 +189,10 @@ export default {
       facts: ['Ocupado por los Fusionados', 'La Puerta Juramentada, bajo control enemigo'],
       map: { ...base, theme: THEMES.rosharOccupied, art: () => art({ occupied: true }), scene: scene({ look: 'occupied' }) },
     },
+    {
+      from: 'viento-verdad',
+      summary: 'El palacio de los reyes alezi sigue en manos de los Fusionados.',
+      facts: ['Ocupado por los Fusionados', 'Sin luz tormentosa, la Puerta Juramentada no funciona'],
+    },
   ],
 };

@@ -7,7 +7,7 @@ Todo el contenido vive en `js/content/`. El motor no sabe nada del Cosmere: lee 
 Cada mundo tiene **su propia** línea del tiempo: lo que pasa en Scadrial no mueve el reloj de Roshar. Hay tres:
 
 - `cosmere`: la línea global. No se muestra: en el espacio (el Cosmere y los sistemas) no hay barra del tiempo y cada mundo conserva su momento. Sólo sirve para saber qué épocas de cada mundo coinciden (`worlds`).
-- `roshar`: Era de la Soledad, Guerra de la Venganza, Tormenta Eterna, Ritmo de la guerra.
+- `roshar`: Era de la Soledad, Guerra de la Venganza, Tormenta Eterna, Ritmo de la guerra, Viento y verdad.
 - `scadrial`: Imperio Final, Era 2, El metal perdido.
 
 Cada momento de una línea es:

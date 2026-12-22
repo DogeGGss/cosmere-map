@@ -167,5 +167,11 @@ export default {
       facts: ['Ocupada por los cantores', 'Gobierno en el exilio, en Urithiru'],
       map: { ...base, theme: THEMES.rosharTerrain, art: () => art({ occupied: true }) },
     },
+    {
+      from: 'viento-verdad',
+      summary:
+        'Sigue bajo Odium. Muerto Dalinar, los alezi que quedan en Urithiru buscan cómo gobernarse: Renarin se pone al frente de las conversaciones, pero no quiere ocupar el lugar de su padre.',
+      facts: ['Ocupada por los cantores', 'Gobierno en el exilio, en Urithiru', 'Renarin rechaza la corona'],
+    },
   ],
 };

@@ -54,6 +54,7 @@ export function createTimelineBar(el, { onChange, onReading }) {
       const prev = moments[cur - 1], next = moments[cur + 1];
       el.dataset.timeline = activeTimeline();
       el.classList.toggle('compact', compact);
+      el.classList.toggle('many', n > 4);
       if (compact) {
         el.innerHTML =
           `<button type="button" class="tl-step" ${prev ? `data-moment="${esc(prev.id)}" title="${esc(prev.label)}"` : 'disabled'} aria-label="Época anterior">‹</button>` +

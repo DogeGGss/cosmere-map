@@ -52,7 +52,8 @@ const ROOFS = [
   ['#dd9a48', '#94581f'], // bronce
 ];
 
-function town() {
+/** `siege`: después de los diez días, con lo quemado alrededor del Gran Mercado. */
+function town(siege) {
   const r = rng('azimir-manzanas');
   const spots = [];
   let trees = '';
@@ -84,7 +85,37 @@ function town() {
       }
     }
   }
-  return `<g fill="#6a7d45" stroke="#2f3a1c" stroke-width="0.7">${trees}</g>${houses('azimir-techos', spots, ROOFS)}`;
+  return `<g fill="#6a7d45" stroke="#2f3a1c" stroke-width="0.7">${trees}</g>${siege ? burnt(spots) : houses('azimir-techos', spots, ROOFS)}`;
+}
+
+/** Casas quemadas: más cuanto más cerca de la cúpula y del camino al palacio. */
+function burnt(spots) {
+  const r = rng('azimir-asedio');
+  const well = [];
+  let ground = '', walls = '';
+  for (const s of spots) {
+    const [x, y, w, h] = s;
+    const d = Math.min(Math.hypot(x - MARKET.x, y - MARKET.y), Math.hypot(x - (PALACE.x + 62), y - (PALACE.y + 66)) + 16);
+    if (r() > 0.95 - (d - 48) / 80) { well.push(s); continue; }
+    const u = w / 2, v = h / 2;
+    ground += `M${fmt(x - u - 1)},${fmt(y - v - 1)}h${fmt(w + 2)}v${fmt(h + 2)}h${fmt(-w - 2)}Z`;
+    walls += `M${fmt(x - u)},${fmt(y + v * (r() * 1.4 - 0.4))}V${fmt(y - v)}H${fmt(x + u * (r() * 1.4 - 0.4))}`;
+    if (r() < 0.6) walls += `M${fmt(x + u)},${fmt(y - v * r() * 0.6)}V${fmt(y + v)}h${fmt(-w * (0.2 + r() * 0.5))}`;
+  }
+  return `${houses('azimir-techos', well, ROOFS)}<path d="${ground}" fill="#33251b" opacity="0.82"/><path d="${walls}" fill="none" stroke="#c4ab80" stroke-width="1.5"/>`;
+}
+
+/** El cerco que los defensores armaron alrededor de la cúpula. */
+function barricade() {
+  const { x, y, r } = MARKET, q = r + 25;
+  let stakes = '', wall = '';
+  for (let k = 0; k < 60; k++) {
+    if (k % 15 < 2) continue; // las bocacalles
+    const a = (k / 60) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    stakes += `M${fmt(x + c * (q + 3))},${fmt(y + s * (q + 3))}L${fmt(x + c * (q - 5))},${fmt(y + s * (q - 5))}`;
+    wall += `M${fmt(x + c * q)},${fmt(y + s * q)}A${q},${q} 0 0 1 ${fmt(x + Math.cos(a + 0.105) * q)},${fmt(y + Math.sin(a + 0.105) * q)}`;
+  }
+  return `<path d="${wall}" stroke="#2a1c10" stroke-width="5" fill="none"/><path d="${wall}" stroke="#8b6a43" stroke-width="3" fill="none"/><path d="${stakes}" stroke="#e0c898" stroke-width="1.2"/>`;
 }
 
 function streets() {
@@ -156,19 +187,21 @@ const TERRAIN = {
   sea: { deep: '#0a2135', shelf: '#1b5a76' },
 };
 
-function art({ gateOpen = false } = {}) {
+function art({ gateOpen = false, siege = false } = {}) {
   const roads = ROADS.map(line).join(' ');
   return [
     ground(TERRAIN),
     `<path d="${roads}" fill="none" stroke="#e4d3ac" stroke-opacity="0.55" stroke-width="5"/>`,
     streets(),
-    town(),
+    town(siege),
     palace(),
     market(gateOpen),
+    siege ? barricade() : '',
     label(PALACE.x, PALACE.y - 88, 'Palacio de Bronce', { cls: 'lbl lbl-town', size: 16 }),
     gateOpen
       ? label(MARKET.x, MARKET.y + MARKET.r + 40, 'Gran Mercado', { cls: 'lbl lbl-town', size: 13 })
       : label(MARKET.x, MARKET.y + MARKET.r + 38, 'Gran Mercado', { cls: 'lbl lbl-town', size: 15 }),
+    siege ? label(MARKET.x, MARKET.y + MARKET.r + 54, 'los barrios quemados del asedio', { cls: 'lbl lbl-town', size: 10 }) : '',
     label(500, 612, 'Cada avenida lleva a una plaza, y las plazas, al palacio', { cls: 'lbl lbl-note', size: 13 }),
     compass(938, 580, 26),
     cartouche(170, 38, 'Azimir', 'Capital de Azir'),
@@ -209,6 +242,18 @@ export default {
         'Gawx, salvado por Lift, es coronado Primer Aqasix como Yanagawn I. Azir se une a la coalición de Dalinar y la Puerta Juramentada del Gran Mercado se reabre hacia Urithiru.',
       facts: ['Primer Aqasix: Yanagawn I (Gawx)', 'Puerta Juramentada reabierta hacia Urithiru'],
       map: { ...base, art: () => art({ gateOpen: true }), hotspots: [{ place: 'urithiru', x: MARKET.x, y: MARKET.y, label: 'Puerta a Urithiru' }] },
+    },
+    {
+      from: 'viento-verdad',
+      summary:
+        'Durante diez días Odium intenta tomarla a través de la Puerta Juramentada, sitiada bajo la cúpula del Gran Mercado. La ciudad cae al noveno, pero Adolin y los suyos conservan el palacio y el trono hasta el final, y Azir sigue siendo libre.',
+      facts: [
+        'Defendida por Adolin, Yanagawn y el comandante Kushkam',
+        'Maya y otros ojos muertos acuden en su ayuda',
+        'Adolin forma un grupo para seguir protegiendo Azir',
+        'La Puerta Juramentada dejó de funcionar',
+      ],
+      map: { ...base, art: () => art({ siege: true }) },
     },
   ],
 };

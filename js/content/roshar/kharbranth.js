@@ -69,6 +69,7 @@ const mix = (a, b, t) => {
   const n = (h, i) => parseInt(h.slice(i, i + 2), 16);
   return `#${[1, 3, 5].map((i) => Math.round(n(a, i) * (1 - t) + n(b, i) * t).toString(16).padStart(2, '0')).join('')}`;
 };
+const lerp = (a, b, t) => a + (b - a) * t;
 const HAZE = '#8f979c';
 /* Colores de las casas: [frente, techo]. El costado es el frente en sombra. */
 const PAINT = [
@@ -83,6 +84,73 @@ function onRoad(x, y, w, h) {
     for (let k = 0; k <= 4; k++) if (nearPath(px, y - (h * k) / 4, ROAD, d)) return true;
   }
   return false;
+}
+
+/*
+ * La ciudad destruida: paredes ennegrecidas, de alturas rotas y sin techo.
+ * Las filas de adelante tapan a las de atrás, como en la ciudad entera.
+ */
+const CHAR = [['#4b4039', '#2c2523'], ['#5a4c42', '#332a27'], ['#433b3d', '#282326'], ['#66564a', '#3a2f2b']];
+function wreckRow(y, r) {
+  const t = near(y), size = 9 + t * 17, haze = (1 - t) * 0.22;
+  const walls = CHAR.map(() => ''), sides = CHAR.map(() => '');
+  let holes = '', embers = '', rubble = '';
+  const x1 = between(RIGHT, y);
+  let x = between(LEFT, y);
+  while (x < x1) {
+    const w = size * (0.75 + r() * 0.9), base = y + (r() - 0.5) * 3, c = Math.floor(r() * CHAR.length);
+    let h = size * (0.35 + r() * r() * 1.15);
+    if (onRoad(x, base, w, h)) h *= 0.4;
+    if (r() < 0.24 || onRoad(x, base, w, h)) {
+      // sólo escombros
+      for (let k = 0; k < 4; k++) rubble += `M${fmt(x + (w * k) / 4)},${fmt(base)}l${fmt(size * 0.12)},${fmt(-size * (0.1 + r() * 0.16))}l${fmt(size * 0.16)},${fmt(size * 0.12)}Z`;
+    } else {
+      // el borde de arriba, quebrado
+      const n = 4, top = Array.from({ length: n + 1 }, (_, i) => [x + (w * i) / n, base - h * (0.55 + r() * 0.45)]);
+      walls[c] += `M${fmt(x)},${fmt(base)}${top.map(([a, b]) => `L${fmt(a)},${fmt(b)}`).join('')}L${fmt(x + w)},${fmt(base)}Z`;
+      const [ex, ey] = top[n], d = w * 0.2;
+      sides[c] += `M${fmt(ex)},${fmt(base)}V${fmt(ey)}l${fmt(d)},${fmt(d * 0.2)}V${fmt(base - d * 0.5)}Z`;
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+        if (h < size * 0.6 || r() < 0.35) continue;
+        const win = `M${fmt(x + w * (0.22 + i * 0.4))},${fmt(base - h * (0.18 + j * 0.24))}v${fmt(-size * 0.15)}h${fmt(size * 0.11)}v${fmt(size * 0.15)}Z`;
+        if (r() < 0.1) embers += win;
+        else holes += win;
+      }
+    }
+    x += w * 1.12 + r() * size * 0.3;
+  }
+  const stroke = `stroke="#120d0e" stroke-width="${fmt(0.35 + t * 0.4)}" stroke-linejoin="round"`;
+  return (
+    sides.map((d, i) => `<path d="${d}" fill="${mix(CHAR[i][1], HAZE, haze)}" ${stroke}/>`).join('') +
+    walls.map((d, i) => `<path d="${d}" fill="${mix(CHAR[i][0], HAZE, haze)}" ${stroke}/>`).join('') +
+    `<path d="${rubble}" fill="${mix('#6b5c50', HAZE, haze)}" stroke="#120d0e" stroke-width="0.4"/><path d="${holes}" fill="#0f0b0d"/><path d="${embers}" fill="#ff8a4a"/>`
+  );
+}
+
+/** Columnas de humo: bocanadas que se agrandan y se aclaran al subir. */
+function fumes() {
+  const r = rng('kh-humo');
+  return [[330, 420, 1], [470, 330, 0.75], [640, 380, 0.95], [560, 470, 1.1], [240, 480, 0.9], [760, 470, 1]].map(([x, y, s], i) => {
+    let out = '';
+    for (let k = 13; k >= 0; k--) {
+      const u = k / 13, rad = (7 + u * 34) * s;
+      out += `<ellipse cx="${fmt(x + u * u * 95 * s + (r() - 0.5) * 12)}" cy="${fmt(y - u * 250 * s)}" rx="${fmt(rad)}" ry="${fmt(rad * 0.72)}" fill="url(#kh-humo)" opacity="${(0.62 - u * 0.4).toFixed(2)}"/>`;
+    }
+    return `<ellipse cx="${x}" cy="${y}" rx="${26 * s}" ry="${13 * s}" fill="url(#kh-brasa)"/>${out}`;
+  }).join('');
+}
+
+/** El Cónclave y el faro, partidos. */
+function brokenLandmarks() {
+  const { x, y } = CONCLAVE, l = LIGHTHOUSE;
+  const ink = 'stroke="#120d0e" stroke-width="0.9" stroke-linejoin="round"';
+  return (
+    `<path d="M${x - 78},${y} v-20 l9,3 l8,-5 l10,9 l8,-3 l7,8 l10,-2 v10Z M${x + 26},${y} v-9 l8,-6 l9,2 l9,-7 l10,5 l8,-6 l8,3 v18Z" fill="#4c433f" ${ink}/>` +
+    `<path d="M${x - 28},${y} v-30 l8,4 l5,-9 l9,12 l7,-3 l6,10 l9,-6 l12,9 v13Z" fill="#5d5149" ${ink}/>` +
+    `<path d="M${x - 24},${y - 3}v-22 M${x - 16},${y - 3}v-19 M${x - 8},${y - 3}v-14 M${x + 9},${y - 3}v-12 M${x + 18},${y - 3}v-7 M${x - 72},${y - 3}v-14 M${x - 64},${y - 3}v-10 M${x + 40},${y - 3}v-9 M${x + 62},${y - 3}v-14" stroke="#8f8071" stroke-width="2.4"/>` +
+    `<path d="M${x - 86},${y} h172 v4 h-172Z" fill="#6b5e54" ${ink}/>` +
+    `<path d="M${l.x - 11},${l.y + 6} L${l.x - 8},${l.y - 26} l5,5 l4,-8 l3,9 l4,-3 L${l.x + 11},${l.y + 6}Z" fill="#77695b" ${ink}/><path d="M${l.x + 14},${l.y + 8} l26,5 l3,-9 l-25,-6Z" fill="#5a4e46" ${ink}/>`
+  );
 }
 
 /** Una hilera de casas, juntando las del mismo color en un solo trazo. */
@@ -149,13 +217,21 @@ function belfry(x, y) {
 const BELFRIES = [[452, 262], [600, 292], [350, 332], [512, 338], [676, 372], [292, 404], [474, 416], [728, 440], [226, 462], [574, 462], [350, 500], [796, 506]];
 
 /** La Ralinsa: más ancha cuanto más cerca, con su muro de contención. */
-function ralinsa() {
+function ralinsa(broken) {
   const seg = (dy, color, extra) =>
     ROAD.slice(1).map((b, i) => {
       const a = ROAD[i], w = 3 + near((a[1] + b[1]) / 2) * 8;
       return `<path d="M${a[0]},${a[1] + dy * near(a[1])} L${b[0]},${b[1] + dy * near(b[1])}" stroke="${color}" stroke-width="${fmt(w + extra)}" stroke-linecap="round" fill="none"/>`;
     }).join('');
-  return seg(5, '#3a322c', 1.5) + seg(0, '#d9c8a0', 0);
+  if (!broken) return seg(5, '#3a322c', 1.5) + seg(0, '#d9c8a0', 0);
+  // tapada a medias por los escombros
+  const r = rng('kh-escombros');
+  let heaps = '';
+  for (let i = 1; i < ROAD.length; i++) for (let k = 0; k < 7; k++) {
+    const u = r(), x = lerp(ROAD[i - 1][0], ROAD[i][0], u), y = lerp(ROAD[i - 1][1], ROAD[i][1], u), s = 2 + near(y) * 6;
+    heaps += `M${fmt(x - s)},${fmt(y + s * 0.4)}l${fmt(s * (0.3 + r() * 0.5))},${fmt(-s * (0.5 + r() * 0.5))}l${fmt(s * 0.6)},${fmt(s * 0.25)}l${fmt(s * 0.7)},${fmt(s * (0.3 + r() * 0.3))}Z`;
+  }
+  return `${seg(5, '#1d1618', 1.5)}${seg(0, '#8c7c6a', 0)}<path d="${heaps}" fill="#4a3f3b" stroke="#120d0e" stroke-width="0.5"/>`;
 }
 
 function conclave() {
@@ -187,14 +263,14 @@ function lighthouse() {
 }
 
 /** Muralla del puerto con sus arcos, y los muelles que entran al agua. */
-function harbour() {
+function harbour(burnt) {
   let arches = '';
   for (let x = 158; x < 840; x += 22) arches += `M${x},532 v-7 a6,6 0 0 1 12,0 v7Z`;
   const piers = [190, 300, 410, 560, 680, 790].map((x, i) => {
-    const l = 26 + (i % 3) * 9;
+    const l = burnt ? 7 + (i % 3) * 6 : 26 + (i % 3) * 9;
     return `<path d="M${x},532 l${-5},${l} h30 l${-5},${-l}Z" fill="#8a7052" stroke="#2a2018" stroke-width="0.9"/><path d="M${x - 5},${532 + l} v7 M${x + 25},${532 + l} v7" stroke="#3a2c20" stroke-width="3"/>`;
   }).join('');
-  return `<path d="M138,${QUAY - 2} h712 l6,18 h-724Z" fill="#a5977d" stroke="#2a2018" stroke-width="1"/><path d="${arches}" fill="#3a3230"/>${piers}`;
+  return `<path d="M138,${QUAY - 2} h712 l6,18 h-724Z" fill="${burnt ? '#5b5048' : '#a5977d'}" stroke="#2a2018" stroke-width="1"/><path d="${arches}" fill="${burnt ? '#1a1416' : '#3a3230'}"/>${piers}`;
 }
 
 /** Barco visto de costado: `s` el tamaño, `dir` hacia dónde va. */
@@ -209,12 +285,12 @@ function ship(x, y, s, dir, sail) {
   );
 }
 
-function art() {
+function art({ destroyed = false } = {}) {
   const r = rng('kharbranth');
   const rows = [];
   for (let y = 208; y < QUAY; y += 9.5 + near(y) * 9) rows.push(y);
   rows.push(QUAY);
-  const items = [...rows.map((y) => [y, () => row(y, r)]), ...BELFRIES.map(([x, y]) => [y + 0.5, () => belfry(x, y)])].sort((a, b) => a[0] - b[0]);
+  const items = [...rows.map((y) => [y, () => (destroyed ? wreckRow : row)(y, r)]), ...(destroyed ? [] : BELFRIES).map(([x, y]) => [y + 0.5, () => belfry(x, y)])].sort((a, b) => a[0] - b[0]);
   let waves = '';
   for (let i = 0; i < 90; i++) {
     const y = 548 + r() * 86, w = 8 + (y - 540) * 0.32 * r();
@@ -223,16 +299,20 @@ function art() {
   return [
     ground(TERRAIN),
     `<path class="land-edge" d="${MOUNTAIN}"/>`,
-    conclave(),
-    ralinsa(),
+    destroyed
+      ? '<defs><linearGradient id="kh-noche" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1024" stop-opacity="0.86"/><stop offset="0.3" stop-color="#2a1626" stop-opacity="0.66"/><stop offset="1" stop-color="#140c18" stop-opacity="0.5"/></linearGradient>' +
+        '<radialGradient id="kh-humo"><stop offset="0" stop-color="#b3a4a3" stop-opacity="0.85"/><stop offset="0.55" stop-color="#b3a4a3" stop-opacity="0.6"/><stop offset="1" stop-color="#b3a4a3" stop-opacity="0"/></radialGradient>' +
+        '<radialGradient id="kh-brasa"><stop offset="0" stop-color="#ff9a4a" stop-opacity="0.75"/><stop offset="1" stop-color="#ff5a2a" stop-opacity="0"/></radialGradient></defs>' +
+        '<rect width="1000" height="640" fill="url(#kh-noche)"/>'
+      : '',
+    destroyed ? brokenLandmarks() : conclave(),
+    ralinsa(destroyed),
     items.map(([, draw]) => draw()).join(''),
     `<path d="${waves}" fill="none" stroke="#a9dbe6" stroke-opacity="0.45" stroke-width="1.1"/>`,
-    harbour(),
-    lighthouse(),
-    ship(236, 596, 0.95, 1, '#efe4c6'),
-    ship(624, 612, 1.15, -1, '#e7d3a8'),
-    ship(930, 582, 0.6, -1, '#dcc9c0'),
-    ship(60, 574, 0.5, 1, '#efe4c6'),
+    harbour(destroyed),
+    destroyed
+      ? fumes()
+      : [lighthouse(), ship(236, 596, 0.95, 1, '#efe4c6'), ship(624, 612, 1.15, -1, '#e7d3a8'), ship(930, 582, 0.6, -1, '#dcc9c0'), ship(60, 574, 0.5, 1, '#efe4c6')].join(''),
     label(CONCLAVE.x, 104, 'Cónclave', { cls: 'lbl lbl-town', size: 17 }),
     label(CONCLAVE.x + 98, 160, 'Palanaeum', { cls: 'lbl lbl-town', size: 13, anchor: 'start' }),
     label(CONCLAVE.x + 98, 174, 'en lo hondo de la roca', { cls: 'lbl lbl-small', size: 11, anchor: 'start' }),
@@ -241,7 +321,7 @@ function art() {
     label(500, 588, 'Puerto', { cls: 'lbl lbl-town', size: 14 }),
     seaLabel(410, 624, 'Mar de Tarat', { size: 14 }),
     label(828, 626, 'Vista desde el puerto', { cls: 'lbl lbl-note', size: 13 }),
-    cartouche(170, 50, 'Kharbranth', 'La Ciudad de las Campanas'),
+    cartouche(170, 50, 'Kharbranth', destroyed ? 'Destruida por Odium' : 'La Ciudad de las Campanas'),
     frame(1000, 640),
   ].join('');
 }
@@ -260,7 +340,7 @@ export default {
     'Edificios pintados de colores según su función',
   ],
   books: ['El Archivo de las Tormentas'],
-  map: { width: 1000, height: 640, maxZoom: 8, theme: THEMES.rosharTerrain, art, hotspots: [] },
+  map: { width: 1000, height: 640, maxZoom: 8, theme: THEMES.rosharTerrain, art: () => art(), hotspots: [] },
   states: [
     {
       from: 'guerra-venganza',
@@ -274,6 +354,13 @@ export default {
       summary:
         'Taravangian, ahora también rey de Jah Keved, se une a la coalición de Dalinar y termina traicionándola. Su hija, la reina Savrahalidem, declara neutral a Kharbranth.',
       facts: ['Reina: Savrahalidem', 'Neutral en la guerra'],
+    },
+    {
+      from: 'viento-verdad',
+      summary:
+        'El sexto de los diez días, Odium destruye la ciudad. Es la que Taravangian gobernó, y por la que dijo hacer todo, antes de convertirse en el Recipiente de Odium.',
+      facts: ['Destruida en el sexto día', 'Fue la ciudad de Taravangian, ahora Recipiente de Odium'],
+      map: { width: 1000, height: 640, maxZoom: 8, theme: THEMES.rosharTerrain, art: () => art({ destroyed: true }), hotspots: [] },
     },
   ],
 };

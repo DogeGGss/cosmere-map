@@ -284,6 +284,10 @@ body.panel-open { --inset-r: 372px; }
 .map-svg .blade { fill: var(--land2); stroke: var(--label); stroke-opacity: 0.7; stroke-width: 1.2; }
 .map-svg .blade-shadow { fill: var(--ink); opacity: 0.55; }
 .map-svg .storm { fill: none; stroke: var(--accent); stroke-opacity: 0.22; stroke-width: 1.6; stroke-dasharray: 46 34; animation: storm-flow 7s linear infinite; }
+.map-svg .storm.everstorm { stroke: #ff7a66; stroke-opacity: 0.26; }
+.map-svg .bolt { fill: none; stroke: #ff6b57; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; animation: bolt 6s ease-in-out infinite; }
+.map-svg .beacon { fill: none; stroke: #a9e2ff; stroke-opacity: 0.26; stroke-linejoin: round; }
+.map-svg .free-zone { fill: #ffb54a; fill-opacity: 0.2; stroke: #ffd48a; stroke-opacity: 0.85; stroke-width: 1.2; stroke-dasharray: 4 3; }
 .map-svg .ash circle { fill: var(--ink); opacity: 0.55; }
 .map-svg .ash-light circle { fill: var(--muted); opacity: 0.35; }
 .map-svg .smoke { fill: none; stroke: var(--muted); stroke-opacity: 0.45; stroke-width: 2.4; stroke-linecap: round; animation: smoke 4s ease-in-out infinite; }
@@ -575,6 +579,7 @@ button.chip:hover { border-color: var(--gold); }
 .tl-node:hover .tl-dot { border-color: var(--gold); }
 .tl-short { font-family: var(--font-title); font-size: 11px; letter-spacing: 0.08em; color: var(--muted); white-space: nowrap; }
 .tl-node.active .tl-short { color: var(--text); }
+.many .tl-short { font-size: 10.5px; letter-spacing: 0.04em; }
 .tl-desc { margin: 2px -18px 0; font-size: 15px; line-height: 1.35; color: #cfc8b8; font-style: italic; text-align: center; }
 
 /* ---------- Tooltip ---------- */
@@ -659,6 +664,7 @@ button.chip:hover { border-color: var(--gold); }
 
 /* ---------- Animaciones ---------- */
 @keyframes hs-pulse { 0% { transform: scale(0.6); opacity: 0.9; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes bolt { 0%, 100% { opacity: 0.4; } 46% { opacity: 0.45; } 50% { opacity: 1; } 54% { opacity: 0.5; } 58% { opacity: 0.95; } 66% { opacity: 0.4; } }
 @keyframes storm-flow { to { stroke-dashoffset: -160; } }
 @keyframes smoke { 0%, 100% { opacity: 0.25; transform: translateY(0); } 50% { opacity: 0.6; transform: translateY(-3px); } }
 @keyframes mist-drift { from { transform: translateX(-30px); } to { transform: translateX(30px); } }
@@ -690,6 +696,7 @@ button.chip:hover { border-color: var(--gold); }
   .tl-desc { font-size: 13px; }
   .tl-track { height: 50px; }
   .tl-short { font-size: 9px; white-space: normal; width: max-content; max-width: 68px; text-align: center; line-height: 1.15; }
+  .many .tl-short { font-size: 8.5px; letter-spacing: 0.04em; max-width: 54px; }
   .tl-node:first-of-type .tl-short { text-align: left; }
   .tl-node:last-of-type .tl-short { text-align: right; }
   .map-controls { bottom: auto; top: calc(var(--inset-t) + 4px); right: 12px; }

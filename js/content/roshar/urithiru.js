@@ -87,7 +87,9 @@ const TERRAIN = {
   sea: { deep: '#8e9db0', shelf: '#b9c5d3' },
 };
 
-function art({ inhabited = false, occupied = false } = {}) {
+/** `beacon`: sin luz tormentosa; las Puertas no andan y un pilar de luz rodea la torre. */
+function art({ inhabited = false, occupied = false, beacon = false } = {}) {
+  const gates = inhabited && !beacon;
   const r = rng('urithiru');
   const clouds = [[860, 270], [960, 330], [900, 400], [820, 330], [80, 190], [40, 320], [90, 440], [200, 170], [220, 480], [360, 150], [370, 500], [980, 230]]
     .map(([x, y], i) => `<ellipse class="cloud" cx="${fmt(x + r() * 30)}" cy="${fmt(y + r() * 20)}" rx="${fmt(60 + r() * 50)}" ry="${fmt(20 + r() * 16)}" style="animation-delay:-${i * 1.3}s"/>`)
@@ -118,9 +120,10 @@ function art({ inhabited = false, occupied = false } = {}) {
     `<path class="court" d="${path(PLATEAU)}"/>`,
     inhabited ? `<g class="camp-dot-g">${Array.from({ length: 70 }, () => { const [x, y] = at([-46 - r() * 28, (r() < 0.5 ? -1 : 1) * (3 + r() * 9)]); return `<circle cx="${fmt(x)}" cy="${fmt(y)}" r="${fmt(1.4 + r() * 1.6)}"/>`; }).join('')}</g>` : '',
     `<path class="road-major" d="${path([[-80, 0], [-34, 0]], false)}"/>`,
-    DOORS.map((g, i) => gatePlatform(g, inhabited && GATE_LINKS.some((l) => l.i === i))).join(''),
+    DOORS.map((g, i) => gatePlatform(g, gates && GATE_LINKS.some((l) => l.i === i))).join(''),
 
     // la torre
+    beacon ? `<rect width="1000" height="640" fill="#150d24" opacity="0.34"/>${[64, 40, 18].map((w) => `<path class="beacon" style="stroke-width:${w}" d="${tier(TIERS[0] + 1.5)}"/>`).join('')}` : '',
     `<path class="tower-shadow" d="${tier(TIERS[0] + 1.5)}"/>`,
     rings,
     buttresses(),
@@ -137,11 +140,11 @@ function art({ inhabited = false, occupied = false } = {}) {
     label(...at([-13, 4.5]), 'Diez niveles', { cls: 'lbl lbl-town', size: 13 }),
     label(PLAZA.x, PLAZA.y - 34, 'Meseta de las', { cls: 'lbl lbl-town', size: 13 }),
     label(PLAZA.x, PLAZA.y - 14, 'Puertas Juramentadas', { cls: 'lbl lbl-town', size: 13 }),
-    label(PLAZA.x, PLAZA.y + 24, inhabited ? 'algunas vuelven a abrirse' : 'diez columnas de roca sobre el abismo', { cls: 'lbl lbl-small', size: 10 }),
-    inhabited ? DOORS.map((g, i) => (!occupied && GATE_LINKS.some((l) => l.i === i) ? '' : label(g.x, g.y + (g.y < T.y ? -38 : 46), g.name, { cls: 'lbl lbl-small', size: 10 }))).join('') : '',
+    label(PLAZA.x, PLAZA.y + 24, beacon ? 'dejaron de funcionar' : inhabited ? 'algunas vuelven a abrirse' : 'diez columnas de roca sobre el abismo', { cls: 'lbl lbl-small', size: 10 }),
+    inhabited ? DOORS.map((g, i) => (gates && !occupied && GATE_LINKS.some((l) => l.i === i) ? '' : label(g.x, g.y + (g.y < T.y ? -38 : 46), g.name, { cls: 'lbl lbl-small', size: 10 }))).join('') : '',
     label(905, 420, 'Mar de nubes', { cls: 'lbl lbl-sea', size: 15 }),
-    label(905, 440, 'las tormentas pasan por debajo', { cls: 'lbl lbl-small', size: 11 }),
-    label(500, 622, occupied ? 'Ocupada por los Fusionados' : inhabited ? 'Habitada por la coalición de monarcas y los Caballeros Radiantes' : 'Abandonada: frío, silencio y nubes debajo', { cls: inhabited ? 'lbl lbl-alert' : 'lbl lbl-note', size: 13 }),
+    label(905, 440, beacon ? 'debajo sopla la Tormenta Eterna' : 'las tormentas pasan por debajo', { cls: 'lbl lbl-small', size: 11 }),
+    label(500, 622, beacon ? 'Un pilar de luz la separa de la Tormenta Eterna' : occupied ? 'Ocupada por los Fusionados' : inhabited ? 'Habitada por la coalición de monarcas y los Caballeros Radiantes' : 'Abandonada: frío, silencio y nubes debajo', { cls: inhabited ? 'lbl lbl-alert' : 'lbl lbl-note', size: 13 }),
     compass(940, 600, 26),
     cartouche(150, 40, 'Urithiru', 'Por encima de las nubes'),
     frame(1000, 640),
@@ -215,6 +218,18 @@ export default {
         'Navani se vuelve la Vinculadora del Hermano',
       ],
       map: { ...base, theme: THEMES.rosharOccupied, art: () => art({ inhabited: true, occupied: true }), hotspots: [], scene: scene({ look: 'occupied' }) },
+    },
+    {
+      from: 'viento-verdad',
+      summary:
+        'El certamen de campeones se decide en lo alto de la torre: ahí Dalinar renuncia al poder de Honor y muere para salvar a su nieto Gavinor. El Hermano envuelve a Navani en cristal, y Urithiru es el lugar donde los Radiantes siguen activos.',
+      facts: [
+        'Un pilar de luz la protege de la Tormenta Eterna',
+        'Navani, dentro de un cristal, unida al Hermano',
+        'El Padre Tormenta muere con el juramento de Dalinar',
+        'Las Puertas Juramentadas dejaron de funcionar',
+      ],
+      map: { ...base, theme: THEMES.urithiru, art: () => art({ inhabited: true, beacon: true }), hotspots: [], scene: scene({ look: 'beacon' }) },
     },
   ],
 };

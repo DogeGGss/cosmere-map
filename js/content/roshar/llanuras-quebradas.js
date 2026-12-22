@@ -47,7 +47,7 @@ const TERRAIN = {
 };
 
 function art({ era = 'guerra' } = {}) {
-  const narakLabel = { oyentes: 'Narak · ciudad de los oyentes', guerra: 'Narak · bastión parshendi', tormenta: 'Narak · Puerta Juramentada' }[era];
+  const narakLabel = { oyentes: 'Narak · ciudad de los oyentes', guerra: 'Narak · bastión parshendi', tormenta: 'Narak · Puerta Juramentada', libre: 'Narak · nación de los oyentes' }[era];
   return [
     ground(TERRAIN),
     `<path class="river" d="${trail([[180, -10], [200, 120], [186, 250], [206, 380], [190, 520], [210, 650]], { seed: 'vandonas' })}"/>`,
@@ -64,7 +64,7 @@ function art({ era = 'guerra' } = {}) {
     era === 'guerra' ? label(TORRE.x, TORRE.y - 30, 'La Torre', { cls: 'lbl lbl-town', size: 13 }) : '',
     label(850, 545, 'Pilares de roca erosionados', { cls: 'lbl lbl-small', size: 11 }),
     era === 'guerra' ? label(150, 618, 'Diez cráteres: los campamentos de guerra', { cls: 'lbl lbl-note', size: 12 }) : '',
-    era === 'tormenta' ? label(150, 618, 'Antiguos campamentos de guerra', { cls: 'lbl lbl-note', size: 12 }) : '',
+    era === 'tormenta' || era === 'libre' ? label(150, 618, 'Antiguos campamentos de guerra', { cls: 'lbl lbl-note', size: 12 }) : '',
     era === 'oyentes' ? label(150, 618, 'Cráteres vacíos al borde oeste', { cls: 'lbl lbl-note', size: 12 }) : '',
     label(975, 330, 'Hacia el Origen →', { cls: 'lbl lbl-alert', size: 11, rotate: 90 }),
     compass(945, 585, 26),
@@ -112,6 +112,13 @@ export default {
         scene: scene({ look: 'tormenta', links: [GATE] }),
         hotspots: [{ ...GATE, x: C.x, y: C.y, labelPos: 'above' }],
       },
+    },
+    {
+      from: 'viento-verdad',
+      summary:
+        'Sigzil y los Corredores del Viento defienden Narak, pero el noveno día la pierden. Venli y los oyentes, con los demonios del abismo de su lado, se quedan con el centro y firman la paz con los humanos: las Llanuras son ahora su propia nación.',
+      facts: ['Nación soberana de los oyentes', 'Los demonios del abismo, aliados de los oyentes', 'La Puerta Juramentada dejó de funcionar'],
+      map: { ...base, theme: THEMES.rosharTerrain, art: () => art({ era: 'libre' }), scene: scene({ look: 'libre' }) },
     },
   ],
 };

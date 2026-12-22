@@ -1,7 +1,7 @@
 import { THEMES } from '../themes.js';
 import {
   rng, coast, craggy, polyPath, jagged, trail, circlePts, landmass, regionLabel, seaLabel, label, townDot,
-  graticule, compass, cartouche, frame, inside,
+  graticule, compass, cartouche, frame, inside, fmt,
 } from '../../art/svg.js';
 import { ground, prepaint } from '../../art/terrain.js';
 
@@ -75,6 +75,8 @@ export const AREA = {
   iri: [[220, 232], [250, 188], [280, 144], [320, 112], [388, 98], [380, 122], [340, 140], [332, 170], [322, 200], [300, 226], [296, 244], [286, 262], [250, 262], [228, 250]],
   marat: [[424, 456], [462, 444], [524, 446], [500, 484], [456, 506], [420, 500], [416, 478]],
   azir: [[300, 350], [346, 340], [396, 346], [430, 362], [432, 398], [404, 424], [358, 428], [320, 414], [294, 390]],
+  emul: [[432, 364], [450, 384], [456, 404], [456, 432], [462, 444], [424, 456], [402, 453], [380, 452], [404, 424], [432, 398]],
+  tashikk: [[288, 424], [320, 416], [358, 430], [402, 425], [380, 452], [352, 470], [338, 482], [306, 472], [306, 446]],
   llanuras: [[800, 424], [830, 418], [856, 430], [858, 458], [832, 470], [804, 464], [794, 444]],
 };
 const areaPath = (pts, seed) => coast(pts, { seed, depth: 2, amount: 0.06 });
@@ -102,6 +104,46 @@ function storms() {
     out += `<path class="storm" style="animation-delay:-${(r() * 7).toFixed(2)}s" d="${trail(pts, { seed: `st${i}`, depth: 1, amount: 0.05 })}"/>`;
   }
   return `<g>${out}</g>`;
+}
+
+/*
+ * La Tormenta Eterna cuando ya no hay altas tormentas: nubes oscuras sobre
+ * todo el mapa, que sopla desde el oeste, con relámpagos rojos. Azir y
+ * Urithiru quedan afuera, en un claro.
+ */
+const CLEARING = { x: 398, y: 388, rx: 210, ry: 118 };
+function everstorm() {
+  const { x, y, rx, ry } = CLEARING;
+  const r = rng('tormenta-eterna');
+  const inside = (px, py) => ((px - x) / (rx * 0.72)) ** 2 + ((py - y) / (ry * 0.72)) ** 2 < 1;
+  let winds = '', bolts = '';
+  for (let i = 0; i < 8; i++) {
+    const y0 = 96 + i * 64 + r() * 18;
+    let run = [];
+    const flush = () => {
+      if (run.length > 2) winds += `<path class="storm everstorm" style="animation-delay:-${(r() * 7).toFixed(2)}s" d="${trail(run, { seed: `te${i}-${Math.round(run[0][0])}`, depth: 1, amount: 0.05 })}"/>`;
+      run = [];
+    };
+    for (let px = -10; px <= 1010; px += 60) {
+      const p = [px, y0 + Math.sin(px / 120 + i) * 16 + (r() - 0.5) * 10];
+      if (inside(...p)) flush();
+      else run.push(p);
+    }
+    flush();
+  }
+  for (const [bx, by, s] of [[96, 196, 1], [212, 92, 0.8], [470, 100, 0.9], [596, 176, 1], [716, 128, 0.9], [908, 208, 1.1], [936, 520, 1], [700, 576, 0.9], [300, 560, 1], [120, 486, 0.8]]) {
+    let d = `M${bx},${by}`, side = '';
+    for (let k = 0; k < 5; k++) {
+      d += `l${fmt((r() - 0.45) * 13 * s)},${fmt((6 + r() * 5) * s)}`;
+      if (k === 2) side = `m0,0l${fmt((r() < 0.5 ? -1 : 1) * 9 * s)},${fmt(8 * s)}`;
+    }
+    bolts += `<path class="bolt" style="animation-delay:-${(r() * 6).toFixed(2)}s" d="${d}${side}"/>`;
+  }
+  return (
+    `<radialGradient id="roshar-claro" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${x} ${y}) scale(${rx} ${ry})">` +
+    '<stop offset="0.45" stop-color="#160d26" stop-opacity="0"/><stop offset="1" stop-color="#160d26" stop-opacity="0.5"/></radialGradient>' +
+    `<rect width="1000" height="640" fill="url(#roshar-claro)"/><g>${winds}${bolts}</g>`
+  );
 }
 
 /*
@@ -332,11 +374,12 @@ function occupation(zones) {
   return onLand(shapes);
 }
 
-function art({ occupied = [] } = {}) {
+/** `eternal`: ya no hay altas tormentas, sólo la Tormenta Eterna; Thaylenah pasó a Odium y las Llanuras son de los oyentes. */
+function art({ occupied = [], eternal = false } = {}) {
   return [
     terrainLayer(),
     graticule(1000, 640),
-    storms(),
+    eternal ? '' : storms(),
     ...[COAST.roshar, COAST.thaylenah, COAST.aimia].map((d) => landmass(d, 'land-edge')),
     ISLANDS.map((d) => `<path class="land-edge" d="${d}"/>`).join(''),
     `<path class="water-edge" d="${COAST.lagopuro}"/>`,
@@ -344,7 +387,9 @@ function art({ occupied = [] } = {}) {
     `<clipPath id="roshar-tierra"><path d="${COAST.roshar}"/></clipPath>`,
     rivers(),
     occupation(occupied),
+    eternal ? `<path class="occupied-zone" d="${COAST.thaylenah}"/>${onLand(`<path class="free-zone" d="${areaPath(AREA.llanuras, 'a-llanuras')}"/>`)}` : '',
     onLand(borders()),
+    eternal ? everstorm() : '',
 
     // (el relieve va pintado en el terreno: ver RELIEF)
 
@@ -506,6 +551,25 @@ export default {
         'Frente principal: Emul',
       ],
       map: { ...base, art: () => art({ occupied: ['alezkar', 'herdaz', 'jahKeved', 'iri', 'marat'] }) },
+    },
+    {
+      from: 'viento-verdad',
+      summary:
+        'Dalinar renuncia al poder de Honor para no destruir el mundo; Odium lo absorbe y se convierte en Retribución. La luz tormentosa desaparece, la Tormenta Eterna devora a las altas tormentas y Roshar queda aislado del resto del Cosmere.',
+      facts: [
+        'Bajo Odium: también Emul, Tashikk y Thaylenah',
+        'Azir conserva su trono; las Llanuras Quebradas son de los oyentes',
+        'Sin luz tormentosa, las Puertas Juramentadas no funcionan',
+        'Azir y Urithiru quedan a salvo de la Tormenta Eterna',
+        'Kaladin ocupa el lugar de Jezrien entre los Heraldos',
+        'Esquirlas: Retribución (Odium y Honor); Cultivación huyó',
+      ],
+      globe: {
+        radius: 7.2, seed: 'roshar', sea: ['#0a1c30', '#2a5a78'], land: ['#5c4c48', '#a08c80'],
+        seaLevel: 0.52, freq: 1.9, continent: { lon: 0.4, lat: 0.1, cut: 0.35, strength: 0.5 },
+        ice: 0.08, clouds: { color: '#7d6596', amount: 0.62, stormy: true }, atmosphere: '#c0607a',
+      },
+      map: { ...base, art: () => art({ occupied: ['alezkar', 'herdaz', 'jahKeved', 'iri', 'marat', 'emul', 'tashikk'], eternal: true }) },
     },
   ],
 };

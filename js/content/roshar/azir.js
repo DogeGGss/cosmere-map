@@ -162,5 +162,10 @@ export default {
       from: 'tormenta-eterna',
       summary: 'Bajo el Primer Aqasix Yanagawn I, Azir se une a la coalición de Dalinar Kholin contra los Fusionados.',
     },
+    {
+      from: 'viento-verdad',
+      summary:
+        'Emul y Tashikk se pasan al bando de Odium y Azimir resiste un asedio de diez días. Azir conserva su trono y sigue siendo libre, y la Tormenta Eterna no llega hasta sus tierras.',
+    },
   ],
 };

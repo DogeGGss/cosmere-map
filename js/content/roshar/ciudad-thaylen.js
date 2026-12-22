@@ -268,7 +268,7 @@ const TERRAIN = {
   sea: { deep: '#0a2135', shelf: '#1b5a76' },
 };
 
-function art({ ruined = false } = {}) {
+function art({ ruined = false, gate: open = ruined } = {}) {
   return [
     ground(TERRAIN),
     `<path class="land-edge" d="${COAST}"/>`,
@@ -292,7 +292,7 @@ function art({ ruined = false } = {}) {
     label(708, 238, 'Terrazas', { cls: 'lbl lbl-town', size: 14 }),
     label(PALACE.x, PALACE.y + 164, 'Distrito Real', { cls: 'lbl lbl-town', size: 15 }),
     label(PALACE.x, PALACE.y + 180, 'palacio y diez templos', { cls: 'lbl lbl-town', size: 11 }),
-    ruined ? '' : label(GATE.x - 42, GATE.y + 5, 'Puerta Juramentada', { cls: 'lbl lbl-town', size: 13, anchor: 'end' }),
+    open ? '' : label(GATE.x - 42, GATE.y + 5, 'Puerta Juramentada', { cls: 'lbl lbl-town', size: 13, anchor: 'end' }),
     ruined ? label(500, 622, 'Escenario de la Batalla del Campo de Thaylen', { cls: 'lbl lbl-town', size: 15 }) : '',
     compass(62, 86, 28),
     cartouche(500, 40, 'Ciudad Thaylen', ''),
@@ -324,6 +324,13 @@ export default {
         'La Tormenta Eterna golpea de lleno la ciudad y arrasa los muelles. Al final de Juramentada, la Batalla del Campo de Thaylen enfrenta a la coalición de Dalinar con las fuerzas de Odium.',
       facts: ['Reina: Fen Rnamdi', 'Se une a la coalición de Dalinar', 'Puerta Juramentada reabierta hacia Urithiru'],
       map: { ...base, art: () => art({ ruined: true }), hotspots: [{ place: 'urithiru', x: GATE.x, y: GATE.y, label: 'Puerta a Urithiru', labelPos: 'above' }] },
+    },
+    {
+      from: 'viento-verdad',
+      summary:
+        'Odium no la toma por la fuerza: debate con Jasnah delante de la reina Fen, gana la discusión y Thaylenah deja la coalición para pasarse a su lado.',
+      facts: ['Reina: Fen Rnamdi, ahora aliada de Odium', 'Entregada sin una batalla', 'La Puerta Juramentada dejó de funcionar'],
+      map: { ...base, art: () => art({ ruined: true, gate: false }) },
     },
   ],
 };

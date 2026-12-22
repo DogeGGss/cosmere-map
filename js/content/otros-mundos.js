@@ -188,6 +188,11 @@ export default [
         summary: 'El tercer planeta del sistema, más allá de Roshar: frío, yermo y barrido por el viento. Ningún humano vive allí.',
         facts: ['Su atmósfera es mucho más tenue que la de Roshar', 'Ningún humano lo habita', 'Se ve en el cielo de Roshar'],
       },
+      {
+        from: 'viento-verdad',
+        summary:
+          'El tercer planeta, frío, yermo y barrido por el viento. En la mitología vorin es la Condenación, adonde volvían los Heraldos para ser torturados. Con el nuevo Juramento ya no los espera la tortura: Kaladin y los demás Heraldos refugian sus mentes en una visión en paz.',
+      },
     ],
     books: ['El Archivo de las Tormentas'],
     globe: {

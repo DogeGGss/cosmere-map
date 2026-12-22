@@ -32,6 +32,8 @@ const LOOKS = {
   abandoned: { sky: ['#3d5878', '#8a9fb6', '#c3ccd6'], fog: '#bcc6d1', sun: 2.3, sunColor: '#f4f4ff', hemi: ['#dfe8f5', '#6a6258', 1.2], windows: 0, field: 'dead' },
   inhabited: { sky: ['#1f4a82', '#6f9cc9', '#cfdcea'], fog: '#c6d4e3', sun: 2.9, sunColor: '#ffeccd', hemi: ['#e4edff', '#7a6c5a', 1.2], windows: 0.4, windowColor: '#ffc06a', field: 'green' },
   occupied: { sky: ['#140f26', '#3e2f5c', '#7a6488'], fog: '#5d4d70', sun: 1.4, sunColor: '#ffc3ac', hemi: ['#a99fce', '#443a4c', 1.05], windows: 0.16, windowColor: '#c48cff', field: 'dead', void: true },
+  // sin altas tormentas: la torre y su pilar de luz en medio de la Tormenta Eterna
+  beacon: { sky: ['#120d1f', '#372a45', '#6d4a58'], fog: '#4a3b4e', sun: 1.7, sunColor: '#ffd2b8', hemi: ['#b6b4dc', '#4a4048', 1.2], windows: 0.55, windowColor: '#ffd08a', field: 'green', storm: true },
 };
 
 /* ---------- texturas ---------- */
@@ -257,7 +259,7 @@ function terrain(THREE, look) {
 
 export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) {
   const look = LOOKS[lookName];
-  const lived = lookName === 'inhabited';
+  const beacon = lookName === 'beacon', lived = lookName === 'inhabited' || beacon;
   const root = new THREE.Group();
   const r = rng('urithiru-3d');
   const { Pieza } = toolkit(THREE);
@@ -547,8 +549,8 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
   }
 
   /* el mar de nubes, abajo y a lo lejos */
-  const tint = look.void ? [150, 130, 175] : [246, 248, 251];
-  const base = look.void ? [111, 95, 134] : [221, 228, 236];
+  const tint = look.void ? [150, 130, 175] : look.storm ? [118, 98, 128] : [246, 248, 251];
+  const base = look.void ? [111, 95, 134] : look.storm ? [74, 60, 82] : [221, 228, 236];
   const cloudMat = (o) => new THREE.MeshBasicMaterial(o);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(2300, 48).rotateX(-Math.PI / 2), cloudMat({ color: `rgb(${base})` }));
   floor.position.y = -52;
@@ -570,14 +572,35 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
     root.add(voidLight);
   }
 
+  /* el pilar de luz alrededor de la torre: más fuerte abajo, y se desvanece hacia los bordes y hacia arriba */
+  const beams = [];
+  if (beacon) {
+    for (const [rad, tall, power] of [[TIERS[0] + 3, top * 2.4, 0.34], [TIERS[0] + 12, top * 2, 0.2]]) {
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(rad, rad, tall, 72, 1, true).translate(0, tall / 2, 0),
+        new THREE.ShaderMaterial({
+          uniforms: { power: { value: power }, tint: { value: new THREE.Color('#9fdcff') } },
+          vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vUp; void main(){ vUp = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',
+          fragmentShader: 'uniform float power; uniform vec3 tint; varying vec3 vN; varying vec3 vV; varying float vUp; void main(){ vec3 n = normalize(vN); vec3 v = normalize(vV); float f = abs(dot(n, v)) / max(0.2, length(v.xz)); float up = pow(1.0 - vUp, 1.4); gl_FragColor = vec4(tint, power * pow(min(f, 1.0), 1.6) * (0.12 * (1.0 - vUp) + up)); }',
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        }),
+      );
+      root.add(beam);
+      beams.push([beam, power]);
+    }
+    const light = new THREE.PointLight('#a9e2ff', 900, 110, 1.6);
+    light.position.set(-TIERS[0] - 6, 24, 16);
+    root.add(light);
+  }
+
   const labels = [
-    { at: [-1, top + 11, 0], text: 'Urithiru', sub: look.void ? 'Ocupada por los Fusionados' : lived ? 'Sede de los Caballeros Radiantes' : 'Abandonada desde hace milenios', kind: 'title' },
+    { at: [-1, top + 11, 0], text: 'Urithiru', sub: look.void ? 'Ocupada por los Fusionados' : beacon ? 'Refugio de los Radiantes, dentro de un pilar de luz' : lived ? 'Sede de los Caballeros Radiantes' : 'Abandonada desde hace milenios', kind: 'title' },
     { at: [-15, TIER_H * 6.5, 9], text: 'Diez niveles', sub: '18 pisos cada uno', kind: 'small' },
     { at: [EAST + 2, TIER_H * 5, 0], text: 'Pared este', sub: 'lisa, con el ventanal del atrio', kind: 'small' },
     { at: [-20, TIER_H * 2 + 2, 20], text: 'Terrazas de cultivo', sub: lived ? 'vuelven a sembrarse' : 'heladas y vacías', kind: 'note' },
     { at: [-38, 3, 0], text: 'Entrada', kind: 'small' },
-    { at: [-60, 1.5, 0], text: 'Meseta de las Puertas Juramentadas', sub: active.size ? 'algunas vuelven a abrirse' : 'diez columnas de roca sobre el abismo', kind: 'major' },
-    { at: [-30, -34, 78], text: 'Mar de nubes', sub: 'las tormentas pasan por debajo', kind: 'note' },
+    { at: [-60, 1.5, 0], text: 'Meseta de las Puertas Juramentadas', sub: beacon ? 'dejaron de funcionar' : active.size ? 'algunas vuelven a abrirse' : 'diez columnas de roca sobre el abismo', kind: 'major' },
+    { at: [-30, -34, 78], text: 'Mar de nubes', sub: beacon ? 'debajo sopla la Tormenta Eterna' : 'las tormentas pasan por debajo', kind: 'note' },
     ...GATES.flatMap(({ name, x, z }, i) => {
       const link = links.find((l) => l.i === i);
       if (link) return [{ at: [x, 6.4, z], text: link.label, place: link.place, tip: `La Puerta Juramentada lleva a ${link.label}.` }];
@@ -601,6 +624,7 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
       clouds[0].rotation.y += dt * 0.004;
       clouds[1].rotation.y -= dt * 0.006;
       halos.forEach((h, i) => (h.material.opacity = 0.26 + Math.sin(t * 1.6 + i) * 0.1));
+      beams.forEach(([b, power], i) => (b.material.uniforms.power.value = power * (1 + Math.sin(t * 0.7 + i * 2) * 0.12)));
       if (powered) mats.cristal.emissiveIntensity = 0.55 + Math.sin(t * 0.9) * 0.12;
       if (voidLight) voidLight.intensity = 600 + Math.sin(t * 1.3) * 180;
     },

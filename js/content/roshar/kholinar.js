@@ -339,5 +339,10 @@ export default {
       facts: ['Ocupada por los cantores', 'La Puerta Juramentada, corrompida por Sja-anat, deja de funcionar'],
       map: { ...base, theme: THEMES.rosharOccupied, art: () => art({ occupied: true }), scene: scene({ look: 'occupied' }) },
     },
+    {
+      from: 'viento-verdad',
+      summary: 'La capital alezi sigue en manos de los cantores y los Fusionados, ahora bajo una Tormenta Eterna que ya no se va.',
+      facts: ['Ocupada por los cantores', 'Sin luz tormentosa, ninguna Puerta Juramentada funciona'],
+    },
   ],
 };

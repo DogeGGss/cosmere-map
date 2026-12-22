@@ -18,7 +18,7 @@ const CAMP = { r: 108, size: 8.2 }; // a qué distancia de Narak están los crá
 const TAU = Math.PI * 2;
 const ROCK = [[146, 122, 100], [182, 158, 130], [160, 134, 110], [206, 186, 160], [130, 106, 88], [190, 166, 138], [168, 142, 118], [216, 198, 174]];
 
-/** Las tres épocas: mañana clara de los oyentes, guerra con una alta tormenta en el este, y la Tormenta Eterna, que llega del oeste. */
+/** Las épocas: mañana clara de los oyentes, guerra con una alta tormenta en el este, y la Tormenta Eterna, que llega del oeste. */
 const LOOKS = {
   oyentes: {
     sky: ['#2c6aa6', '#86b4d0', '#e3e2d2'], fog: '#d3d6cb', sun: 3.1, sunColor: '#fff0d2', from: [-0.75, 0.75, 0.5], hemi: ['#dcebf7', '#857457', 1.25],
@@ -32,6 +32,12 @@ const LOOKS = {
   tormenta: {
     sky: ['#17131f', '#43313f', '#94605a'], fog: '#6b4e50', sun: 2.3, sunColor: '#ffb795', from: [0.85, 0.62, 0.55], hemi: ['#b3a9c6', '#54464a', 1.6],
     crem: '#bcaaa0', green: 0.45, exposure: 1.15, view: [1, 0.58, 0.42],
+    storm: { at: Math.PI, dark: '#120a12', light: '#5a3436', bolt: '#ff5a3c', rim: '#6b4e50' },
+  },
+  // la nación de los oyentes, bajo una Tormenta Eterna que ya no se va
+  libre: {
+    sky: ['#17131f', '#43313f', '#94605a'], fog: '#6b4e50', sun: 2.5, sunColor: '#ffbf98', from: [0.85, 0.62, 0.55], hemi: ['#b9aec8', '#5a4a48', 1.7],
+    crem: '#c2ad9c', green: 0.4, exposure: 1.15, view: [1, 0.58, 0.42],
     storm: { at: Math.PI, dark: '#120a12', light: '#5a3436', bolt: '#ff5a3c', rim: '#6b4e50' },
   },
 };
@@ -268,7 +274,7 @@ function stormWall(THREE, root, { at, dark, light, bolt, rim }) {
 
 export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   const look = LOOKS[lookName];
-  const war = lookName === 'guerra', after = lookName === 'tormenta';
+  const war = lookName === 'guerra', nation = lookName === 'libre', after = lookName === 'tormenta' || nation;
   const root = new THREE.Group();
   const r = rng('llanuras-3d');
   const { Pieza } = toolkit(THREE);
@@ -477,7 +483,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       continue;
     }
     // después de la guerra siguen vivos sólo unos pocos
-    const alive = war || c.name === 'Sebarial' || c.name === 'Kholin' || c.name === 'Aladar';
+    const alive = war || (!nation && (c.name === 'Sebarial' || c.name === 'Kholin' || c.name === 'Aladar'));
     for (const u of [-3.6, -1.9, 1.9, 3.6]) for (const v of [-3.3, -1.1, 1.1, 3.3]) {
       if (Math.hypot(u, v) > 5.2 || (!alive && r() < 0.45)) continue;
       barracks.push(at(u, v, { s: [1, 0.9 + r() * 0.2, 1] }));
@@ -712,8 +718,8 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     });
     root.add(wall.group(mats, { occludes: false }));
     halo = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.3, 3.4, 48, 1, true).translate(0, 2.5, 0), new THREE.MeshBasicMaterial({ color: '#a8ecff', transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
-    root.add(halo);
-    const blue = tints(['#2f55a0', '#d9cba8', '#c7b58e', '#8c2f3a', '#e0c04a']);
+    if (!nation) root.add(halo); // sin luz tormentosa, la Puerta está apagada
+    const blue = tints(nation ? ['#b8552f', '#d9b98a', '#c79a62', '#7d2f2a', '#e0a63a'] : ['#2f55a0', '#d9cba8', '#c7b58e', '#8c2f3a', '#e0c04a']);
     const base = [], quarters = [];
     for (let k = 0; k < 34; k++) base.push({ ...onNarak(4, 7.1), s: 0.42 + r() * 0.2, tint: pick(blue) });
     for (let k = 0; k < 9; k++) {
@@ -721,7 +727,8 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       quarters.push({ x: Math.cos(a) * 5.5, y: 0.33, z: Math.sin(a) * 5.5, ry: -a + Math.PI / 2, s: 0.95 });
     }
     root.add(tent.instances(mats, base), barrack.instances(mats, quarters));
-    for (let k = 0; k < 90; k++) crowd.push({ ...onNarak(3.6, 7.4), s: 1, tint: pick(alezi) });
+    for (let k = 0; k < (nation ? 170 : 90); k++) crowd.push({ ...onNarak(3.6, 7.4), s: 1, tint: pick(nation ? singers : alezi) });
+    if (nation) for (let k = 0; k < 7; k++) fires.push(onNarak(4, 7));
     for (let k = 0; k < 10; k++) root.add(flag.instances(mats, [{ x: Math.cos(k * 0.628) * 7.9, y: 1.2, z: Math.sin(k * 0.628) * 7.9, ry: 0.6, s: 0.8, tint: blue[k % 2 ? 0 : 3] }]));
   }
 
@@ -774,7 +781,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   const edgePt = lair.pts.reduce((a, b) => (b[0] * 0.5 - b[1] < a[0] * 0.5 - a[1] ? b : a));
   const heading = Math.atan2(lair.z - edgePt[1], lair.x - edgePt[0]);
   const den = { x: edgePt[0] - Math.cos(heading) * 1.4, y: lair.h, z: edgePt[1] - Math.sin(heading) * 1.4, ry: -heading, s: 0.95 };
-  if (!after) root.add(beast.instances(mats, [den]));
+  if (!after || nation) root.add(beast.instances(mats, [den]));
 
   /* ---- vidaspren: motas verdes que flotan sobre lo que vive ---- */
   const dots = [];
@@ -802,7 +809,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
 
   const gate = links.find((l) => l.place === 'urithiru');
   const labels = [
-    { at: [0, after ? 22 : 13, 0], text: 'Narak', sub: { oyentes: 'ciudad de los oyentes', guerra: 'bastión de los parshendi', tormenta: 'avanzada de la coalición' }[lookName], kind: 'title' },
+    { at: [0, after ? 22 : 13, 0], text: 'Narak', sub: { oyentes: 'ciudad de los oyentes', guerra: 'bastión de los parshendi', tormenta: 'avanzada de la coalición', libre: 'nación de los oyentes' }[lookName], kind: 'title' },
     { at: [51, 9, 0], text: 'La Torre', sub: war ? 'la meseta más grande del este' : 'una meseta enorme, en cuña', kind: 'major' },
     { at: [104, 3, 26], text: 'Pilares de roca', sub: 'lo que dejaron las tormentas', kind: 'small' },
     { at: [riverX(after ? 24 : -62), 1, after ? 24 : -62], text: 'Río Vandonas', kind: 'note' },
@@ -817,9 +824,10 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       { at: [-74, 2.4, 34], text: 'Puentes fijos', kind: 'note' },
     ] : []),
     ...(after ? [
-      { at: [-CAMP.r - 16, 7, -14], text: 'Antiguos campamentos', sub: 'casi todos abandonados', kind: 'small' },
-      { at: [-235, 34, 40], text: 'Tormenta Eterna', sub: 'sopla al revés, desde el oeste', kind: 'small' },
-    ] : [{ at: [den.x, den.y + 7.5, den.z], text: 'Demonio del abismo', kind: 'small' }]),
+      { at: [-CAMP.r - 16, 7, -14], text: 'Antiguos campamentos', sub: nation ? 'abandonados' : 'casi todos abandonados', kind: 'small' },
+      { at: [-235, 34, 40], text: 'Tormenta Eterna', sub: nation ? 'ya no se va' : 'sopla al revés, desde el oeste', kind: 'small' },
+    ] : []),
+    ...(!after || nation ? [{ at: [den.x, den.y + 7.5, den.z], text: 'Demonio del abismo', sub: nation ? 'aliado de los oyentes' : undefined, kind: 'small' }] : []),
   ];
 
   let t = 0;
