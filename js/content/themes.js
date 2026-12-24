@@ -64,4 +64,11 @@ export const THEMES = {
     accent: '#ffd98a', label: '#fbf3dc', muted: '#e9e0c2', water: '#5cb0d0', plant: '#4f8a4a',
     halo: 'rgba(14, 18, 10, 0.82)',
   },
+  // Nalthis: selva, mar turquesa y colores vivos
+  nalthis: {
+    sea: '#0b3f63', sea2: '#1f8ea6', land: '#3c7a3e', land2: '#6a9a50', ink: '#0d1410',
+    accent: '#ffd36a', label: '#fff4d6', muted: '#f0e4c0', water: '#5cc4d6', plant: '#3f8a4a',
+    halo: 'rgba(10, 20, 16, 0.84)',
+    'hi-opacity': '0.35',
+  },
 };

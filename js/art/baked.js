@@ -11,11 +11,13 @@ export default {
   'kholinar': '59b50072',
   'llanuras': '1adcd7ba',
   'luthadel': '711fdfb6',
+  'nalthis': 'f8f2b0a5',
   'nueva-seran': 'ce9ea0ec',
   'palacio-kholinar': '1318e24a',
   'roshar': 'f8d2b1ef',
   'scadrial-cuenca': 'cd2d52ab',
   'scadrial-imperio': 'dd8c73ec',
+  'ttelir': 'cd392261',
   'urithiru': 'd19ae8f3',
   'urteau': 'f4cbf53b',
 };

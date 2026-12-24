@@ -26,6 +26,9 @@ import elendel from './scadrial/elendel.js';
 import nuevaSeran from './scadrial/nueva-seran.js';
 import bilming from './scadrial/bilming.js';
 
+import nalthis from './nalthis/nalthis.js';
+import ttelir from './nalthis/ttelir.js';
+
 export const PLACES = [
   cosmere,
   ...sistemas,
@@ -48,4 +51,6 @@ export const PLACES = [
   elendel,
   nuevaSeran,
   bilming,
+  nalthis,
+  ttelir,
 ];

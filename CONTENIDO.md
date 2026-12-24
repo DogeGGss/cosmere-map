@@ -10,6 +10,8 @@ Cada mundo tiene **su propia** línea del tiempo: lo que pasa en Scadrial no mue
 - `roshar`: Era de la Soledad, Guerra de la Venganza, Tormenta Eterna, Ritmo de la guerra, Viento y verdad.
 - `scadrial`: Imperio Final, Era 2, El metal perdido.
 
+Un mundo con una sola época (Nalthis) no lleva línea: no se le muestra la barra ni se pregunta hasta dónde se leyó. Por eso sus fichas no pueden contar nada que el libro revele más adelante.
+
 Cada momento de una línea es:
 
 ```js
@@ -285,7 +287,7 @@ Si un planeta no tiene línea del tiempo propia pero comparte la de un vecino, s
 
 1. Agregalo a la lista `bodies` de su sistema en `js/content/sistemas.js` (o creá el sistema).
 2. Definí su `globe` (colores, océanos, nubes…) y su `space`. Las opciones del globo están explicadas al principio de `js/art/textures.js`.
-3. Si todavía no tiene mapa, alcanza con sumarlo a `js/content/otros-mundos.js`. Cuando tenga mapa, conviene pasarlo a su propia carpeta, como `roshar/` o `scadrial/`.
+3. Si todavía no tiene mapa, alcanza con sumarlo a `js/content/otros-mundos.js`. Cuando tenga mapa, conviene pasarlo a su propia carpeta, como `roshar/`, `scadrial/` o `nalthis/`.
 
 ## Fidelidad
 

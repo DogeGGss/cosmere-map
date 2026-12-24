@@ -15,7 +15,7 @@ import { esc } from '../art/svg.js';
  */
 
 const KIND = { cosmos: 'Universo', sistema: 'Sistema', planeta: 'Mundo', region: 'Región', ciudad: 'Ciudad', edificio: 'Edificio' };
-const fold = (s) => (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const fold = (s) => (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019\u00b4`]/g, "'").toLowerCase();
 
 const ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>`;
 
@@ -30,7 +30,7 @@ function entries() {
       order,
       depth: chain.length,
       name: p.name,
-      names: names.map(fold),
+      names: [...new Set(names.map(fold).flatMap((n) => [n, n.replace(/'/g, '')]))], // "ttelir" también encuentra T’Telir
       path: shown.map((a) => (a.kind === 'sistema' ? a.name : a.short ?? a.name)).join(' › '),
       kind: KIND[p.kind] ?? '',
       text: fold([p.summary, p.tagline, ...(p.facts ?? []), ...(p.states ?? []).map((s) => s.summary)].filter(Boolean).join(' ')),

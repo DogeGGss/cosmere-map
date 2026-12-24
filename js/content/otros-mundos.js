@@ -1,7 +1,7 @@
 /**
  * Mundos que todavía no tienen mapa. Se ven en el espacio y se puede volar
  * hasta ellos. Cuando uno tenga mapa, conviene moverlo a su propia carpeta
- * (como roshar/ o scadrial/).
+ * (como roshar/, scadrial/ o nalthis/).
  */
 export default [
   {
@@ -17,21 +17,6 @@ export default [
     globe: {
       radius: 6.5, seed: 'yolen', sea: ['#0e0d2a', '#3c3a8a'], land: ['#4a3f6a', '#b3a4e0'],
       seaLevel: 0.5, ice: 0.1, clouds: { color: '#efe8ff', amount: 0.3 }, atmosphere: '#cdbcff',
-    },
-  },
-  {
-    id: 'nalthis',
-    parent: 'sistema-nalthis',
-    space: { orbit: 14, radius: 1.7, moons: [{ name: 'Rrendos', radius: 0.36, distance: 3.6, color: '#c8c0b8' }] },
-    kind: 'planeta',
-    name: 'Nalthis',
-    summary:
-      'Un mundo de colores vivos. Cada persona nace con un Aliento que puede entregarse, y los Retornados vuelven de la muerte para ser adorados como dioses.',
-    facts: ['Esquirla: Dotación', 'Reinos: Hallandren e Idris', 'Capital de Hallandren: T’Telir', 'Magia: el Despertar'],
-    books: ['El aliento de los dioses'],
-    globe: {
-      radius: 6, seed: 'nalthis', sea: ['#0b3b5c', '#22a3b8'], land: ['#2e7d3a', '#e0b64a'],
-      seaLevel: 0.52, ice: 0.08, clouds: { color: '#ffffff', amount: 0.28 }, atmosphere: '#b8f0ff',
     },
   },
   {
