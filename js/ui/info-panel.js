@@ -80,7 +80,8 @@ export function createInfoPanel(el, { onNavigate, onSetMoment, onGallery }) {
   };
   setCollapsed(false);
   toggle.addEventListener('click', () => setCollapsed(!el.classList.contains('collapsed')));
-  if (mobile.matches) setCollapsed(true);
+  // en el celular empieza plegado: parado asoma abajo; acostado, queda el botón
+  if (mobile.matches || matchMedia('(max-height: 520px)').matches) setCollapsed(true);
 
   // La hoja del celular: tocarla la abre o la cierra; deslizarla hacia arriba la abre y hacia abajo la cierra.
   let drag = null;

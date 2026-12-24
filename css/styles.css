@@ -425,7 +425,12 @@ body.panel-open { --inset-r: 372px; }
 #breadcrumbs {
   pointer-events: auto;
   display: flex;
-  flex-wrap: wrap;
+  /* siempre en una sola línea: si no entra (celular acostado), se desliza de costado */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+  min-width: 0;
   align-items: center;
   gap: 4px 6px;
   padding: 8px 16px;
@@ -437,6 +442,7 @@ body.panel-open { --inset-r: 372px; }
   font-size: 13px;
   letter-spacing: 0.08em;
 }
+#breadcrumbs::-webkit-scrollbar { display: none; }
 .bc-link { background: none; border: 0; padding: 2px 4px; color: var(--muted); letter-spacing: inherit; font-family: inherit; font-size: inherit; }
 .bc-link:hover { color: var(--gold); }
 .bc-sep { color: var(--gold-soft); }
@@ -827,9 +833,6 @@ button.s3-label.hidden { pointer-events: none; }
   .chip { padding: 6px 13px; }
   .bc-link, .bc-current { padding: 6px 4px; }
 
-  /* la ubicación entra en una sola línea y se desliza de costado */
-  #breadcrumbs { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; min-width: 0; }
-  #breadcrumbs::-webkit-scrollbar { display: none; }
 }
 
 /* ---------- Buscador ---------- */
@@ -1081,4 +1084,11 @@ svg.lock { width: 9px; height: 11px; fill: none; stroke: currentColor; stroke-wi
 @media (max-width: 760px) {
   /* en el celular la barra ya está llena: el "?" va debajo, contra el borde */
   #guide-open { position: absolute; left: 0; top: calc(100% + 8px); width: 40px; height: 40px; }
+}
+
+/* celular acostado: poca altura, así que la barra se achica */
+@media (min-width: 761px) and (max-height: 520px) {
+  #topbar { top: 10px; }
+  #breadcrumbs { padding: 5px 14px; font-size: 12px; }
+  #search-open kbd, #search-open .so-label { display: none; }
 }

@@ -15,7 +15,7 @@ export const LOCK = '<svg class="lock" viewBox="0 0 12 14" aria-hidden="true"><r
  * deja casi toda la pantalla al mapa. En el celular empieza plegada.
  */
 export function createTimelineBar(el, { onChange, onReading }) {
-  let compact = matchMedia('(max-width: 760px)').matches;
+  let compact = matchMedia('(max-width: 760px), (max-height: 520px)').matches; // también en el celular acostado
 
   el.addEventListener('click', (e) => {
     if (e.target.closest('.tl-open')) return setCompact(false);
