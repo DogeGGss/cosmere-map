@@ -28,6 +28,7 @@ import bilming from './scadrial/bilming.js';
 
 import nalthis from './nalthis/nalthis.js';
 import ttelir from './nalthis/ttelir.js';
+import corteDioses from './nalthis/corte-dioses.js';
 
 export const PLACES = [
   cosmere,
@@ -53,4 +54,5 @@ export const PLACES = [
   bilming,
   nalthis,
   ttelir,
+  corteDioses,
 ];

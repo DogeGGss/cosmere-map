@@ -11,15 +11,17 @@
 <script type="module">
 import * as THREE from 'three';
 import { PLACES } from '../js/content/index.js';
+import { painted } from '../js/art/pixeles.js';
 import { resolve, momentsWhereExists } from '../js/core/registry.js';
 
 const W = 480, H = 300;
 /** Cuánto se acerca cada una respecto de la vista de entrada (menos es más cerca). */
-const NEAR = { default: 1.75, urithiru: 2.5, 'kredik-shaw': 2.3, luthadel: 1.95 };
+const NEAR = { default: 1.75, urithiru: 2.5, 'kredik-shaw': 2.3, luthadel: 1.95, 'corte-dioses': 2.25 };
 const log = document.querySelector('#log');
 async function photo(id) {
   const { load, options } = resolve(id, momentsWhereExists(id)[0]).map.scene;
   const model = (await load()).build(THREE, options ?? {});
+  await painted(); // las texturas se pintan aparte
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(W * 2, H * 2, false);
   renderer.toneMapping = model.toneMapping ?? THREE.ACESFilmicToneMapping;

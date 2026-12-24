@@ -305,7 +305,6 @@ function city() {
 function art() {
   return [
     ground({ ...TERRAIN(), over: city }),
-    label(COURT.x - 16, COURT.y - 74, 'Corte de los Dioses', { cls: 'lbl lbl-town', size: 17 }),
     label(COURT.x + 146, COURT.y + 2, 'Palacio negro', { cls: 'lbl lbl-small', size: 11 }),
     label(MARKET.x, MARKET.y + 42, 'Mercado', { cls: 'lbl lbl-town', size: 14 }),
     label(CROSS.x, CROSS.y + 40, 'Jardín del Cruce', { cls: 'lbl lbl-town', size: 13 }),
@@ -338,5 +337,5 @@ export default {
     'La muralla sólo hace falta del lado de tierra: del otro está la bahía',
   ],
   books: ['El aliento de los dioses'],
-  map: { width: 1000, height: 640, maxZoom: 7, theme: THEMES.nalthis, art, hotspots: [] },
+  map: { width: 1000, height: 640, maxZoom: 7, theme: THEMES.nalthis, art, hotspots: [{ place: 'corte-dioses', x: COURT.x - 28, y: COURT.y + 1, labelPos: 'above' }] },
 };

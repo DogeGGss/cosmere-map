@@ -44,7 +44,7 @@ export function createGallery({ onNavigate, onGo }) {
     grid.innerHTML = SPOTS.map((p) => {
       const tl = timelineOf(p.id), locked = !momentsWhereExists(p.id).some((m) => allowed(m, tl));
       const first = momentsWhereExists(p.id)[0];
-      const sub = locked ? `Se ve desde ${momentInfo(first, tl)?.short ?? 'otra época'}` : `${planetOf(p.id)?.name} · ${TIMELINES[tl]?.saga ?? ''}`;
+      const sub = locked ? `Se ve desde ${momentInfo(first, tl)?.short ?? 'otra época'}` : [planetOf(p.id)?.name, TIMELINES[tl]?.saga ?? p.books?.[0]].filter(Boolean).join(' · ');
       return (
         `<button type="button" class="gl-card${locked ? ' locked' : ''}" data-place="${esc(p.id)}">` +
         `<img src="img/ciudades/${esc(p.id)}.webp" alt="" width="480" height="300" loading="lazy">` +

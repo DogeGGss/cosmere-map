@@ -184,7 +184,7 @@ const ZONES = [
 ### Estructuras en 3D
 
 Algunos lugares importantes (Urithiru, Kholinar y su palacio, las Llanuras
-Quebradas, Luthadel, Kredik Shaw y Elendel) se entienden mejor en volumen que desde arriba. Para esas, el mapa lleva un
+Quebradas, Luthadel, Kredik Shaw, Elendel y la Corte de los Dioses) se entienden mejor en volumen que desde arriba. Para esas, el mapa lleva un
 modelo 3D que se abre primero; el botón **2D / 3D** pasa al plano y vuelve.
 
 ```js
@@ -210,6 +210,11 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
 - `js/content/roshar/3d/kholinar-piezas.js` son las piezas de Kholinar, que
   comparten la ciudad (`kholinar.js`) y el palacio (`palacio-kholinar.js`).
   Siguen una lámina de referencia hecha para el proyecto.
+- `js/content/nalthis/3d/corte-piezas.js` son las de la Corte de los Dioses. Los
+  colores planos (cúpulas, telas) salen de una sola textura, la paleta: `tone(dios, tono)`
+  elige el color, así todos los palacios comparten material. La planta está en
+  `js/content/nalthis/corte-plano.js`.
+- `js/art/agua3d.js` es el agua animada, que usan Elendel y la Corte.
 - `rockMaterial` (en `piezas3d.js`) pinta roca según su lugar en el mundo, con
   vetas y nieve, sin estirarse en las paredes verticales. `skyDome` (en
   `js/views/scene3d.js`) es un cielo que en el horizonte tiene el color de la

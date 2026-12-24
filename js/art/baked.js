@@ -5,6 +5,7 @@ export default {
   'azir': '0692091c',
   'bilming': 'd02bb5f5',
   'ciudad-thaylen': 'ee4fd421',
+  'corte-dioses': '33b2a6eb',
   'elendel': 'eeef93b1',
   'fadrex': 'efaff711',
   'kharbranth': '668a5985',
