@@ -8,12 +8,13 @@
 import { canvasTexture, skyDome, LITE } from '../../../views/scene3d.js';
 import { rng, makeNoise3, fbm } from '../../../art/random.js';
 import { roughen, circlePts } from '../../../art/svg.js';
-import { toolkit, ngon, oct, earth, blocks, flagstones, scaled } from '../../../art/piezas3d.js';
+import { toolkit, ngon, earth, blocks, flagstones, scaled } from '../../../art/piezas3d.js';
 import { rockBuilder, plainsMaterial, boulder, WALLS } from './llanuras-roca.js';
 import { THICK, aside, ledge, onFaces, crossing, bridges, network, circuit, walker } from './llanuras-puentes.js';
 import { chasmfiend } from './llanuras-abismoide.js';
 import { kitMaterial, people, tentPiece, lean } from './llanuras-avios.js';
 import { settlement, chrysalis } from './llanuras-narak.js';
+import { warcamps, castStone, barrackPiece, flagPiece, hallPiece } from './llanuras-campamentos.js';
 import { C, PLATEAUS, isPillar, TORRE, CRATERS } from '../llanuras-plano.js';
 
 const S = 0.32; // unidades por punto del mapa plano
@@ -255,6 +256,8 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     hoja: std({ color: '#ffffff', side: THREE.DoubleSide }),
     agua: std({ color: after ? '#5d5a68' : '#7f9c9c' }),
     roca: rock,
+    moldeado: castStone(THREE, grain),
+    hueco: std({ color: '#2a2019' }),
     cristal: nation ? std({ color: '#8fa3a8' }) : std({ color: '#c8f4ff', emissive: '#6fdcff', emissiveIntensity: 1.2 }),
   };
   const tints = (list) => list.map((c) => new THREE.Color(c));
@@ -330,7 +333,11 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       const d = q * CAMP.size * (0.93 + v * 0.14) + (w - 0.5) * 0.7;
       return [x + c * d, y <= 0.05 ? y : y * gap * (0.5 + v * 0.75 + w * 0.3), z + s * d];
     }));
+    // el pie de la ladera, la cresta y la altura en cualquier punto
+    camp.toe = ring[6].map((p) => Math.hypot(p[0] - x, p[2] - z));
+    camp.crest = ring[3];
     camp.slope = ring.slice(1).flatMap((low, j) => low.flatMap((p, k) => [[ring[j][k], p, ring[j][(k + 1) % N]], [ring[j][(k + 1) % N], p, low[(k + 1) % N]]]));
+    camp.ground = onFaces(camp.slope, () => 0);
     // vértices compartidos: la loma queda lisa, sin caras marcadas
     const v0 = rimPos.length / 3;
     for (const p of ring.flat()) rimPos.push(...p);
@@ -476,115 +483,28 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   const crowd = [], soldiers = [], warriors = [], singers = [], sitters = [];
 
   /* ---- los campamentos ---- */
-  const barracks = [], tents = [], halls = [], flags = [], fires = [];
+  const barracks = [], tents = [], flags = [], fires = [];
   const sand = tints(['#d6c49e', '#c9b48c', '#e0d2b2', '#bfa982']);
-  for (const c of camps) {
-    const color = new THREE.Color(COLORS[c.i]), ry = -c.a;
-    const at = (u, v, o = {}) => ({ x: c.x + Math.cos(c.a) * u - Math.sin(c.a) * v, y: 0.02, z: c.z + Math.sin(c.a) * u + Math.cos(c.a) * v, ry, ...o });
-    if (lookName === 'oyentes') {
-      // vacíos: sólo rocabrotes y piedras
-      for (let k = 0; k < 10; k++) {
-        const b = r() * TAU, d = r() * 5.6;
-        buds.push(at(Math.cos(b) * d, Math.sin(b) * d));
-      }
-      continue;
-    }
-    // después de la guerra siguen vivos sólo unos pocos
-    const alive = war || (!nation && (c.name === 'Sebarial' || c.name === 'Kholin' || c.name === 'Aladar'));
-    for (const u of [-3.6, -1.9, 1.9, 3.6]) for (const v of [-3.3, -1.1, 1.1, 3.3]) {
-      if (Math.hypot(u, v) > 5.2 || (!alive && r() < 0.45)) continue;
-      barracks.push(at(u, v, { s: [1, 0.9 + r() * 0.2, 1] }));
-    }
-    if (!alive) continue;
-    halls.push(at(0, 0, { tint: color }));
-    for (let k = 0; k < (war ? 46 : 16); k++) {
-      const b = r() * TAU, d = 4.6 + r() * 1.5, u = Math.cos(b) * d, v = Math.sin(b) * d;
-      if (Math.abs(v) < 0.7) continue;
-      tents.push(at(u, v, { ry: b + (r() - 0.5), s: 0.5 + r() * 0.35, tint: r() < 0.4 ? color : pick(sand) }));
-    }
-    for (let k = 0; k < 6; k++) {
-      const b = (k / 6) * TAU + 0.5;
-      flags.push(at(Math.cos(b) * 5.9, Math.sin(b) * 5.9, { ry: 0.5 + r() * 0.5, tint: color }));
-    }
-    for (const s of [-1, 1]) flags.push(at(-CAMP.size * 1.15, s * 2.2, { ry: 0.7, s: 1.25, tint: color }), at(CAMP.size * 1.15, s * 2.2, { ry: 0.7, s: 1.25, tint: color }));
-    for (let k = 0; k < (war ? 34 : 10); k++) {
-      const u = (r() - 0.5) * 11, v = (r() - 0.5) * 11;
-      if (Math.hypot(u, v) < 5.8) crowd.push(at(u, v, { ry: r() * 6, tint: r() < 0.5 ? color : pick(sand) }));
-    }
-    for (let k = 0; k < 3; k++) fires.push(at((r() - 0.5) * 7, (r() < 0.5 ? -1 : 1) * 2.2));
-  }
-  const barrack = piece((p) => {
-    // cuarteles hechos por moldeado de almas: de una sola pieza, con el techo curvo
-    p.along('claro', [[0.42, 0], [0.42, 0.38], [0.3, 0.58], [0, 0.68], [-0.3, 0.58], [-0.55, 0.38], [-0.55, 0]], -0.72, 0.72);
-    p.box('madera', 0.02, 0.36, 0.22, 0.73, 0, 0);
-    p.box('madera', 0.02, 0.36, 0.22, -0.73, 0, 0);
-    for (const s of [-1, 1]) for (const x of [-0.4, 0, 0.4]) p.add('madera', new THREE.PlaneGeometry(0.14, 0.12).rotateY(s > 0 ? 0 : Math.PI).translate(x, 0.26, s * 0.425));
-  });
-  const tent = tentPiece(THREE, Pieza);
-  // estandarte: el paño ondea y termina en dos puntas
-  const flag = piece((p) => {
-    p.lathe('madera', [[0.07, 0], [0.04, 0.1], [0.028, 2.45]], 0, 0, 0, 6).lathe('claro', [[0.03, 2.42], [0.075, 2.5], [0.03, 2.6], [0, 2.74]], 0, 0, 0, 6);
-    const wave = (x, y) => Math.sin(x * 6.4 + y * 1.6) * 0.085 * Math.min(1, x * 2.2), n = 7;
-    const strip = (mat, y0, y1, x1, tail = 0) => {
-      const pos = [], at = (i, y) => {
-        const k = (y - 1.98) / 0.36, x = 0.03 + (i / n) * (x1 - tail * (1 - Math.abs(k)));
-        return [x, y - x * 0.07, wave(x, y)];
-      };
-      for (let i = 0; i < n; i++) pos.push(...at(i, y0), ...at(i + 1, y0), ...at(i + 1, y1), ...at(i, y0), ...at(i + 1, y1), ...at(i, y1));
-      const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.computeVertexNormals();
-      p.add(mat, g);
-    };
-    strip('tela', 1.98, 2.34, 1.12, 0.34);
-    strip('tela', 1.62, 1.98, 1.12, 0.34);
-    for (const [a, b] of [[2.34, 2.385], [1.575, 1.62]]) strip('claro', a, b, 1.12);
-  });
-  /** El complejo del alto príncipe, de piedra moldeada: el salón, una torre, dos alas y su patio con toldos. */
-  const hall = piece((p) => {
-    const door = (x, y, z, ry, w, h) => p.arch(x, y, z, ry, w, h, { fill: 'madera', border: 0.035, mullion: false });
-    const slits = (n, span, x, y, z, ry) => p.arches(n, span, x, y, z, ry, 0.1, 0.22, { fill: 'madera', border: 0.025, mullion: false });
-    // el salón, de dos pisos, con contrafuertes y techo a cuatro aguas
-    p.box('losa', 2.3, 0.06, 3.9);
-    p.loft('piedra', oct(1.34, 1.9, 0.1), 0.04, oct(1.24, 1.8, 0.1), 1.06, -0.36, 0).prism('claro', oct(1.42, 1.98, 0.12), 1.04, 0.07, -0.36, 0).prism('claro', oct(1.34, 1.9, 0.1), 0.52, 0.04, -0.36, 0);
-    p.loft('tela', oct(1.4, 1.96, 0.1), 1.1, oct(0.5, 1.1, 0.04), 1.52, -0.36, 0).loft('claro', oct(0.56, 1.16, 0.05), 1.5, oct(0.4, 1, 0.04), 1.6, -0.36, 0);
-    for (const z of [-0.94, -0.32, 0.32, 0.94]) for (const s of [-1, 1]) p.loft('claro', ngon(0.1, 4), 0, ngon(0.05, 4), 1.0, -0.36 + s * 0.68, z);
-    door(0.31, 0.06, 0, Math.PI / 2, 0.3, 0.46);
-    slits(2, 1.24, 0.31, 0.16, 0, Math.PI / 2);
-    slits(3, 1.24, 0.29, 0.66, 0, Math.PI / 2);
-    slits(3, 1.24, -1.01, 0.66, 0, -Math.PI / 2);
-    for (const s of [-1, 1]) slits(2, 0.56, -0.36, 0.66, s * 0.93, s > 0 ? 0 : Math.PI);
-    // la torre redonda, almenada, con su capuchón
-    p.lathe('piedra', [[0.46, 0], [0.4, 0.3], [0.38, 1.72], [0.47, 1.82], [0.47, 1.98], [0.36, 1.98], [0.36, 1.86], [0, 1.86]], -0.62, 0, 1.3, 14);
-    for (let i = 0; i < 8; i++) p.box('piedra', 0.17, 0.13, 0.1, -0.62 + Math.sin((i / 8) * TAU) * 0.42, 1.97, 1.3 + Math.cos((i / 8) * TAU) * 0.42, (i / 8) * TAU);
-    p.lathe('tela', [[0.4, 2.06], [0.26, 2.3], [0.1, 2.62], [0, 2.86]], -0.62, 0, 1.3, 12).lathe('claro', [[0.03, 2.8], [0.06, 2.9], [0, 3.05]], -0.62, 0, 1.3, 6);
-    for (const [a, y] of [[0.4, 0.9], [1.9, 1.35], [-0.8, 1.35], [2.9, 0.8]]) p.arch(-0.62 + Math.sin(a) * 0.38, y, 1.3 + Math.cos(a) * 0.38, a, 0.09, 0.24, { fill: 'madera', border: 0.025, mullion: false });
-    // las alas, de un piso, con el techo curvo del moldeado de almas
-    for (const s of [-1, 1]) {
-      p.along('claro', [[0.3, 0], [0.3, 0.42], [0.2, 0.6], [0, 0.67], [-0.2, 0.6], [-0.3, 0.42], [-0.3, 0]], -0.5, 0.62, 0.42, 0.04, s * 1.62);
-      slits(3, 0.72, 0.48, 0.2, s * 1.32, s > 0 ? Math.PI : 0);
-      door(1.04, 0.06, s * 1.62, Math.PI / 2, 0.2, 0.36);
-    }
-    // el muro del patio y su portón
-    for (const s of [-1, 1]) {
-      p.box('piedra', 0.1, 0.36, 0.92, 1.05, 0.04, s * 0.84).box('claro', 0.14, 0.05, 0.96, 1.05, 0.4, s * 0.84);
-      p.box('claro', 0.17, 0.62, 0.17, 1.05, 0, s * 0.34).lathe('claro', [[0.05, 0.6], [0.09, 0.68], [0, 0.8]], 1.05, 0, s * 0.34, 6);
-    }
-    // toldos sobre el patio
-    for (const s of [-1, 1]) {
-      const pos = [], at = (i, j) => [0.32 + (j / 3) * 0.44, 0.66 - (j / 3) * 0.16 - Math.sin((j / 3) * Math.PI) * 0.05, s * (0.3 + (i / 4) * 0.66)];
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) pos.push(...at(i, j), ...at(i, j + 1), ...at(i + 1, j + 1), ...at(i, j), ...at(i + 1, j + 1), ...at(i + 1, j));
-      const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.computeVertexNormals();
-      p.add('tela', g);
-      for (const z of [0.3, 0.96]) p.box('madera', 0.03, 0.5, 0.03, 0.76, 0, s * z);
-    }
-  });
+  const barrack = barrackPiece(THREE, Pieza), tent = tentPiece(THREE, Pieza), flag = flagPiece(THREE, Pieza);
   /** El color de cada casa va sólo en las telas: la piedra y la madera quedan como son. */
   const onlyCloth = (g) => {
     for (const o of g.children) if (o.material !== mats.tela) o.instanceColor = null;
     return g;
   };
-  root.add(onlyCloth(hall.instances(mats, halls)));
+  if (lookName === 'oyentes') {
+    // vacíos: sólo rocabrotes y piedras
+    for (const c of camps) for (let k = 0; k < 10; k++) {
+      const b = r() * TAU, d = r() * 5.6;
+      buds.push({ x: c.x + Math.cos(b) * d, y: 0.02, z: c.z + Math.sin(b) * d, ry: r() * 6 });
+    }
+  }
+  // después de la guerra siguen vivos sólo unos pocos
+  const stateOf = (c) => (war ? 'guerra' : !nation && ['Sebarial', 'Kholin', 'Aladar'].includes(c.name) ? 'vivo' : 'vacio');
+  const lines = lookName === 'oyentes' ? null : warcamps(THREE, { Pieza, mats, camps, stateOf, colors: COLORS, sand, folk, flag, hall: hallPiece(THREE, Pieza), onlyCloth });
+  if (lines) {
+    root.add(lines.group);
+    fires.push(...lines.fires);
+  }
 
   /* ---- la guerra: cuadrillas, La Torre y la crisálida ---- */
   const crews = routes.map((path, i) => {
@@ -741,14 +661,14 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     }).instances(mats, fires)),
   );
 
-  /* ---- humo de los fogones de Narak ---- */
-  const PUFFS = LITE ? 5 : 9, smoke = town.fires.length ? new THREE.Points(
-    new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(town.fires.length * PUFFS * 3), 3)),
+  /* ---- humo de los fogones ---- */
+  const hearths = [...town.fires, ...(lines?.fires ?? [])], PUFFS = LITE ? 5 : 9, smoke = hearths.length ? new THREE.Points(
+    new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(hearths.length * PUFFS * 3), 3)),
     new THREE.PointsMaterial({ color: after ? '#a08c8c' : '#c9c2b4', size: 1.15, transparent: true, opacity: 0.16, depthWrite: false, map: glowDot(THREE) }),
   ) : null;
   const drift = (t) => {
     const p = smoke.geometry.attributes.position;
-    town.fires.forEach((f, i) => {
+    hearths.forEach((f, i) => {
       for (let k = 0; k < PUFFS; k++) {
         const h = ((k + t * 0.55 + i * 0.37) % PUFFS) / PUFFS;
         p.setXYZ(i * PUFFS + k, f.x + (look.from[0] > 0 ? 1 : -1) * h * h * 1.6 + Math.sin(h * 9 + i) * 0.12, f.y + 0.6 + h * 3.4, f.z + Math.sin(h * 7 + i * 2) * 0.16);
@@ -832,6 +752,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       crews.forEach((go) => go(dt));
       storm?.(dt, t);
       beast?.update(t);
+      lines?.update(t);
       if (smoke) drift(t);
       spren.position.y = Math.sin(t * 0.6) * 0.35;
       spren.material.opacity = 0.5 + Math.sin(t * 1.1) * 0.18;

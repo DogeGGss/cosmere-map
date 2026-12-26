@@ -177,6 +177,20 @@ export function people(THREE, Pieza) {
       body(k, { skin: 'piel', shirt: 'tela', legs: 'cuero', hands: HANDS });
       k.put('pelo', new THREE.LatheGeometry([[0.056, 0], [0.05, 0.045], [0, 0.066]].map(([a, b]) => new THREE.Vector2(a, b)), 5).translate(-0.01, 0.42, 0));
     }),
+    /** Arquero, con el arco tendido hacia adelante y el carcaj a la espalda. */
+    archer: make((k) => {
+      body(k, { skin: 'piel', shirt: 'tela', legs: 'cuero', hands: [[0.03, 0.36, -0.13], [0.2, 0.37, 0.05]] });
+      k.put('pelo', new THREE.LatheGeometry([[0.056, 0], [0.05, 0.045], [0, 0.066]].map(([a, b]) => new THREE.Vector2(a, b)), 5).translate(-0.01, 0.42, 0));
+      k.put('madera', new THREE.TorusGeometry(0.25, 0.01, 3, 8, 1.9).rotateZ(-0.95).translate(-0.04, 0.37, 0.05));
+      for (const s of [-1, 1]) k.rod('hueso', [0.105, 0.37 + s * 0.203, 0.05], [0.04, 0.37, 0.0], 0.003, 0.003, 3);
+      k.rod('hueso', [0.03, 0.37, 0.0], [0.26, 0.372, 0.05], 0.005, 0.005, 3);
+      k.rod('cuero', [-0.07, 0.2, -0.03], [-0.1, 0.42, 0.05], 0.028, 0.032, 5);
+    }),
+    /** Lo mismo, sentados junto al fogón. */
+    seated: make((k) => {
+      const up = body(k, { skin: 'piel', shirt: 'tela', legs: 'cuero', hands: [[0.13, 0.24, -0.06], [0.13, 0.24, 0.06]], sit: true });
+      k.put('pelo', new THREE.LatheGeometry([[0.056, 0], [0.05, 0.045], [0, 0.066]].map(([a, b]) => new THREE.Vector2(a, b)), 5).translate(-0.01, 0.42 + up, 0));
+    }),
     /** De las cuadrillas de puentes: los brazos en alto, cargando. */
     bridgeman: make((k) => {
       body(k, { skin: 'piel', shirt: 'cuero', legs: 'barro', hands: [[0.03, 0.5, -0.09], [0.03, 0.5, 0.09]] });
