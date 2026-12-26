@@ -136,19 +136,20 @@ const f = (v) => Number(v).toFixed(5);
 export const STREETS = { avenue: 0.27, outer: 0.3, middle: 0.25, inner: 0.2, walk: 0.15 };
 
 export function streets(THREE, mat, plan) {
-  const { RAD, MID, MOAT, ISLE, TURN, END, canals, ends, street } = plan, W = 512, X = 33;
+  const { RAD, MID, MOAT, ISLE, TURN, END, canals, ends, street, coast, quays, lights } = plan, W = 512, X = 33;
   const line = new Float32Array(W);
   for (let i = 0; i < W; i++) line[i] = plan.river(((i + 0.5) / W) * 2 * X - X);
   const river = new THREE.DataTexture(line, W, 1, THREE.RedFormat, THREE.FloatType);
   river.needsUpdate = true;
-  const uniforms = { eRiver: { value: river }, ePisos: { value: pavingAtlas(THREE) }, eLamp: { value: street } };
+  const uniforms = { eRiver: { value: river }, ePisos: { value: pavingAtlas(THREE) }, eLamp: { value: street }, eCoast: { value: coast.map } };
+  const v2 = ([x, z]) => `vec2(${f(x)}, ${f(z)})`;
   const base = mat.onBeforeCompile, n = canals.length, S = STREETS;
   mat.onBeforeCompile = (s) => {
     base(s);
     Object.assign(s.uniforms, uniforms);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D eRiver, ePisos; uniform float eLamp;
+        uniform sampler2D eRiver, ePisos, eCoast; uniform float eLamp;
         const vec2 CANAL[${n}] = vec2[${n}](${canals.map((a) => `vec2(${f(Math.cos(a))}, ${f(Math.sin(a))})`).join(', ')});
         const float FIN[${n}] = float[${n}](${ends.map((e) => (e ? '1.0' : '0.0')).join(', ')});
         // distancia al agua (negativa adentro); en \`side\`, a lo largo del canal más cercano
@@ -171,6 +172,19 @@ export function streets(THREE, mat, plan) {
           }
           return w;
         }
+        const vec2 MALECON[${quays.length}] = vec2[${quays.length}](${quays.map(v2).join(', ')});
+        const vec2 FAROL[${lights.length}] = vec2[${lights.length}](${lights.map(v2).join(', ')});
+        // el malecón más cercano: a lo largo y tierra adentro
+        vec2 toQuay(vec2 p, out vec2 dir) {
+          vec2 best = vec2(0.0, 99.0); float near = 99.0;
+          for (int j = 0; j < ${quays.length - 1}; j++) {
+            if (j == 2) continue; // la boca del río
+            vec2 a = MALECON[j], e = MALECON[j + 1] - a; float l = length(e); e /= l;
+            vec2 q = p - a; float s = dot(q, e), o = q.x * e.y - q.y * e.x, far = length(vec2(s - clamp(s, 0.0, l), o));
+            if (far < near) { near = far; best = vec2(s + float(j) * 3.7, far); dir = e; }
+          }
+          return best;
+        }
         vec3 piso(float k, vec2 uv, float tile, mat2 turn, vec2 dx, vec2 dy) {
           vec2 o = vec2(mod(k, 2.0), floor(k / 2.0)), q = fract(uv / tile);
           return textureGrad(ePisos, (o + clamp(q, 0.004, 0.996)) * 0.5, (turn * dx) * (0.5 / tile), (turn * dy) * (0.5 / tile)).rgb;
@@ -180,13 +194,16 @@ export function streets(THREE, mat, plan) {
       .replace('#include <map_fragment>', `
         vec2 eP = adPos.xz, eDx = dFdx(eP), eDy = dFdy(eP), eSide;
         float eD = length(eP), eA = atan(eP.y, eP.x), eW = toWater(eP, eD, eSide);
-        if (eW < 0.035) discard;
+        float eB = (texture2D(eCoast, clamp((eP - ${v2(coast.box)}) / vec2(${f(coast.box[2])}, ${f(coast.box[3])}), 0.0, 1.0)).r - 0.5) * ${f(coast.reach * 2)};
+        if (eW < 0.035 || eB < 0.045) discard;
+        vec2 eQd = vec2(1.0, 0.0), eQ = toQuay(eP, eQd);
+        float puerto = step(eP.x, -20.0) * step(-8.3, eP.y) * step(eP.y, 12.1) * smoothstep(2.5, 2.3, eQ.y);
         // el campo
         vec2 eG = vec2(eP.x + 2500.0, 2500.0 - eP.y);
         vec3 campo = textureGrad(map, eG / 30.0, vec2(eDx.x, -eDx.y) / 30.0, vec2(eDy.x, -eDy.y) / 30.0).rgb;
         vec3 suelo = campo;
         float orilla = ${f(RAD + 2.55)} + 0.28 * sin(eA * 23.0) + 0.2 * sin(eA * 57.0 + 1.0) + 0.12 * sin(eP.x * 9.0 + eP.y * 7.0);
-        float ciudad = smoothstep(orilla + 0.35, orilla - 0.1, eD);
+        float ciudad = max(smoothstep(orilla + 0.35, orilla - 0.1, eD), puerto);
         vec2 eR = eP / max(eD, 0.001), eT = vec2(-eR.y, eR.x);
         // la avenida más cercana: a lo largo y de costado
         float aa = mod(eA - 0.392699, 0.785398); aa -= step(0.392699, aa) * 0.785398;
@@ -240,6 +257,14 @@ export function streets(THREE, mat, plan) {
               if (abs(reja.x) < 0.045 && abs(reja.y) < 0.014) suelo = vec3(0.07) + 0.12 * step(0.5, fract(reja.x * 90.0));
             }
           }
+          // el malecón: losa grande, los rieles de las grúas y la vía de los vagones
+          if (puerto > 0.0 && eQ.y < 0.92 && costa > 0.2) {
+            mat2 mq = mat2(eQd.x, eQd.y, eQd.y, -eQd.x);
+            suelo = piso(eQ.y < 0.7 ? 3.0 : 0.0, eQ, eQ.y < 0.7 ? 0.62 : 0.5, mq, eDx, eDy) * vec3(1.02, 0.99, 0.95);
+            float riel = min(abs(abs(eQ.y - 0.4) - 0.22), abs(abs(eQ.y - 0.4) - 0.08));
+            suelo = mix(suelo, vec3(0.2, 0.19, 0.19), smoothstep(0.022, 0.014, riel));
+            suelo = mix(suelo, vec3(0.56, 0.55, 0.54), smoothstep(0.008, 0.004, riel));
+          }
           suelo = mix(campo, suelo * mugre, ciudad);
           // charcos de luz bajo los faroles
           if (eLamp > 0.0) {
@@ -251,6 +276,7 @@ export function streets(THREE, mat, plan) {
               g += exp(-(t * t + pow(eD - R0 - (mod(i, 2.0) > 0.5 ? o : -o), 2.0)) / 0.055);
             }
             if (costa < 0.8 && abs(eSide.x) > ${f(MOAT + 0.9)} && eD < ${f(RAD + 1.6)}) { float t = mod(abs(eSide.x) - ${f(MOAT + 1.35)} + 0.75, 1.5) - 0.75; g += exp(-(t * t + pow(costa - 0.2, 2.0)) / 0.05); }
+            if (puerto > 0.0) for (int j = 0; j < ${lights.length}; j++) { vec2 l = eP - FAROL[j]; g += exp(-dot(l, l) / 0.09); }
             eGlow = suelo * vec3(1.0, 0.62, 0.27) * (min(g, 1.3) * 5.2 + 0.32) * ciudad * eLamp;
           }
         } else if (costa < 0.42) suelo = mix(vec3(0.46, 0.39, 0.29), campo, smoothstep(0.2, 0.42, costa)); // el camino de sirga

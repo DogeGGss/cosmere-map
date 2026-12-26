@@ -133,7 +133,6 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     cristal: lam({ map: glassRoof(THREE), emissive: '#ffc983', emissiveIntensity: 0.05 + glow * 0.22, side: DS }),
     vidriera: lam({ map: shop, emissive: '#ffffff', emissiveMap: shop, emissiveIntensity: 0.12 + glow * 0.62 }),
     tela: lam({ color: '#ffffff', side: DS }),
-    vela: lam({ color: '#f1e8d4', side: DS }),
     casco: lam({ color: '#2f3a44' }),
     chapa: lam({ map: stone('#a4523f', 'e2-chapa', 6, { rows: 3, cols: 3, vary: 0.13 }) }),
     rojo: lam({ color: '#9c3b2c' }),
@@ -445,14 +444,6 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     return tank(p, 9, 10, 4, 1.2);
   }
 
-  /** Depósito del puerto, con el portón y la grúa de carga. */
-  function warehouse() {
-    const p = new Pieza().box('ladrillo', 18, 9, 10).box('claro', 18.4, 0.4, 10.4, 0, 9);
-    gable(p, 18, 10, 9.2, 4.4, { wallMat: 'ladrillo' });
-    for (const x of [-6, 0, 6]) p.box('madera', 2.8, 3.6, 0.3, x, 0, 5);
-    return p.beam('hierro', [0, 11.4, 4.6], [0, 11.8, 8.2], 0.2).beam('hierro', [0, 11.8, 8], [0, 6, 8], 0.07);
-  }
-
   /** Gasómetro: el gran tanque de gas dentro de su jaula de hierro. */
   function gasometer() {
     const p = new Pieza(), n = 14, R = 8.6;
@@ -468,52 +459,11 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     return p;
   }
 
-  /** Grúa de muelle; el brazo mira a +z. */
-  function crane() {
-    const p = new Pieza();
-    for (const a of [-1, 1]) for (const b of [-1, 1]) p.beam('hierro', [a * 2.4, 0, b * 2.4], [a * 1.1, 7, b * 1.1], 0.22);
-    p.box('madera', 3.4, 3, 4, 0, 7, -0.6).box('hierro', 3.8, 0.4, 4.4, 0, 10, -0.6);
-    return p.beam('hierro', [-0.7, 8, 1], [0, 16, 11], 0.18).beam('hierro', [0.7, 8, 1], [0, 16, 11], 0.18).beam('hierro', [0, 10.4, -2], [0, 16, 11], 0.08).beam('hierro', [0, 16, 11], [0, 5, 11], 0.06).box('madera', 1.6, 1.4, 1.6, 0, 3.8, 11);
-  }
-
-  function lighthouse() {
-    const p = new Pieza();
-    tube(p, 'claro', 0, 0, 0, 4.4, 1.6, 14);
-    for (let i = 0; i < 5; i++) tube(p, i % 2 ? 'rojo' : 'claro', 0, 1.6 + i * 4, 0, 2.6 - i * 0.24, 4, 14, 2.36 - i * 0.24);
-    tube(p, 'hierro', 0, 21.6, 0, 2.2, 0.5, 14);
-    tube(p, 'luz', 0, 22.1, 0, 1.1, 2.3, 10);
-    cone(p, 'rojo', 0, 24.4, 0, 1.7, 2, 14);
-    return p.box('claro', 6, 3.6, 5, 5, 0, 0).use(gable(new Pieza(), 6, 5, 3.6, 2.2, { roof: 'teja', wallMat: 'claro' }), 5, 0, 0);
-  }
-
   /** Casco: proa hacia +x. */
   function hull(p, L, B, H, mat = 'casco') {
     const plan = (k, l) => [[L / 2 * l, 0], [L * 0.28, B / 2 * k], [-L * 0.4, B / 2 * k], [-L / 2 * l, B * 0.28 * k], [-L / 2 * l, -B * 0.28 * k], [-L * 0.4, -B / 2 * k], [L * 0.28, -B / 2 * k]];
     p.loft(mat, plan(0.72, 0.9), -0.4, plan(1, 1), H, 0, 0, { capMat: 'madera' });
     return p.loft('claro', plan(1.02, 1.005), H - 0.5, plan(1.03, 1.01), H, 0, 0, { cap: false });
-  }
-
-  function steamer() {
-    const p = hull(new Pieza(), 36, 7.4, 3.4);
-    p.box('claro', 17, 2.4, 5, -1, 3.4).box('claro', 11, 2.1, 4.2, 0, 5.8).box('vidriera', 17.1, 0.7, 5.1, -1, 4.4).box('claro', 3, 2, 5.6, 5, 7.9);
-    for (const x of [-3, 1]) {
-      tube(p, 'rojo', x, 7.9, 0, 0.95, 5.4, 10);
-      tube(p, 'hierro', x, 12.4, 0, 1.02, 1.2, 10);
-    }
-    return p.beam('madera', [12, 3.4, 0], [12, 14, 0], 0.16).beam('madera', [-12, 3.4, 0], [-12, 13, 0], 0.16);
-  }
-
-  function clipper() {
-    const p = hull(new Pieza(), 34, 6.4, 3);
-    p.beam('madera', [16, 3, 0], [23, 5.4, 0], 0.2);
-    for (const [x, h] of [[9, 21], [0, 24], [-9, 19]]) {
-      p.beam('madera', [x, 3, 0], [x, h, 0], 0.22);
-      for (let k = 0; k < 4; k++) {
-        const w = 11 - k * 2, y = 4.6 + k * ((h - 5) / 4.2), hh = (h - 5) / 4.6;
-        p.add('vela', new THREE.CylinderGeometry(w * 0.9, w, hh, 5, 1, true, -0.5, 1).scale(1, 1, 1).translate(0, hh / 2, -w * 0.82), place(x + 0.4, y, 0, Math.PI / 2));
-      }
-    }
-    return p;
   }
 
   /* ---------- puentes, tren y calle ---------- */
@@ -602,8 +552,8 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
   return {
     ...street3d,
     Pieza, V, place, mats, homes, decks, tops, towers, STACKS, shade, lam, air, glow,
-    governor, senate, university, manor, station, factory, warehouse, gasometer, crane, lighthouse,
-    steamer, clipper, bridge, deck: bridgeDeck, suspension, obelisk, lodge,
+    governor, senate, university, manor, station, factory, gasometer,
+    bridge, deck: bridgeDeck, suspension, obelisk, lodge,
     memorial: () => memorial(THREE, { Pieza, place, mats, lam, air, glow }),
   };
 }

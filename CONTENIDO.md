@@ -229,7 +229,7 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   fortalezas, cantones, muralla, fundiciones y el palacio), que comparten
   Luthadel y Kredik Shaw. También siguen una lámina hecha para el proyecto.
 - `js/content/scadrial/3d/era2.js` son las piezas de la Era 2 (casas de
-  ladrillo, oficinas, rascacielos, fábricas, puerto, trenes y puentes). Las usa
+  ladrillo, oficinas, rascacielos, fábricas, trenes y puentes). Las usa
   Elendel y sirven para Bilming o Nueva Seran. `lit` y `glow` dicen cuántas
   ventanas hay encendidas y cuánto brillan.
 - `js/content/scadrial/3d/fachadas.js` pinta los muros: cada material es una
@@ -246,6 +246,12 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
 - `js/content/scadrial/3d/orilla.js` arma las costaneras (escaleras, barandas,
   amarres, puestos, canteros) y los puentes del tren. Todo va junto en una malla
   por material que sólo se dibuja de cerca.
+- `js/content/scadrial/3d/puerto.js` son los barcos, muelles, grúas, depósitos,
+  el rompeolas y el faro de Elendel. Los malecones salen de `QUAY`, en
+  `elendel.js`: `quays[i].on(s, out)` da un punto a lo largo del malecón y mar
+  adentro. `coast` es un dibujo con la distancia a la costa: lo usan el agua
+  (bajíos y espuma) y el suelo (dónde se abre). `condense` junta en una sola
+  malla lo que es de color liso.
 - `js/content/scadrial/3d/calle.js` es lo que le da vida a esas calles: árboles,
   flores, faroles, gente, autos, trenes y lanchas. `renacimiento.js` es el
   mausoleo del Campo del Renacimiento, con las estatuas de Vin y Elend.

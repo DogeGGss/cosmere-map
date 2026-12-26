@@ -203,5 +203,5 @@ export function waterfront(THREE, G, { lines, clear, avenues, bridges, C, WATER 
     }
     detail.absorb(p, x, 0, z, ry, C);
   }
-  return { detail, garden: K.garden, stall: (x, z, ry, i) => put('stall', x, z, ry, 0, i), planter: (x, z) => put('planter', x, z, 0), lamps, trees, benches, walks, moored };
+  return { detail, garden: K.garden, stall: (x, z, ry, i) => put('stall', x, z, ry, 0, i), thing: (kind, x, z, ry, y, i) => put(kind, x, z, ry, y, i), planter: (x, z) => put('planter', x, z, 0), lamps, trees, benches, walks, moored };
 }
