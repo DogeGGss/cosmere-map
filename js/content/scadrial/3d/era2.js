@@ -14,6 +14,7 @@ import { street as streetKit } from './calle.js';
 import { memorial } from './renacimiento.js';
 import { facades } from './fachadas.js';
 import { houses } from './casas.js';
+import { cobbles } from './suelo.js';
 
 /** Duelas de madera, para los tanques de agua. */
 function staves(THREE) {
@@ -139,7 +140,7 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     luz: air.dress(new THREE.MeshBasicMaterial({ color: '#ffe0a0' }), { ash: 0 }),
     reloj: lam({ map: clockFace(THREE), emissive: '#ffffff', emissiveMap: clockFace(THREE), emissiveIntensity: 0.2 + glow * 0.6 }),
     losa: lam({ map: scaled(flagstones(THREE, '#c6bba4', 'e2-losa', 8), 10) }),
-    calle: lam({ map: scaled(flagstones(THREE, '#9b9285', 'e2-calle', 9), 1.5), emissive: '#ff9c48', emissiveIntensity: street }),
+    calle: lam({ map: cobbles(THREE), emissive: '#ff9c48', emissiveIntensity: street * 0.22 }),
     pasto: lam({ map: scaled(earth(THREE, 'e2-pasto', '#5f7f41', '#8ea75a'), 18) }),
     hoja: lam({ color: '#ffffff' }),
     tronco: lam({ color: '#6a4d38' }),
@@ -395,7 +396,7 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
         cone(p, 'pizarra', k * 8.6, 15, 0.4, 2.5, 6, 10);
       }
       chimney(p, k * 6, 14, -7, 5.4);
-      p.box('hoja', 9, 1.1, 1.2, k * 10, 0.25, 7).box('hoja', 1.2, 1.1, 8, k * 5.6, 0.25, 11);
+      p.box('ligustro', 9, 1.1, 1.2, k * 10, 0.25, 7).box('ligustro', 1.2, 1.1, 8, k * 5.6, 0.25, 11);
     }
     portico(p, 4, 7, 1, -0.5, 6.6, 2.2);
     return p;
@@ -528,6 +529,12 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     s.lineTo(len / 2, 0);
     for (let i = 0; i <= 20; i++) s.lineTo(len / 2 - (i / 20) * len, deck(len / 2 - (i / 20) * len));
     p.add('claro', new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false, curveSegments: 9 }).translate(0, 0, -w / 2));
+    // la calzada de adoquín, entre dos veredas
+    for (let i = 0; i < 20; i++) {
+      const x0 = (i / 20 - 0.5) * len, x1 = ((i + 1) / 20 - 0.5) * len, y0 = deck(x0), y1 = deck(x1), W = (w - 1.7) / 2, g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute([x0, y0, W, x1, y1, W, x0, y0, -W, x1, y1, W, x1, y1, -W, x0, y0, -W], 3));
+      p.add('calle', g.translate(0, 0.05, 0));
+    }
     for (const k of [-1, 1]) {
       // el anillo de dovelas, los balaustres y el pasamanos siguen la curva
       for (let i = 0; i < 9; i++) {
@@ -548,7 +555,7 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
   /** Eastbridge: puente colgante de hierro con dos torres de piedra, a lo largo de x. */
   function suspension(len = 56, w = 9) {
     const p = new Pieza(), T = len * 0.27, H = 21, Y = 4.6;
-    p.box('hierro', len, 0.7, w, 0, Y).box('losa', len, 0.15, w - 1.4, 0, Y + 0.7);
+    p.box('hierro', len, 0.7, w, 0, Y).box('calle', len, 0.15, w - 1.4, 0, Y + 0.7);
     for (const k of [-1, 1]) {
       const end = new THREE.Shape([[0, 0], [9, 0], [0, Y + 0.8]].map(([a, b]) => new THREE.Vector2(a, b)));
       p.add('claro', new THREE.ExtrudeGeometry(end, { depth: w, bevelEnabled: false }).translate(0, 0, -w / 2), place((k * len) / 2, 0, 0, k > 0 ? 0 : Math.PI));

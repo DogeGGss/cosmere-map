@@ -238,6 +238,14 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   `casas.js` son las casas y lo que hay en las azoteas (`tops`, `decks`).
 - En `elendel.js`, `fine` guarda lo muy chico (rejas, puertas, postes), que sólo
   se dibuja de cerca. Si se suma detalle fino, conviene agregarlo ahí.
+- `js/content/scadrial/3d/suelo.js` pinta el piso entero de Elendel desde la
+  placa de video: `streets` sabe dónde están avenidas, anillos y canales, y
+  elige adoquín, vereda, cordón, ladrillo de costanera o patio según la
+  distancia. También abre el suelo sobre el agua, que corre a `WATER`. Los
+  anchos están en `STREETS`: quien ponga algo en la calle tiene que usarlos.
+- `js/content/scadrial/3d/orilla.js` arma las costaneras (escaleras, barandas,
+  amarres, puestos, canteros) y los puentes del tren. Todo va junto en una malla
+  por material que sólo se dibuja de cerca.
 - `js/content/scadrial/3d/calle.js` es lo que le da vida a esas calles: árboles,
   flores, faroles, gente, autos, trenes y lanchas. `renacimiento.js` es el
   mausoleo del Campo del Renacimiento, con las estatuas de Vin y Elend.

@@ -20,6 +20,8 @@ import { waterMaterial } from '../../../art/agua3d.js';
 import { E, es, R, BAY, RIVER, CANALS, SPOTS, RAILS, nearWater } from '../elendel.js';
 import { atmosphere, skyAndSun, smoke, steamTrail } from './aire.js';
 import { industrial } from './era2.js';
+import { STREETS, streets, quayTexture } from './suelo.js';
+import { waterfront } from './orilla.js';
 
 const P = ([x, y]) => [(x - 500) / 10, (y - 320) / 10];
 const at = (x, y) => P(E(x, y)); // del marco del plano oficial a la escena
@@ -27,6 +29,8 @@ const spot = (name) => at(...SPOTS.find((s) => s[0] === name).slice(1, 3));
 const C = 0.1;
 const RAD = R / 10, MID = 15;
 const ISLE = 4.6, MOAT = 5.3; // el parque del centro es una isla: los canales nacen en su foso
+const TURN = 17.4, END = RAD + 5.4; // a mitad de camino y al final, cada canal tiene una dársena donde las lanchas dan la vuelta
+const WATER = -0.115; // el agua corre un metro y pico por debajo de la calle
 const TAU = Math.PI * 2;
 const AVENUES = Array.from({ length: 8 }, (_, i) => -Math.PI / 2 + Math.PI / 8 + (i * Math.PI) / 4);
 const polar = (a, d) => [Math.cos(a) * d, Math.sin(a) * d];
@@ -37,14 +41,14 @@ const LOOKS = {
     sun: 3.3, sunColor: '#ffd2a0', hemi: ['#d3e0f4', '#7a7258', 1.9], fill: ['#b9c9ec', 0.9], exposure: 1,
     disc: { r: 80, y: 235, color: '#fff3d2', pure: false, halo: 0.34, glow: ['255,225,170', '255,190,120', '255,170,100'] },
     lit: 0.24, glow: 0.45, street: 0, halo: 0.3, density: 0.34, height: 0.7,
-    water: ['#1f5068', '#ffd6a2', '#7f9fc4', '#ffc98a'], smoke: ['0.36, 0.33, 0.33', '0.86, 0.77, 0.69'], land: '#ffffff',
+    water: ['#1f5068', '#ffd6a2', '#7f9fc4', '#ffc98a'], canal: ['#1d4a50', '#b08e6c', '#7d97ac', '#ffc98a'], smoke: ['0.36, 0.33, 0.33', '0.86, 0.77, 0.69'], land: '#ffffff',
   },
   noche: {
     sky: ['#0b1229', '#1d2b52', '#5b5d88'], fog: '#3b4870', haze: '#6f7fae',
     sun: 1.25, sunColor: '#9db4ee', hemi: ['#7d93cc', '#30324a', 1.35], fill: ['#c79a7a', 0.35], exposure: 1.08,
     disc: null,
     lit: 0.52, glow: 1.25, street: 0.17, halo: 0.95, density: 0.5, height: 1.05,
-    water: ['#0a1a30', '#4a5684', '#131f42', '#4a5080'], smoke: ['0.16, 0.17, 0.24', '0.38, 0.42, 0.56'], land: '#b4bce0',
+    water: ['#0a1a30', '#4a5684', '#131f42', '#4a5080'], canal: ['#0c1c2c', '#6a5a5c', '#18264a', '#8a6a50'], smoke: ['0.16, 0.17, 0.24', '0.38, 0.42, 0.56'], land: '#b4bce0',
   },
 };
 
@@ -154,11 +158,33 @@ function ribbon(THREE, pts, width, y, off = 0, h = 0) {
     const [px, pz] = pts[Math.max(0, i - 1)], [nx, nz] = pts[Math.min(pts.length - 1, i + 1)];
     const dx = nx - px, dz = nz - pz, len = Math.hypot(dx, dz) || 1;
     if (i) run += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
-    const row = lanes.map(([k, yy]) => {
+    const row = lanes.map(([k, up]) => {
+      const yy = typeof up === 'function' ? up(x, z) : up;
       const o = off + (k * width) / 2;
       return [x + (dz / len) * o, yy, z - (dx / len) * o, run, o + (h ? yy : 0)];
     });
     if (prev) for (let j = 0; j < lanes.length - 1; j++) for (const v of [prev[j], row[j], prev[j + 1], row[j], row[j + 1], prev[j + 1]]) {
+      pos.push(v[0], v[1], v[2]);
+      uv.push(v[3], v[4]);
+    }
+    prev = row;
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** El muro de un canal: la cara que da al agua y, arriba, la piedra del borde. `k`: de qué lado está el agua. */
+function quayWall(THREE, pts, k, off) {
+  const pos = [], uv = [], CUT = [[0, -0.2, 0], [0, 0.03, 0.54], [-0.014, 0.03, 0.54], [-0.014, 0.055, 0.65], [0.13, 0.055, 1], [0.13, -0.02, 0.9]]; // [hacia tierra, alto, v]
+  let run = 0, prev = null;
+  pts.forEach(([x, z], i) => {
+    const [px, pz] = pts[Math.max(0, i - 1)], [nx, nz] = pts[Math.min(pts.length - 1, i + 1)], len = Math.hypot(nx - px, nz - pz) || 1, ux = (nz - pz) / len, uz = -(nx - px) / len;
+    if (i) run += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
+    const row = CUT.map(([o, y, v]) => [x + ux * (off + o * k), y, z + uz * (off + o * k), run, v]);
+    if (prev) for (let j = 0; j < CUT.length - 1; j++) for (const v of k > 0 ? [prev[j], prev[j + 1], row[j], row[j], prev[j + 1], row[j + 1]] : [prev[j], row[j], prev[j + 1], row[j], row[j + 1], prev[j + 1]]) {
       pos.push(v[0], v[1], v[2]);
       uv.push(v[3], v[4]);
     }
@@ -221,8 +247,9 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     root.add(m);
     return m;
   };
-  const put = (piece, list, shadow = true) => {
+  const put = (piece, list, shadow = true, small = false) => {
     const g = piece.instances(mats, list);
+    if (small) for (const o of g.children) o.userData.small = true; // sólo se dibuja de cerca
     if (!shadow) g.traverse((o) => (o.castShadow = false));
     root.add(g);
   };
@@ -240,69 +267,79 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   const nearBay = (x, z, pad) => x < -14 && (inBay(x, z) || inBay(x - pad, z) || inBay(x - pad * 0.7, z + pad * 0.7) || inBay(x - pad * 0.7, z - pad * 0.7));
 
   const water = waterMaterial(THREE, look, sunDir, fog);
-  const wet = (geo) => root.add(new THREE.Mesh(geo, water));
-  wet(new THREE.ShapeGeometry(new THREE.Shape(bayPts.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, 0.03, 0));
+  // la de los canales es más oscura y casi quieta
+  const still = waterMaterial(THREE, { ...look, water: look.canal }, sunDir, fog, { scale: 2.4 });
+  const wet = (geo, mat = still) => root.add(new THREE.Mesh(geo, mat));
+  /** Cuánto sube el agua del río: hacia el campo y hacia la bahía queda al ras. */
+  const rise = (x, z) => (0.035 - WATER) * (x > 0 ? THREE.MathUtils.smoothstep(Math.hypot(x, z), RAD + 3, RAD + 6.8) : THREE.MathUtils.smoothstep(-x, 20.5, 24.5));
+  wet(new THREE.ShapeGeometry(new THREE.Shape(bayPts.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, 0.03, 0), water);
   const river = smooth(THREE, [[300, 34], [170, 12], [100, 5], ...roughen(RIVER, { seed: 'irongate', depth: 2, amount: 0.03, closed: false }).map(P), [-28, -0.85]], 0.8);
   const east = river.filter(([x, z]) => x > 0 && Math.hypot(x, z) > MOAT - 0.5), west = river.filter(([x, z]) => x < 0 && Math.hypot(x, z) > MOAT - 0.5);
-  const quay = lam({ map: mats.claro.map });
+  const byX = river.filter(([x]) => Math.abs(x) < 40).sort((a, b) => a[0] - b[0]);
+  const riverZ = (x) => {
+    const i = Math.max(1, byX.findIndex((p) => p[0] >= x)), [ax, az] = byX[i - 1], [bx, bz] = byX[i];
+    return az + (bz - az) * Math.max(0, Math.min(1, (x - ax) / (bx - ax || 1)));
+  };
+  const quay = lam({ map: quayTexture(THREE) });
+  /** Muro de contención a lo largo de `pts`: `k` dice de qué lado queda el agua. */
+  const wall = (pts, k, off = 0) => pts.length > 1 && lay(quayWall(THREE, pts, k, off), quay);
   const rails = [
     [...es([...RAILS[0]].reverse().slice(1)).map(P), [48, -17], [70, -26], [130, -44], [320, -90]],
     [[320, 60], [130, 34], [70, 26], ...es(RAILS[1]).map(P), [-12, 44], [-6, 70], [20, 130], [60, 300]],
     [...es(RAILS[2].slice(1)).map(P), [-25.6, 27], [-21, 37], [-14.4, 44.5], [-6.75, 70.3], [19.3, 130.4], [59.2, 300.3]],
   ].map((pts) => smooth(THREE, pts, 0.6));
   rails[2].splice(0, rails[2].findIndex(([x, z]) => Math.hypot(x, z) > MID + 1.7)); // la estación, del lado de afuera del anillo
-  const TURN = 17.4; // a mitad de camino, cada canal tiene una dársena donde las lanchas dan la vuelta
   const banks = (pts, w, open = false) => {
-    wet(ribbon(THREE, pts, w, 0.035));
-    const town = pts.filter(([x, z]) => Math.hypot(x, z) < RAD + 3 && Math.hypot(x, z) > MOAT - 0.1 && !inBay(x, z));
+    wet(ribbon(THREE, pts, w + 0.04, open ? () => WATER : (x, z) => WATER + rise(x, z)));
+    const town = pts.filter(([x, z]) => Math.hypot(x, z) < (open ? END - 0.98 : RAD + 7) && Math.hypot(x, z) > MOAT - 0.1 && !inBay(x, z));
     // el borde se corta en la dársena y donde pasan las vías
     const parts = [[]];
     for (const p of town) {
-      if ((open && Math.abs(Math.hypot(...p) - TURN) < 0.6) || rails.some((line) => within(...p, line, 0.27))) parts.push([]);
+      if (open && Math.abs(Math.hypot(...p) - TURN) < 0.69) parts.push([]);
       else parts[parts.length - 1].push(p);
     }
-    for (const run of parts) for (const k of [-1, 1]) if (run.length > 1) lay(ribbon(THREE, run, 0.14, 0, k * (w / 2 + 0.06), 0.15), quay);
+    for (const run of parts) for (const k of [-1, 1]) wall(run, k, k * (w / 2));
   };
   banks(east, 1.8);
   banks(west, 1.8);
   const basins = [];
   for (const a of CANALS) {
     // cada canal termina afuera de la ciudad, en una dársena redonda
-    const [x, z] = polar(a, RAD + 5.4);
+    const [x, z] = polar(a, END);
     if (!inBay(x, z)) {
       basins.push([x, z]);
-      wet(new THREE.CircleGeometry(1.05, 36).rotateX(-Math.PI / 2).translate(x, 0.037, z));
-      lay(ribbon(THREE, Array.from({ length: 41 }, (_, i) => (([p, q]) => [x + p, z + q])(polar(a + Math.PI + 0.4 + (i / 40) * (TAU - 0.8), 1.1))), 0.14, 0, 0, 0.15), quay);
+      wet(new THREE.CircleGeometry(1.05, 36).rotateX(-Math.PI / 2).translate(x, WATER, z));
+      wall(Array.from({ length: 41 }, (_, i) => (([p, q]) => [x + p, z + q])(polar(a + Math.PI + 0.35 + (i / 40) * (TAU - 0.7), 1.05))), -1);
     }
-    banks(Array.from({ length: 121 }, (_, i) => polar(a, MOAT - 0.4 + (i / 120) * (RAD + 5.1 - MOAT))), 0.72, true);
+    banks([...Array.from({ length: 121 }, (_, i) => MOAT - 0.4 + (i / 120) * (END - 0.3 - MOAT)), TURN - 0.692, TURN + 0.692, END - 0.984].sort((p, q) => p - q).map((d) => polar(a, d)), 0.72, true);
   }
   for (const a of CANALS) {
     const [x, z] = polar(a, TURN);
-    wet(new THREE.CircleGeometry(0.78, 32).rotateX(-Math.PI / 2).translate(x, 0.038, z));
-    for (const k of [0, Math.PI]) lay(ribbon(THREE, Array.from({ length: 21 }, (_, i) => (([p, q]) => [x + p, z + q])(polar(a + k + 0.46 + (i / 20) * (Math.PI - 0.92), 0.83))), 0.14, 0, 0, 0.15), quay);
+    wet(new THREE.CircleGeometry(0.78, 32).rotateX(-Math.PI / 2).translate(x, WATER, z));
+    for (const k of [0, Math.PI]) wall(Array.from({ length: 21 }, (_, i) => (([p, q]) => [x + p, z + q])(polar(a + k + 0.47 + (i / 20) * (Math.PI - 0.94), 0.78))), -1);
   }
-  wet(ribbon(THREE, ringPts((ISLE + MOAT) / 2, 90), MOAT - ISLE, 0.036));
-  lay(ribbon(THREE, ringPts(ISLE, 90), 0.14, 0, 0, 0.15), quay);
+  wet(ribbon(THREE, ringPts((ISLE + MOAT) / 2, 90), MOAT - ISLE + 0.04, () => WATER));
+  wall(ringPts(ISLE, 90), 1);
   // el borde de afuera del foso se abre donde sale cada canal
-  const mouths = [...CANALS.map((a) => [a, 0.42]), [0, 0.95], [Math.PI, 0.95]];
+  const mouths = [...CANALS.map((a) => [a, 0.36]), [0, 0.9], [Math.PI, 0.9]];
   const gap = (a, d) => mouths.some(([m, w]) => Math.abs(Math.atan2(Math.sin(a - m), Math.cos(a - m))) * d < w);
   for (let i = 0, run = []; i <= 360; i++) {
     const a = (i / 360) * TAU;
-    if (!gap(a, MOAT) && i < 360) run.push(polar(a, MOAT + 0.05));
+    if (!gap(a, MOAT) && i < 360) run.push(polar(a, MOAT));
     else {
-      if (run.length > 1) lay(ribbon(THREE, run, 0.14, 0, 0, 0.15), quay);
+      wall(run, -1);
       run = [];
     }
   }
   // el malecón del puerto, abierto en la boca del río
   {
-    const runs = [[]];
+    const runs = [[]], pier = lam({ map: mats.claro.map });
     for (const p of shore) {
       if (Math.hypot(...p) > 31) continue;
       if (within(...p, west, 1.05)) runs.push([]);
       else runs[runs.length - 1].push(p);
     }
-    for (const run of runs) if (run.length > 1) lay(ribbon(THREE, run, 0.36, 0, 0, 0.17), quay);
+    for (const run of runs) if (run.length > 1) lay(ribbon(THREE, run, 0.36, 0, 0, 0.17), pier);
   }
 
   /* ---------- el suelo: la Cuenca y la ciudad ---------- */
@@ -310,7 +347,13 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   const plain = new THREE.PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2);
   plain.attributes.uv.array.forEach((v, i, a) => (a[i] = v * 5000));
   const green = earth(THREE, 'el-cuenca', '#6f7f4c', '#a3a46c');
-  lay(plain, lam({ map: scaled(green, 24), color: look.land })).position.y = -0.06;
+  const field = lam({ map: scaled(green, 30), color: look.land }), under = field.onBeforeCompile;
+  field.onBeforeCompile = (s) => { // debajo de la ciudad no hay campo: por ahí pasa el agua
+    under(s);
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `if (dot(adPos.xz, adPos.xz) < ${((RAD + 7.3) ** 2).toFixed(1)}) discard;\n#include <map_fragment>`);
+  };
+  field.customProgramCacheKey = () => 'campo-elendel';
+  lay(plain, field).position.y = -0.06;
   {
     // lomas suaves alrededor y montañas al fondo; bajan hacia la bahía y el río
     const n = makeNoise3('el-lomas'), rings = 30, spokes = 180, pos = [], uv = [], idx = [];
@@ -334,17 +377,21 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     geo.computeVertexNormals();
     lay(geo, lam({ map: scaled(green, 30), color: look.land }));
   }
-  const town = lay(new THREE.CircleGeometry(RAD + 3.4, 120).rotateX(-Math.PI / 2), lam({ map: scaled(earth(THREE, 'el-suelo', '#8d8472', '#aba189'), 0.18) }));
-  town.position.y = -0.02;
-
-  const road = mats.calle, dirt = lam({ color: '#a89a7c' });
-  for (const a of AVENUES) {
-    const pts = Array.from({ length: 30 }, (_, i) => polar(a, 2.6 + (i / 29) * (RAD + 0.4)));
-    lay(ribbon(THREE, pts, 0.7, 0.02), road);
-    const out = Array.from({ length: 40 }, (_, i) => polar(a + Math.sin(i * 0.22) * 0.03, RAD + 2 + i * 1.6)).filter(([x, z]) => !inBay(x, z));
-    if (out.length > 3) lay(ribbon(THREE, out, 0.42, 0.0), dirt);
+  {
+    const plan = {
+      RAD, MID, MOAT, ISLE, TURN, END, street: look.street, canals: CANALS, ends: CANALS.map((a) => !inBay(...polar(a, END))),
+      river: riverZ,
+    };
+    const geo = new THREE.CircleGeometry(RAD + 7.4, 160).rotateX(-Math.PI / 2);
+    for (let i = 1, p = geo.attributes.position; i < p.count; i++) p.setY(i, -0.004);
+    lay(geo, streets(THREE, lam({ map: green, color: look.land }), plan)).position.y = -0.002;
   }
-  for (const [d, w] of [[RAD + 0.05, 0.86], [MID, 0.62], [MOAT + 0.42, 0.5]]) lay(ribbon(THREE, ringPts(d), w, 0.022), road);
+
+  const dirt = lam({ color: '#a89a7c' });
+  for (const a of AVENUES) {
+    const out = Array.from({ length: 40 }, (_, i) => polar(a + Math.sin(i * 0.22) * 0.03, RAD + 2 + i * 1.6)).filter(([x, z]) => !inBay(x, z));
+    if (out.length > 3) lay(ribbon(THREE, out, 0.42, 0.006), dirt);
+  }
 
   /* ---------- lo que ocupa lugar ---------- */
 
@@ -360,7 +407,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   };
   const close = rails.map((pts) => pts.filter(([x, z], i) => Math.hypot(x, z) < 80 && i % 2 === 0));
   const onRail = (x, z, pad) => close.some((pts) => within(x, z, pts, pad + 0.3));
-  const wetAt = (x, z, pad = 0) => nearWater(x * 10 + 500, z * 10 + 320) || (pad && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => nearWater((x + a * pad) * 10 + 500, (z + b * pad) * 10 + 320)));
+  const wetAt = (x, z, pad = 0) => (Math.abs(x) < 40 && Math.abs(z - riverZ(x)) < 1.45 + pad) || nearWater(x * 10 + 500, z * 10 + 320) || (pad && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => nearWater((x + a * pad) * 10 + 500, (z + b * pad) * 10 + 320)));
 
   const labels = [];
   const mark = (text, x, y, z, sub, kind = 'small') => labels.push({ at: [x, y, z], text, sub, kind });
@@ -544,7 +591,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   for (const [d, outward, rim] of rows) for (let a = 0, count = 0; a < TAU; ) {
     const [cx, cz] = polar(a, d), q = zone(cx, cz), kind = pick(picks[rim && q === 'noble' ? 'mixto' : q]), w = G.homes[kind][0] * C, turn = (w + 0.03) / d;
     const mid = a + turn / 2, [x, z] = polar(mid, d), ends = [polar(a + 0.04 / d, d), polar(a + turn - 0.04 / d, d)];
-    const bad = [[x, z], ...ends].some(([X, Z]) => wetAt(X, Z) || onRoad(X, Z, 0.06) || hit(X, Z, 0.42) || onRail(X, Z, 0.4) || nearBay(X, Z, 0.9));
+    const bad = [[x, z], ...ends, polar(a + turn * 0.27, d), polar(a + turn * 0.73, d)].some(([X, Z]) => wetAt(X, Z) || onRoad(X, Z, 0.06) || hit(X, Z, 0.42) || onRail(X, Z, 0.4) || nearBay(X, Z, 0.9));
     if (bad || (rim && r() < 0.35)) {
       if (rim && !bad && r() < 0.6) leaf(x, z);
       a += 0.16 / d;
@@ -554,7 +601,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     // en los barrios ricos, la hilera de atrás es jardín
     if (q === 'noble' && !outward && !rim) {
       for (let k = 0; k < 2; k++) if (r() < 0.8) leaf(...polar(a + turn * r(), d + (r() - 0.5) * 0.7), 0.1);
-      lawns.push({ x, z, y: 0.012, ry: Math.PI / 2 - mid, s: [w + 0.16, 1, 1.1] });
+      lawns.push([x, z, Math.PI / 2 - mid, w]);
       a += turn;
       continue;
     }
@@ -568,7 +615,60 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     }
   }
 
-  put(new G.Pieza().add('pasto', new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), lawns, false);
+  /* ---------- la orilla y las veredas ---------- */
+
+  const clear = (x, z, pad = 0.05) => !hit(x, z, pad) && !nearBay(x, z, 0.25) && !onRail(x, z, 0.12);
+  const spansAt = [];
+  for (const line of rails) {
+    // dónde cruzan el agua las vías: un tramo por cada orilla que tocan
+    let run = [];
+    const wide = (x, z) => {
+      const d = Math.hypot(x, z);
+      return d < END + 1 && (Math.abs(z - riverZ(x)) < 1.05 || CANALS.some((a, i) => (Math.cos(a) * x + Math.sin(a) * z > 0 && Math.abs(z * Math.cos(a) - x * Math.sin(a)) < 0.5)));
+    };
+    for (let i = 1; i < line.length; i++) for (let k = 0; k < 6; k++) {
+      const p = [line[i - 1][0] + ((line[i][0] - line[i - 1][0]) * k) / 6, line[i - 1][1] + ((line[i][1] - line[i - 1][1]) * k) / 6];
+      if (wide(...p)) run.push(p);
+      else {
+        if (run.length > 2) {
+          const [u, v] = [run[0], run[run.length - 1]];
+          spansAt.push({ x: (u[0] + v[0]) / 2, z: (u[1] + v[1]) / 2, ry: -Math.atan2(v[1] - u[1], v[0] - u[0]), len: Math.hypot(v[0] - u[0], v[1] - u[1]) + 0.15 });
+        }
+        run = [];
+      }
+    }
+  }
+  const along = (a) => (s, c) => [Math.cos(a) * s - Math.sin(a) * c, Math.sin(a) * s + Math.cos(a) * c, -a];
+  const shores = CANALS.map((a) => ({ at: along(a), half: 0.36, from: MOAT + 0.72, to: RAD + 1.6, beat: MOAT + 1.35, zone, cuts: [...[MOAT + 0.42, 10.2, MID, 19.8, RAD + 0.05].map((d) => [d, 0.4]), [TURN, 0.95]] }));
+  for (const k of [-1, 1]) shores.push({
+    at: (s, c) => [k * s, riverZ(k * s) + c, -Math.atan2(riverZ(k * s + 0.3) - riverZ(k * s - 0.3), 0.6)],
+    half: 0.9, from: MOAT + 1, to: k > 0 ? RAD + 1.6 : 19.6, beat: MOAT + 1.35, zone, cuts: [MOAT + 0.5, 10, MID, 20, RAD].map((d) => [d, 0.55]),
+  });
+  const shoreline = waterfront(THREE, G, { lines: shores, clear, avenues: AVENUES.map((a) => ({ at: along(a), from: MOAT + 0.9, to: RAD - 0.7 })), bridges: spansAt, C, WATER });
+  for (const [x, z, ry, w] of lawns) fixed.absorb(shoreline.garden((w + 0.1) / C, 10), x, 0, z, ry, C);
+  for (let i = 0; i < 10; i++) { // la feria de la plaza
+    const a = ((i + 0.5) / 10) * TAU, x = px + Math.cos(a) * 0.95, z = pz + Math.sin(a) * 0.95;
+    if (!onRoad(x, z, 0) && !wetAt(x, z)) shoreline.stall(x, z, Math.PI / 2 - a, i % 3);
+  }
+  // las esquinas que quedaron sin casa son placitas: árboles en cantero y algún banco
+  {
+    const full = [...Object.values(lists).flat(), ...lawns.map(([x, z]) => ({ x, z })), ...shoreline.trees, ...trees];
+    const cells = new Map(), key = (x, z) => `${Math.floor(x / 1.5)},${Math.floor(z / 1.5)}`, add = (o) => cells.set(key(o.x, o.z), [...(cells.get(key(o.x, o.z)) ?? []), o]);
+    full.forEach(add);
+    const lonely = (x, z, gap) => [-1.5, 0, 1.5].every((a) => [-1.5, 0, 1.5].every((b) => (cells.get(key(x + a, z + b)) ?? []).every((o) => Math.hypot(o.x - x, o.z - z) > gap)));
+    const rq = rng('las-placitas');
+    for (let i = 0; i < 5000; i++) {
+      const a = rq() * TAU, d = MOAT + 1.1 + Math.sqrt(rq()) * (RAD - 0.7 - MOAT - 1.1), [x, z] = polar(a, d);
+      if (onRoad(x, z, 0.42) || wetAt(x, z, 0.35) || !clear(x, z, 0.3) || !lonely(x, z, 0.98)) continue;
+      add({ x, z });
+      shoreline.planter(x, z);
+      trees.push({ x, z, ry: rq() * 6, s: 0.066 + rq() * 0.02, tint: tint(LEAVES) });
+      if (rq() < 0.6) shoreline.benches.push({ x: x + Math.cos(a) * 0.17, z: z + Math.sin(a) * 0.17, ry: Math.PI / 2 - a });
+    }
+  }
+  put(G.barge(), shoreline.moored.map(([x, z, ry]) => ({ x, z, ry, y: WATER - 0.005, s: C })), false);
+  for (const { x, z } of shoreline.trees) trees.push({ x, z, ry: r() * 6, s: 0.05 + r() * 0.014, tint: tint(LEAVES) });
+
 
   /* ---------- afuera: campos, quintas y arboledas ---------- */
 
@@ -589,7 +689,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     if (rf() < 0.3) lists.quinta.push({ x: x - Math.cos(turn) * (w / 2 + 0.7), z: z + Math.sin(turn) * (w / 2 + 0.7), ry: rf() * 6, s: C, tint: tint(TINTS) });
   }
   mats.cultivo = lam({ color: night ? '#8a92b8' : '#ffffff', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  put(new G.Pieza().add('cultivo', new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), strips.map((s) => ({ ...s, y: -0.035 })), false);
+  put(new G.Pieza().add('cultivo', new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), strips.map((s) => ({ ...s, y: 0.004 })), false);
   for (let i = 0; i < (LITE ? 60 : 130); i++) {
     const [cx, cz] = polar(rf() * TAU, RAD + 6 + rf() * 60);
     if (!outside(cx, cz, 1) || farms.some(([p, q]) => Math.hypot(p - cx, q - cz) < 2.6)) continue;
@@ -638,12 +738,12 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   const lamps = [];
   const free = (x, z) => !wetAt(x, z) && !hit(x, z, 0.05) && !nearBay(x, z, 0.3) && !onRail(x, z, 0.12);
   for (const a of AVENUES) for (let d = MOAT + 0.9, i = 0; d < RAD - 0.6; d += 0.42, i++) for (const k of [-1, 1]) {
-    const [x, z] = [Math.cos(a) * d - Math.sin(a) * k * 0.4, Math.sin(a) * d + Math.cos(a) * k * 0.4];
+    const [x, z] = along(a)(d, k * (STREETS.avenue + 0.075));
     if (!free(x, z)) continue;
     if (i % 3 === 0) lamps.push({ x, z, ry: Math.PI / 2 - a, s: C * 0.95, two: true });
     else poplars.push({ x, z, ry: r() * 6, s: 0.066 + r() * 0.014, tint: tint(LEAVES) });
   }
-  for (const [d, off] of [[RAD + 0.05, 0.5], [MID, 0.37]]) for (let i = 0, n = Math.round((TAU * d) / 1.15); i < n; i++) {
+  for (const [d, off] of [[RAD + 0.05, STREETS.outer + 0.09], [MID, STREETS.middle + 0.08]]) for (let i = 0, n = Math.round((TAU * d) / 1.15); i < n; i++) {
     const a = (i / n) * TAU, [x, z] = polar(a, d + (i % 2 ? off : -off));
     if (free(x, z)) lamps.push({ x, z, ry: Math.PI / 2 - a, s: C * 0.95 });
   }
@@ -651,6 +751,8 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     const [x, z] = polar(a + 0.12, d);
     lamps.push({ x, z, ry: -a, s: C * 0.8 });
   }
+  for (const l of shoreline.lamps) lamps.push({ ...l, s: C * 0.85 });
+  put(G.bench(), shoreline.benches.map((b) => ({ ...b, s: C })), false, true);
   put(G.tree('roble'), trees);
   put(G.tree('lejos'), far);
   put(G.tree('tilo'), poplars);
@@ -684,7 +786,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
 
   // cuánto sube el camino en cada punto: los puentes y el cruce de las vías
   const roadY = (x, z) => {
-    let y = 0.03;
+    let y = 0;
     for (const b of decks) {
       const dx = x - b.x, dz = z - b.z, u = Math.abs(dx * Math.cos(b.ry) - dz * Math.sin(b.ry)), v = Math.abs(dx * Math.sin(b.ry) + dz * Math.cos(b.ry));
       if (u < b.half && v < b.w) y = Math.max(y, b.y(u / C) * C);
@@ -695,7 +797,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   };
   // las copias de un mismo vehículo se dibujan de una vez; `moved` las lleva adonde se las puso
   const fleets = [], TINTED = new Set(['pintura', 'ropa', 'toldo']);
-  const moving = (piece, n, colors) => {
+  const moving = (piece, n, colors, small = false) => {
     const g = piece.instances(mats, Array.from({ length: n }, (_, i) => ({ x: 0, z: 0, tint: colors && new THREE.Color(colors[i % colors.length]) })));
     Object.keys(piece.parts).forEach((m, i) => {
       const o = g.children[i];
@@ -708,11 +810,13 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       c.scale.setScalar(C);
       c.rotation.order = 'YXZ';
     }
+    if (small) for (const o of g.children) o.userData.small = true;
     fleets.push([g.children, [...cars]]);
     return cars;
   };
   const moved = () => {
     for (const [meshes, cars] of fleets) {
+      if (!meshes[0].visible) continue;
       cars.forEach((c, i) => {
         c.updateMatrix();
         for (const m of meshes) m.setMatrixAt(i, c.matrix);
@@ -819,16 +923,16 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
 
   // barcazas por el río y lanchas por los canales, siempre por su mano
   const fleet = [];
-  const sail = (pts, boats, v, y) => {
-    const way = track(soften(pts, 1), { closed: true });
+  const sail = (pts, boats, v, y, height) => {
+    const way = track(soften(pts, 1), { closed: true, height });
     boats.forEach((o, i) => fleet.push({ way, o, v, y, s: ((i + 0.35) / boats.length) * way.total }));
   };
   const barges = moving(G.barge(), 7);
   const reach = east.filter(([x, z]) => Math.hypot(x, z) > MOAT + 2.4 && x < 62).sort((a, b) => a[0] - b[0]);
-  sail(thereAndBack(reach, () => 0.42), barges.splice(0, 4), 0.32, 0.03);
+  sail(thereAndBack(reach, () => 0.34), barges.splice(0, 4), 0.32, WATER - 0.005, rise);
   const mouth = west.filter(([x, z]) => Math.hypot(x, z) > MOAT + 2.4).sort((a, b) => b[0] - a[0]), [wx, wz] = mouth[mouth.length - 1];
   const bayRun = [...mouth, ...Array.from({ length: 16 }, (_, i) => [wx - (i + 1) * 0.4, wz])];
-  sail(thereAndBack(bayRun, (i) => 0.42 + THREE.MathUtils.smoothstep(i, bayRun.length - 14, bayRun.length - 1) * 0.75), barges, 0.32, 0.03);
+  sail(thereAndBack(bayRun, (i) => 0.34 + THREE.MathUtils.smoothstep(i, bayRun.length - 14, bayRun.length - 1) * 0.75), barges, 0.32, WATER - 0.005, rise);
   {
     // las lanchas recorren uno por uno los canales, pasando por el foso
     const order = [...CANALS].sort((a, b) => b - a), k = 0.13, moat = (ISLE + MOAT) / 2, tour = [];
@@ -841,13 +945,27 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       }
       tour.push(...lane(a, TURN - 0.62, MOAT + 0.2, -k), ...arc(moat, a - 0.09, next + 0.09));
     });
-    sail(tour, moving(G.launch(), LITE ? 6 : 11, ['#c9584a', '#e9dfc4', '#4f7f9a', '#d8b25a']), 0.3, 0.02);
+    sail(tour, moving(G.launch(), LITE ? 6 : 11, ['#c9584a', '#e9dfc4', '#4f7f9a', '#d8b25a']), 0.3, WATER - 0.015);
   }
   const loopOf = (cx, cz, a, b) => Array.from({ length: 90 }, (_, i) => [cx + Math.cos((i / 90) * TAU) * a, cz + Math.sin((i / 90) * TAU) * b]);
   sail(loopOf(-56, 3, 10, 7), moving(G.clipper(), 2), 0.4, 0.05);
   // y la gente, por el sendero del parque
   sail(loopOf(0, 0, 2.86, 2.86), moving(G.walker(false), 13, ['#3a3f52', '#5a4636', '#2f2f35', '#4d5a48']), 0.07, 0.055);
   sail(loopOf(0, 0, 2.95, 2.95).reverse(), moving(G.walker(true), 13, ['#8c4a4a', '#3f5f7a', '#e2d6c0', '#6a4a72']), 0.06, 0.055);
+  // por las veredas y las costaneras, ida y vuelta por la derecha
+  {
+    const rw = rng('el-paseo'), ways = shoreline.walks.map((w) => [w, 0.035]);
+    for (const a of AVENUES) for (const [d0, d1] of [[MOAT + 0.95, MID - 0.45], [MID + 0.45, RAD - 0.5]]) for (const k of [-1, 1]) {
+      const pts = steps(d1 - d0, (t) => along(a)(d0 + (d1 - d0) * t, k * 0.4).slice(0, 2));
+      if (pts.every(([x, z]) => clear(x, z, 0.02) && !wetAt(x, z))) ways.push([pts, 0.012], [pts, 0.012]);
+    }
+    const n = Math.min(ways.length, LITE ? 30 : 100), COATS = ['#3a3f52', '#5a4636', '#2f2f35', '#4d5a48', '#6b5a44'], GOWNS = ['#8c4a4a', '#3f5f7a', '#e2d6c0', '#6a4a72', '#a98a4e'];
+    const crowd = [moving(G.walker(false), Math.ceil(n / 2), COATS, true), moving(G.walker(true), Math.ceil(n / 2), GOWNS, true)];
+    for (let i = 0; i < n; i++) {
+      const [pts, off] = ways.splice(Math.floor(rw() * ways.length), 1)[0], way = track(thereAndBack(pts, () => off), { closed: true });
+      fleet.push({ way, o: crowd[i % 2][i >> 1], v: 0.045 + rw() * 0.03, y: 0.003, s: rw() * way.total });
+    }
+  }
   const moveBoats = (dt) => {
     for (const b of fleet) {
       b.s += dt * b.v;
@@ -877,9 +995,15 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
 
   fuse(THREE, root);
 
+  const detail = shoreline.detail.group(mats, { occludes: false });
+  for (const m of detail.children) m.castShadow = false;
+  root.add(detail);
+
   // lo que de lejos no llega a un punto de pantalla sólo se dibuja de cerca
   const fine = { near: true, list: [] }, CLOSE = 20;
   root.traverse((o) => o.isInstancedMesh && o.count > 1 && [mats.reja, mats.puerta, mats.verde, mats.hierro].includes(o.material) && fine.list.push(o));
+  root.traverse((o) => o.userData.small && fine.list.push(o));
+  fine.list.push(detail);
   let t = 30;
   return {
     root,
@@ -901,7 +1025,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       }
       t += dt;
       air.time.value = t;
-      water.uniforms.uT.value = t;
+      water.uniforms.uT.value = still.uniforms.uT.value = t;
       fumes(t);
       steam.update(dt);
       for (const tr of trains) moveTrain(tr, dt);
