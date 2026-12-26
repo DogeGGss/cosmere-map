@@ -8,7 +8,8 @@
 import { canvasTexture, skyDome, LITE } from '../../../views/scene3d.js';
 import { rng, makeNoise3, fbm } from '../../../art/random.js';
 import { roughen, circlePts } from '../../../art/svg.js';
-import { toolkit, ngon, oct, earth, blocks, flagstones, scaled, rockMaterial } from '../../../art/piezas3d.js';
+import { toolkit, ngon, oct, earth, blocks, flagstones, scaled } from '../../../art/piezas3d.js';
+import { rockBuilder, plainsMaterial, boulder, WALLS } from './llanuras-roca.js';
 import { THICK, aside, ledge, onFaces, crossing, bridges, network, circuit, walker } from './llanuras-puentes.js';
 import { chasmfiend } from './llanuras-abismoide.js';
 import { kitMaterial, people, tentPiece, lean } from './llanuras-avios.js';
@@ -20,7 +21,7 @@ const DEPTH = 11.5; // hondura de los abismos
 const NARAK_R = 8.7;
 const CAMP = { r: 108, size: 8.2 }; // a qué distancia de Narak están los cráteres, y su radio
 const TAU = Math.PI * 2;
-const ROCK = [[146, 122, 100], [182, 158, 130], [160, 134, 110], [206, 186, 160], [130, 106, 88], [190, 166, 138], [168, 142, 118], [216, 198, 174]];
+
 
 /** Las épocas: mañana clara de los oyentes, guerra con una alta tormenta en el este, y la Tormenta Eterna, que llega del oeste. */
 const LOOKS = {
@@ -58,105 +59,6 @@ const here = ([x, y]) => [(x - C.x) * S, (y - C.y) * S];
 const area = (pts) => pts.reduce((s, [x, z], i) => s + x * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * z, 0) / 2;
 /** El mismo contorno, siempre en el sentido que deja las paredes mirando hacia afuera. */
 const turn = (pts) => (area(pts) > 0 ? pts : [...pts].reverse());
-
-/* ---------- roca ---------- */
-
-/**
- * Junta paredes y tapas en una sola malla. Un contorno se baja por filas:
- * cada fila es [hondura de 0 a 1, cuánto se corre hacia afuera].
- */
-function rockBuilder(THREE) {
-  const pos = [], tones = [];
-  const n = makeNoise3('llanuras-paredes');
-  let tone = 0; // cada meseta es un poco más clara o más oscura
-  const tri = (a, b, c) => {
-    pos.push(...a, ...b, ...c);
-    tones.push(tone, tone, tone);
-  };
-  /** Hacia afuera, en cada vértice. */
-  const normals = (pts) => pts.map((_, i) => {
-    const [ax, az] = pts[(i + pts.length - 1) % pts.length], [bx, bz] = pts[(i + 1) % pts.length], l = Math.hypot(bx - ax, bz - az) || 1;
-    return [(bz - az) / l, -(bx - ax) / l];
-  });
-  return {
-    /** @param top altura, o función (x, z) → altura. @param rows filas de la pared. */
-    mesa(pts, top, { rows = [[0, -0.16], [0.012, 0], [0.2, 0.12], [0.5, -0.1], [0.8, 0.2], [1, 0.75]], rough = 0.55, bottom = -DEPTH, inward = false, cap = true, inset = 0, shade = 0 } = {}) {
-      tone = shade;
-      const h = typeof top === 'function' ? top : () => top;
-      const nor = normals(pts), sign = inward ? -1 : 1;
-      const rings = rows.map(([t, out]) => pts.map(([x, z], i) => {
-        const y0 = h(x, z), y = lerp(y0, bottom, t);
-        const o = sign * (out - inset + (t > 0.05 ? (n(x * 0.55 + 40, y * 0.35 + 40, z * 0.55 + 40) - 0.5) * 2 * rough : 0));
-        return [x + nor[i][0] * o, y, z + nor[i][1] * o];
-      }));
-      for (let k = 0; k < rings.length - 1; k++) {
-        const A = rings[k], B = rings[k + 1];
-        for (let i = 0; i < pts.length; i++) {
-          const j = (i + 1) % pts.length;
-          if (inward) {
-            tri(A[i], B[i], A[j]);
-            tri(A[j], B[i], B[j]);
-          } else {
-            tri(A[i], A[j], B[i]);
-            tri(A[j], B[j], B[i]);
-          }
-        }
-      }
-      if (!cap) return null;
-      const lid = rings[0];
-      const faces = THREE.ShapeUtils.triangulateShape(lid.map(([x, , z]) => new THREE.Vector2(x, z)), []);
-      for (const [a, b, c] of faces) tri(lid[a], lid[c], lid[b]);
-      // para sembrar cosas arriba, y el contorno de lo que de verdad se pisa
-      return Object.assign(faces.map((f) => f.map((i) => lid[i])), { lid: lid.map(([x, , z]) => [x, z]) });
-    },
-    /** Un pilar gastado: cintura angosta y cabeza ancha. */
-    pillar(x, z, r, y, seed) {
-      const wobble = ngon(1, 9).map(([a, b], i) => {
-        const k = r * (0.8 + n(seed + i * 0.7, 3.3, 9.1) * 0.45);
-        return [x + a * k, z + b * k];
-      });
-      this.mesa(wobble, y, { rows: [[0, -r * 0.3], [0.03, 0], [0.2, -r * 0.08], [0.42, -r * 0.34], [0.7, -r * 0.12], [1, r * 0.75]], rough: r * 0.22 });
-    },
-    mesh(mat) {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      geo.setAttribute('llTone', new THREE.Float32BufferAttribute(tones, 1));
-      geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, mat);
-      m.castShadow = m.receiveShadow = true;
-      return m;
-    },
-  };
-}
-
-/**
- * La piedra de las Llanuras: crem pálido arriba, vetas en las paredes, y cada
- * vez menos luz hacia el fondo de los abismos (al este el terreno se abre y el
- * fondo se ve). Del río para allá, además, crece algo de hierba.
- */
-function plainsMaterial(THREE, look, seed) {
-  const mat = rockMaterial(THREE, seed, { dark: '#75644f', light: '#cbb596', tones: ROCK, bands: 0.5, layer: 13, relief: 0.07 });
-  const base = mat.onBeforeCompile;
-  mat.onBeforeCompile = (s) => {
-    base(s);
-    Object.assign(s.uniforms, { llCrem: { value: new THREE.Color(look.crem) }, llGreen: { value: look.green }, llDepth: { value: DEPTH } });
-    s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float llTone; varying float vTone;\nvoid main() {\nvTone = llTone;');
-    s.fragmentShader = s.fragmentShader
-      .replace('void main() {', 'uniform vec3 llCrem; uniform float llGreen, llDepth; varying float vTone;\nvoid main() {')
-      .replace('float hgt = (', 'float hgt = (1.0 - smoothstep(50.0, 330.0, length(vViewPosition))) * (') // de lejos, el relieve fino sería ruido
-      .replace('diffuseColor.rgb = mix(rock, vec3(0.88, 0.92, 0.97), snowy);', `
-        float llUp = smoothstep(0.72, 0.96, rkN.y);
-        vec3 llTop = mix(llCrem, llCrem.ggg * vec3(0.98, 0.96, 0.94), smoothstep(-10.0, 90.0, rkPos.x) * 0.6);
-        rock = mix(rock * vec3(0.78, 0.72, 0.7), llTop * (0.5 + rkA * 0.45 + rkB * 0.4), llUp * 0.86) * (1.0 + vTone * 0.2);
-        float llG = llGreen * llUp * (1.0 - smoothstep(-150.0, -96.0, rkPos.x + (rkA - 0.5) * 70.0)) * smoothstep(0.02, 0.24, rkB * 0.6 + rkA * 0.5);
-        rock = mix(rock, vec3(0.17, 0.2, 0.075) * (0.7 + rkC * 0.9), llG * 0.68);
-        float llLow = smoothstep(-llDepth * 0.72, -0.1, rkPos.y);
-        float llOpen = max(smoothstep(58.0, 104.0, rkPos.x + (rkA - 0.5) * 18.0), smoothstep(94.0, 106.0, length(rkPos.xz)));
-        diffuseColor.rgb = rock * mix(mix(vec3(0.035, 0.04, 0.05), vec3(1.0), llLow * llLow * 0.55 + llLow * 0.45), vec3(1.0), llOpen);`);
-  };
-  mat.customProgramCacheKey = () => 'llanuras';
-  return mat;
-}
 
 /* ---------- el terreno de afuera ---------- */
 
@@ -340,7 +242,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     return p;
   };
   const std = (o) => new THREE.MeshLambertMaterial(o);
-  const rock = plainsMaterial(THREE, look, 'll-roca'), grain = earth(THREE, 'll-grano', '#000000', '#ffffff');
+  const rock = plainsMaterial(THREE, look, DEPTH), grain = earth(THREE, 'll-grano', '#000000', '#ffffff');
   const mats = {
     piedra: std({ map: scaled(blocks(THREE, '#b3a187', 'll-piedra', { size: 192 }), 1.6) }),
     claro: std({ map: scaled(earth(THREE, 'll-claro', '#a6957a', '#dfd1b5'), 2.6) }),
@@ -352,6 +254,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     bulbo: std({ map: budSkin(THREE) }),
     hoja: std({ color: '#ffffff', side: THREE.DoubleSide }),
     agua: std({ color: after ? '#5d5a68' : '#7f9c9c' }),
+    roca: rock,
     cristal: nation ? std({ color: '#8fa3a8' }) : std({ color: '#c8f4ff', emissive: '#6fdcff', emissiveIntensity: 1.2 }),
   };
   const tints = (list) => list.map((c) => new THREE.Color(c));
@@ -368,7 +271,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   root.add(sun, sun.target, skyDome(THREE, look.sky, look.fog));
 
   /* ---- mesetas, pilares y borde ---- */
-  const stone = rockBuilder(THREE);
+  const stone = rockBuilder(THREE, DEPTH);
   const { geo, height } = outside(THREE);
   const ground = new THREE.Mesh(geo, rock);
   ground.receiveShadow = true;
@@ -385,8 +288,6 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     return d > 126 && d < 184 && a > -0.235 && a < 0.195;
   };
   const mesas = [];
-  // donde el abismo es angosto el fondo no se ve: la pared lleva menos filas
-  const DEEP = [[0, -0.16], [0.012, 0], [0.32, 0.06], [1, 0.6]], DIM = [[0, -0.16], [0.012, 0], [0.2, 0.12], [0.5, -0.1], [1, 0.75]];
   for (const p of PLATEAUS) {
     const east = 1 - smooth(0.7, 1.5, Math.abs(p.angle));
     if (isPillar(p)) {
@@ -398,7 +299,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     const pts = turn(roughen(p.pts, { seed: p.seed, depth: 2, amount: 0.2 }).map(here));
     if (pts.some(([x, z]) => inTorre(x, z))) continue;
     const h = (r() - 0.5) * (0.5 + east * 2.2);
-    mesas.push({ pts, h, k: p.k, angle: p.angle, x: (p.cx - C.x) * S, z: (p.cy - C.y) * S, faces: stone.mesa(pts, h, { rows: p.k < 8 && Math.abs(p.angle) > 0.95 || p.k < 5 ? DEEP : Math.abs(p.angle) > 0.95 ? DIM : undefined, inset: 0.12 + Math.min(0.34, p.k * 0.05) + east * 0.3, shade: r() * 2 - 1 }), size: Math.abs(area(pts)) });
+    mesas.push({ pts, h, k: p.k, angle: p.angle, x: (p.cx - C.x) * S, z: (p.cy - C.y) * S, faces: stone.mesa(pts, h, { rows: (p.k < 8 && Math.abs(p.angle) > 0.95) || p.k < 5 ? WALLS.deep : Math.abs(p.angle) > 0.95 ? WALLS.dim : WALLS.open, inset: 0.12 + Math.min(0.34, p.k * 0.05) + east * 0.3, shade: r() * 2 - 1 }), size: Math.abs(area(pts)) });
   }
   const torreFaces = stone.mesa(torre, torreTop), torreAt = onFaces(torreFaces, torreTop);
   const narak = turn(roughen(ngon(NARAK_R, 14), { seed: 'narak', depth: 2, amount: 0.12 }));
@@ -560,7 +461,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     noShadow(piece((p) => {
       for (let k = 0; k < 5; k++) p.add('hoja', new THREE.ConeGeometry(0.16, 1.1, 3, 1, true).translate(0, 0.5, 0).rotateX((k % 2 ? 1 : -1) * 0.3).rotateZ((k - 2) * 0.25).translate((k - 2) * 0.2, 0, (k % 3) * 0.22 - 0.2));
     }).instances(mats, offPath(grass))),
-    piece((p) => p.add('bulbo', plain(new THREE.IcosahedronGeometry(1, 0)), null, own)).instances(mats, offPath(stones)),
+    piece((p) => p.add('roca', boulder(THREE), null, own)).instances(mats, offPath(stones)),
     // árboles bajos de copa chata, como los que aguantan las tormentas
     piece((p) => {
       p.box('madera', 0.16, 1, 0.16);

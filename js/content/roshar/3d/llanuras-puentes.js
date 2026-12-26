@@ -91,7 +91,7 @@ export function crossing(A, B, { wide = 1, reach = 6, avoid = [], others = [], u
     // que no pise a otro puente
     if (clash(a, b, avoid, wide)) continue;
     // ni roce la roca de una tercera meseta
-    if (wall.some((o) => hypot(o.x - p[0], o.z - p[1]) < 14 && [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].some((t) => [-w, w].some((s) => o.inside(lerp(a[0], b[0], t) - uz * s, lerp(a[2], b[2], t) + ux * s))))) continue;
+    if (wall.some((o) => hypot(o.x - p[0], o.z - p[1]) < 14 && [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].some((t) => [-w, 0, w].some((s) => o.inside(lerp(a[0], b[0], t) - uz * s, lerp(a[2], b[2], t) + ux * s))))) continue;
     best = { a, b, len: d + oa + ob, cost: total, u: [ux, uz], oa, ob };
   }
   if (!best) return null;
