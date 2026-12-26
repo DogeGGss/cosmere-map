@@ -873,16 +873,15 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     root.add(smoke);
   }
 
-  /* ---- un abismoide, trepando a una meseta ---- */
-  // sale por uno de los abismos radiales del noroeste
-  const lair = mesas.filter((m) => m.k === 6 || m.k === 7).reduce((a, b) => (Math.hypot(b.x + 38, b.z + 34) < Math.hypot(a.x + 38, a.z + 34) ? b : a));
-  const edgePt = lair.pts.reduce((a, b) => (b[0] * 0.5 - b[1] < a[0] * 0.5 - a[1] ? b : a));
-  const heading = Math.atan2(lair.z - edgePt[1], lair.x - edgePt[0]);
-  const den = { x: edgePt[0] - Math.cos(heading) * 1.4, y: lair.h, z: edgePt[1] - Math.sin(heading) * 1.4 };
+  /* ---- un abismoide, parado sobre una meseta ---- */
+  // en una de las grandes del oeste, cerca de los campamentos; el rumbo y el lugar justo son para que le entren todas las patas
+  const lair = mesas.reduce((a, b) => (Math.hypot(b.x + 75.4, b.z + 39) < Math.hypot(a.x + 75.4, a.z + 39) ? b : a));
+  const heading = 3.93, den = { x: lair.x - 0.5, y: lair.h, z: lair.z - 0.5 };
   const beast = !after || nation ? chasmfiend(THREE, { Pieza, grain }) : null;
   if (beast) {
     beast.group.position.set(den.x, den.y, den.z);
     beast.group.rotation.y = -heading;
+    beast.group.scale.setScalar(0.82);
     root.add(beast.group);
   }
 
