@@ -8,9 +8,10 @@
  */
 import { LITE } from '../../../views/scene3d.js';
 import { rng, makeNoise3 } from '../../../art/random.js';
+import { roughen } from '../../../art/svg.js';
 import { ngon, strata } from '../../../art/piezas3d.js';
 
-const { min, floor, hypot, sqrt } = Math;
+const { min, max, abs, floor, hypot, sqrt } = Math;
 const lerp = (a, b, t) => a + (b - a) * t;
 const TONES = [[146, 122, 100], [182, 158, 130], [160, 134, 110], [206, 186, 160], [130, 106, 88], [190, 166, 138], [168, 142, 118], [216, 198, 174]];
 
@@ -242,6 +243,65 @@ export const WALLS = LITE ? {
   deep: [[0, -0.24], [0.012, 0], [0.05, -0.1], [0.17, 0.08], [0.42, 0], [1, 0.6]],
 };
 
+/** ¿Se cruza consigo mismo este contorno cerrado? */
+const knotted = (p) => {
+  const N = p.length, turn = (a, b, q) => (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
+  for (let i = 0; i < N - 2; i++) for (let j = i + 2; j < N - (i ? 0 : 1); j++) {
+    const a = p[i], b = p[i + 1], c = p[j], d = p[(j + 1) % N];
+    if (turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0) return true;
+  }
+  return false;
+};
+/** Gasta las esquinas: cada punto se acerca un poco al medio de sus vecinos. */
+const worn = (pts, k) => pts.map(([x, z], i) => {
+  const [ax, az] = pts[(i + pts.length - 1) % pts.length], [bx, bz] = pts[(i + 1) % pts.length];
+  return [lerp(x, (ax + bx) / 2, k), lerp(z, (az + bz) / 2, k)];
+});
+/** Cuánto lugar hay adentro de un contorno: chico si es chico, y también si es largo y angosto. */
+export const room = (pts) => {
+  let size = 0, girth = 0;
+  pts.forEach(([x, z], i) => {
+    const [a, b] = pts[(i + 1) % pts.length];
+    size += (x * b - a * z) / 2;
+    girth += hypot(a - x, b - z);
+  });
+  return abs(size) / girth;
+};
+/**
+ * El borde de una meseta a partir de su forma simple, metida `inset` hacia
+ * adentro. Primero se corre cada lado entero, después se biselan las esquinas y
+ * recién al final se quiebra: al revés, los puntos de las esquinas se pasan de
+ * largo y la roca se dobla sobre sí misma.
+ */
+export function outline(shape, { inset = 0, seed, amount = 0.2 }) {
+  const far = min(inset, room(shape) * 0.45), N = shape.length;
+  const way = shape.map(([x, z], i) => {
+    const [a, b] = shape[(i + 1) % N], l = hypot(a - x, b - z) || 1;
+    return [(a - x) / l, (b - z) / l, l];
+  });
+  const cut = shape.flatMap(([x, z], i) => {
+    const [ax, az, al] = way[(i + N - 1) % N], [bx, bz, bl] = way[i], c = ax * bx + az * bz, k = far / max(0.35, 1 + c), px = x - (az + bz) * k, pz = z + (ax + bx) * k;
+    if (c > 0.6) return [[px, pz]];
+    const q = min(0.45, al * 0.2), w = min(0.45, bl * 0.2);
+    return [[px - ax * q, pz - az * q], [px + bx * w, pz + bz * w]];
+  });
+  let p = roughen(cut, { seed, depth: 1, amount });
+  // la tapa va todavía un poco más adentro que la pared: tampoco ahí se puede cruzar
+  const lip = (q) => {
+    const out = outward(q), k = 0.28 * slim(q);
+    return q.map(([x, z], i) => [x - out[i][0] * k, z - out[i][1] * k]);
+  };
+  for (let k = 0; k < 12 && (knotted(p) || knotted(lip(p))); k++) p = worn(p, 0.25);
+  return p;
+}
+/** En las mesetas angostas, las panzas y el alero van más chicos. */
+const slim = (pts) => min(1, room(pts) / 0.7);
+/** Hacia afuera, en cada vértice. */
+const outward = (pts) => pts.map((_, i) => {
+  const [ax, az] = pts[(i + pts.length - 1) % pts.length], [bx, bz] = pts[(i + 1) % pts.length], l = hypot(bx - ax, bz - az) || 1;
+  return [(bz - az) / l, -(bx - ax) / l];
+});
+
 /**
  * Junta paredes y tapas en una sola malla. Un contorno se baja por filas:
  * cada fila es [hondura de 0 a 1, cuánto se corre hacia afuera].
@@ -300,21 +360,16 @@ export function rockBuilder(THREE, depth) {
       }
     }
   };
-  /** Hacia afuera, en cada vértice. */
-  const outward = (pts) => pts.map((_, i) => {
-    const [ax, az] = pts[(i + pts.length - 1) % pts.length], [bx, bz] = pts[(i + 1) % pts.length], l = hypot(bx - ax, bz - az) || 1;
-    return [(bz - az) / l, -(bx - ax) / l];
-  });
   return {
     /** @param top altura, o función (x, z) → altura. @param rows filas de la pared. */
-    mesa(pts, top, { rows = WALLS.open, rough = 0.55, bottom = -depth, inward = false, cap = true, inset = 0, shade = 0 } = {}) {
+    mesa(pts, top, { rows = WALLS.open, rough = 0.55, bottom = -depth, inward = false, cap = true, shade = 0 } = {}) {
       const h = typeof top === 'function' ? top : () => top;
-      const out = outward(pts), sign = inward ? -1 : 1, N = pts.length, verts = [], drops = [], faces = [];
+      const out = outward(pts), sign = (inward ? -1 : 1) * (cap ? slim(pts) : 1), N = pts.length, verts = [], drops = [], faces = [];
       rows.forEach(([t, push]) => pts.forEach(([x, z], i) => {
         const y0 = h(x, z), y = lerp(y0, bottom, t);
         // panzas anchas y, encima, bloques más chicos que asoman; cerca del borde, menos, para no salirse de la tapa
         const wild = t > 0.05 ? min(1, t * 6) * ((n(x * 0.55 + 40, y * 0.35 + 40, z * 0.55 + 40) - 0.5) * 2 * rough + (n(x * 1.5 + 70, y * 0.8 + 70, z * 1.5 + 70) - 0.5) * rough * 0.6) : 0;
-        const o = sign * (push - inset + wild);
+        const o = sign * (push + wild);
         verts.push([x + out[i][0] * o, y, z + out[i][1] * o]);
         drops.push(y0 - y);
       }));

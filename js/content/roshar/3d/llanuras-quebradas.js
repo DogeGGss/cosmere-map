@@ -9,7 +9,7 @@ import { canvasTexture, skyDome, LITE } from '../../../views/scene3d.js';
 import { rng, makeNoise3, fbm } from '../../../art/random.js';
 import { roughen, circlePts } from '../../../art/svg.js';
 import { toolkit, ngon, earth, blocks, flagstones, scaled } from '../../../art/piezas3d.js';
-import { rockBuilder, plainsMaterial, boulder, WALLS } from './llanuras-roca.js';
+import { rockBuilder, plainsMaterial, boulder, outline, room, WALLS } from './llanuras-roca.js';
 import { THICK, aside, ledge, onFaces, crossing, bridges, network, circuit, walker } from './llanuras-puentes.js';
 import { chasmfiend } from './llanuras-abismoide.js';
 import { kitMaterial, people, tentPiece } from './llanuras-avios.js';
@@ -281,7 +281,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   root.add(bottom);
   stone.mesa(EDGE, height, { inward: true, cap: false, rows: [[0, 0], [0.2, 0.3], [0.5, 0], [0.8, 0.5], [1, 1.3]], rough: 0.9 });
 
-  const torre = turn(roughen(TORRE.pts, { seed: 'torre', depth: 2, amount: 0.1 }).map(here));
+  const torre = outline(turn(TORRE.pts.map(here)), { seed: 'torre', amount: 0.12 });
   // La Torre es una cuña: sube hacia el sudeste
   const torreTop = (x, z) => 0.5 + smooth(40, 60, x + z * 0.25) * 4.6;
   const inTorre = (x, z) => {
@@ -297,10 +297,17 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       continue;
     }
     if (p.k === 0) continue; // ahí está Narak, que en 3D es más grande
-    const pts = turn(roughen(p.pts, { seed: p.seed, depth: 2, amount: 0.2 }).map(here));
-    if (pts.some(([x, z]) => inTorre(x, z))) continue;
+    const whole = turn(p.pts.map(here));
+    if (whole.some(([x, z]) => inTorre(x, z))) continue;
+    if (room(whole) < 0.32) {
+      // una lámina tan fina no se tiene en pie (el azar avanza igual, para no mover a las demás)
+      r();
+      r();
+      continue;
+    }
+    const pts = outline(whole, { inset: 0.12 + Math.min(0.34, p.k * 0.05) + east * 0.3, seed: p.seed });
     const h = (r() - 0.5) * (0.5 + east * 2.2);
-    mesas.push({ pts, h, k: p.k, angle: p.angle, x: (p.cx - C.x) * S, z: (p.cy - C.y) * S, faces: stone.mesa(pts, h, { rows: (p.k < 8 && Math.abs(p.angle) > 0.95) || p.k < 5 ? WALLS.deep : Math.abs(p.angle) > 0.95 ? WALLS.dim : WALLS.open, inset: 0.12 + Math.min(0.34, p.k * 0.05) + east * 0.3, shade: r() * 2 - 1 }), size: Math.abs(area(pts)) });
+    mesas.push({ pts, h, k: p.k, angle: p.angle, x: (p.cx - C.x) * S, z: (p.cy - C.y) * S, faces: stone.mesa(pts, h, { rows: (p.k < 8 && Math.abs(p.angle) > 0.95) || p.k < 5 ? WALLS.deep : Math.abs(p.angle) > 0.95 ? WALLS.dim : WALLS.open, shade: r() * 2 - 1 }), size: Math.abs(area(whole)) });
   }
   const torreFaces = stone.mesa(torre, torreTop), torreAt = onFaces(torreFaces, torreTop);
   const narak = turn(roughen(ngon(NARAK_R, 14), { seed: 'narak', depth: 2, amount: 0.12 }));
