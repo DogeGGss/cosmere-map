@@ -259,3 +259,36 @@ export function smoke(THREE, root, sources, { puffs = 12, seed = 'humo', tones =
   root.add(pts);
   return (t) => (pts.material.uniforms.uT.value = t);
 }
+
+/** Vapor de lo que se mueve: `emit` suelta una bocanada y queda flotando donde salió. */
+export function steamTrail(THREE, root, tones, n = 90) {
+  const pos = new Float32Array(n * 3), born = new Float32Array(n).fill(-100), geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('born', new THREE.BufferAttribute(born, 1));
+  const pts = points(THREE, geo, {}, `
+    uniform float uT, uPx; attribute float born; varying float vL;
+    void main() {
+      float life = clamp((uT - born) / 5.0, 0.0, 1.0);
+      vec4 mv = viewMatrix * vec4(position + vec3(0.5 * life, 0.75 * sqrt(life), 0.2 * life), 1.0);
+      gl_Position = projectionMatrix * mv;
+      gl_PointSize = min((0.14 + 0.62 * life) * uPx / max(-mv.z, 0.1), 90.0);
+      vL = life;
+    }`, `
+    varying float vL;
+    void main() {
+      float k = 1.0 - smoothstep(0.08, 0.5, length(gl_PointCoord - 0.5));
+      gl_FragColor = vec4(mix(vec3(${tones[1]}), vec3(${tones[0]}), 0.25 * (1.0 - vL)), k * (1.0 - vL) * 0.55);
+    }`);
+  pts.renderOrder = 4;
+  root.add(pts);
+  let t = 0, i = 0;
+  return {
+    emit(x, y, z) {
+      pos.set([x, y, z], i * 3);
+      born[i] = t;
+      i = (i + 1) % n;
+      geo.attributes.position.needsUpdate = geo.attributes.born.needsUpdate = true;
+    },
+    update: (dt) => (pts.material.uniforms.uT.value = t += dt),
+  };
+}

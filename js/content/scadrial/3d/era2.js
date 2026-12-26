@@ -10,6 +10,82 @@
 import { canvasTexture } from '../../../views/scene3d.js';
 import { rng } from '../../../art/random.js';
 import { toolkit, blocks, flagstones, earth, scaled, oct, ngon } from '../../../art/piezas3d.js';
+import { street as streetKit } from './calle.js';
+import { memorial } from './renacimiento.js';
+
+/** Azotea de membrana: paños con sus juntas, remiendos y manchas de agua. */
+function tarRoof(THREE) {
+  const r = rng('e2-azotea');
+  return canvasTexture(THREE, 256, 256, (g) => {
+    g.fillStyle = '#77706a';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 4; i++) {
+      g.fillStyle = `rgba(${i % 2 ? '255,240,220' : '30,24,22'},${0.05 + r() * 0.07})`;
+      g.fillRect(0, i * 64, 256, 64);
+      g.fillStyle = 'rgba(28,22,20,0.55)';
+      g.fillRect(0, i * 64, 256, 2.5);
+      g.fillRect(40 + r() * 180, i * 64, 2.5, 64);
+    }
+    for (let i = 0; i < 9; i++) {
+      g.fillStyle = `rgba(${r() < 0.5 ? '40,34,32' : '190,178,160'},${0.1 + r() * 0.16})`;
+      g.fillRect(r() * 210, r() * 210, 14 + r() * 34, 12 + r() * 26);
+    }
+    for (let i = 0; i < 700; i++) {
+      g.fillStyle = `rgba(${r() < 0.5 ? '20,16,14' : '230,220,200'},0.14)`;
+      g.fillRect(r() * 256, r() * 256, 2, 2);
+    }
+  }, { repeat: [1 / 9, 1 / 9] });
+}
+
+/** Techo de vidrio: paños entre perfiles de hierro, algunos más empañados que otros. */
+function glassRoof(THREE) {
+  const r = rng('e2-cristal');
+  return canvasTexture(THREE, 256, 256, (g) => {
+    for (let j = 0; j < 6; j++) for (let i = 0; i < 8; i++) {
+      const k = r();
+      g.fillStyle = `rgb(${112 + k * 66},${138 + k * 58},${148 + k * 52})`;
+      g.fillRect(i * 32, j * 42.7, 32, 43);
+      g.fillStyle = `rgba(255,255,255,${r() * 0.16})`;
+      g.fillRect(i * 32 + 3, j * 42.7 + 4, 9, 34);
+    }
+    g.fillStyle = '#3d444a';
+    for (let i = 0; i < 8; i++) g.fillRect(i * 32, 0, 3, 256);
+    for (let j = 0; j < 6; j++) g.fillRect(0, j * 42.7, 256, 4);
+  }, { repeat: [1 / 7, 1 / 9] });
+}
+
+/** Planta baja: vidrieras con marco, banderola y lo que se ve adentro. */
+function shopWindow(THREE) {
+  const r = rng('e2-vidriera');
+  return canvasTexture(THREE, 256, 128, (g) => {
+    for (let i = 0; i < 4; i++) {
+      const x = i * 64, warm = g.createLinearGradient(0, 0, 0, 128);
+      warm.addColorStop(0, '#d79a52');
+      warm.addColorStop(0.5, '#f6c987');
+      warm.addColorStop(1, '#a86f3c');
+      g.fillStyle = warm;
+      g.fillRect(x, 0, 64, 128);
+      for (let k = 0; k < 7; k++) { // estantes, maniquíes y mercadería
+        g.fillStyle = ['rgba(72,38,22,0.75)', 'rgba(126,52,38,0.7)', 'rgba(52,70,78,0.7)', 'rgba(240,226,196,0.7)'][Math.floor(r() * 4)];
+        const w = 5 + r() * 9, h = 12 + r() * 34;
+        g.fillRect(x + 6 + r() * 44, 118 - h, w, h);
+      }
+      g.fillStyle = 'rgba(60,30,16,0.55)';
+      g.fillRect(x, 84, 64, 2);
+      g.fillStyle = '#2e2420';
+      g.fillRect(x, 0, 5, 128);
+      g.fillRect(x, 34, 64, 4);
+      g.fillRect(x + 32, 0, 2.5, 34);
+      if (i % 4 === 2) { // la puerta
+        g.fillRect(x + 10, 38, 44, 90);
+        g.fillStyle = '#e2b06c';
+        g.fillRect(x + 18, 46, 28, 44);
+      }
+    }
+    g.fillStyle = '#3a2c25';
+    g.fillRect(0, 118, 256, 10);
+  }, { repeat: [1 / 8.4, 1 / 4] });
+}
 
 /**
  * Una fachada de 12 × 12 m, con cuatro pisos de cuatro ventanas: la textura y,
@@ -117,6 +193,7 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
   const stone = (color, seed, size, opts) => scaled(blocks(THREE, color, seed, { vary: 0.08, size: 256, ...opts }), size);
   const DS = THREE.DoubleSide;
 
+  const shop = shopWindow(THREE);
   const mats = {
     ladrillo: wall('e2-ladrillo', { base: '#aa6d57' }),
     ocre: wall('e2-ocre', { base: '#c09a6c', trim: '#efe2c6' }),
@@ -128,16 +205,19 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     pizarra: lam({ map: stone('#757b84', 'e2-pizarra', 4, { rows: 8, cols: 6, slate: true }), side: DS }),
     teja: lam({ map: stone('#a4634a', 'e2-teja', 4, { rows: 7, cols: 6, slate: true }), side: DS }),
     cobre: lam({ map: stone('#6fae97', 'e2-cobre', 5, { rows: 3, cols: 7, vary: 0.07 }), side: DS }),
-    azotea: lam({ color: '#6d665f' }),
+    piedra: lam({ map: stone('#c9bfa8', 'e2-piedra', 6, { rows: 4, cols: 3, vary: 0.06 }) }),
+    azotea: lam({ map: tarRoof(THREE) }),
     madera: lam({ color: '#7a5a40' }),
     hierro: lam({ color: '#3a3c42' }),
     bronce: lam({ color: '#8f7450', emissive: '#3a2a14', emissiveIntensity: 0.25 }),
     dorado: lam({ color: '#e0b45a', emissive: '#8a5a14', emissiveIntensity: 0.4 }),
     vidrio: lam({ color: '#9fb7c4', emissive: '#ffc983', emissiveIntensity: 0.12 + glow * 0.4, side: DS }),
-    vidriera: lam({ color: '#e8b878', emissive: '#ffb45c', emissiveIntensity: 0.25 + glow * 0.75 }),
+    cristal: lam({ map: glassRoof(THREE), emissive: '#ffc983', emissiveIntensity: 0.05 + glow * 0.22, side: DS }),
+    vidriera: lam({ map: shop, emissive: '#ffffff', emissiveMap: shop, emissiveIntensity: 0.12 + glow * 0.62 }),
     tela: lam({ color: '#ffffff', side: DS }),
     vela: lam({ color: '#f1e8d4', side: DS }),
     casco: lam({ color: '#2f3a44' }),
+    chapa: lam({ map: stone('#a4523f', 'e2-chapa', 6, { rows: 3, cols: 3, vary: 0.13 }) }),
     rojo: lam({ color: '#9c3b2c' }),
     luz: air.dress(new THREE.MeshBasicMaterial({ color: '#ffe0a0' }), { ash: 0 }),
     reloj: lam({ map: clockFace(THREE), emissive: '#ffffff', emissiveMap: clockFace(THREE), emissiveIntensity: 0.2 + glow * 0.6 }),
@@ -195,15 +275,6 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     const s = new THREE.Shape([[-w / 2 - 0.8, 0], [w / 2 + 0.8, 0], [0, w * 0.2]].map(([a, b]) => new THREE.Vector2(a, b)));
     p.add('claro', new THREE.ExtrudeGeometry(s, { depth: out + 0.4, bevelEnabled: false }), place(0, y + h + 1, z));
     return p.stairs(w * 0.8, y, y * 1.8, 5, 0, 0, z + out + 0.2, 0, { sides: false });
-  }
-
-  /** Un árbol: el color lo pone `tint`. */
-  function tree(tall = false) {
-    const p = new Pieza();
-    tube(p, 'tronco', 0, 0, 0, 0.28, tall ? 2 : 2.6, 5);
-    if (tall) return p.add('hoja', new THREE.SphereGeometry(1.5, 6, 5).scale(1, 2.5, 1).translate(0, 5, 0));
-    p.add('hoja', new THREE.IcosahedronGeometry(2.3, 1).scale(1, 0.85, 1).translate(0, 4.2, 0));
-    return p.add('hoja', new THREE.IcosahedronGeometry(1.5, 0).translate(1.2, 3.4, 0.7));
   }
 
   /* ---------- las casas (ancho, y la pieza; todas de 9 de fondo) ---------- */
@@ -490,7 +561,7 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     const arc = (k, e = 0) => Array.from({ length: 15 }, (_, i) => [Math.cos((i / 14) * Math.PI) * (k + e), Math.sin((i / 14) * Math.PI) * (k + e) * 0.9]);
     // la bóveda corre hacia el fondo
     const hall = new Pieza();
-    hall.along('vidrio', [...arc(11), ...arc(11, 0.2).reverse()], -20, 20);
+    hall.along('cristal', [...arc(11), ...arc(11, 0.2).reverse()], -20, 20);
     for (let i = 0; i <= 8; i++) hall.along('hierro', [...arc(11, 0.1), ...arc(11, 0.6).reverse()], -20 + i * 5 - 0.25, -20 + i * 5 + 0.25);
     hall.box('hierro', 40, 0.4, 1.4, 0, 10.1);
     p.use(hall, 0, 5, -10, Math.PI / 2);
@@ -538,8 +609,10 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
   /** Gasómetro: el gran tanque de gas dentro de su jaula de hierro. */
   function gasometer() {
     const p = new Pieza(), n = 14, R = 8.6;
-    tube(p, 'rojo', 0, 0, 0, 7.8, 10, 28);
-    cone(p, 'hierro', 0, 10, 0, 7.8, 1.3, 28, 0.6);
+    tube(p, 'chapa', 0, 0, 0, 7.8, 10, 28);
+    p.lathe('chapa', [[7.8, 10], [6.6, 10.7], [4, 11.4], [0.6, 11.7], [0, 11.7]], 0, 0, 0, 28);
+    for (const y of [0.1, 3.3, 6.6, 9.8]) p.lathe('hierro', [[7.95, y], [7.95, y + 0.3], [7.7, y + 0.3]], 0, 0, 0, 28);
+    p.lathe('hierro', [[0.5, 11.6], [0.5, 12.6], [0, 12.8]], 0, 0, 0, 8);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2;
       p.box('hierro', 0.45, 15.5, 0.45, Math.cos(a) * R, 0, Math.sin(a) * R);
@@ -596,30 +669,33 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     return p;
   }
 
-  function barge() {
-    const p = hull(new Pieza(), 16, 3.6, 1.4, 'madera');
-    p.box('claro', 3, 1.8, 2.4, -5, 1.4);
-    for (let i = 0; i < 4; i++) p.box(i % 2 ? 'tela' : 'madera', 1.9, 1.2, 2.4, -1.4 + i * 2.2, 1.4);
-    return p;
-  }
-
   /* ---------- puentes, tren y calle ---------- */
 
-  /** Puente bajo de piedra, a lo largo de x. */
-  function bridge(len, w = 7) {
-    const p = new Pieza(), s = new THREE.Shape(), H = 4, a = len * 0.3;
-    const deck = (x) => H - 2.6 * Math.pow(Math.abs(x) / (len / 2), 2);
+  /** La altura del tablero a `x` metros del medio: llano en las puntas y en lo alto. */
+  const bridgeDeck = (len, H, foot = 0.35) => (x) => foot + (H - foot) * Math.cos((Math.PI * x) / len) ** 2;
+  /** Puente de piedra, a lo largo de x: `H` es lo alto del tablero y debajo del arco pasan barcos. */
+  function bridge(len, w = 7, H = 4) {
+    const p = new Pieza(), s = new THREE.Shape(), a = len * (len > 25 ? 0.27 : len < 16 ? 0.29 : 0.25), n = len > 25 ? 12 : 8, deck = bridgeDeck(len, H);
     s.moveTo(-len / 2, 0);
     s.lineTo(-a, 0);
-    s.absellipse(0, 0, a, H * 0.66, Math.PI, 0, true);
+    s.absellipse(0, 0, a, H - 0.5, Math.PI, 0, true);
     s.lineTo(len / 2, 0);
-    for (let i = 0; i <= 10; i++) s.lineTo(len / 2 - (i / 10) * len, deck(len / 2 - (i / 10) * len));
-    p.add('claro', new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -w / 2));
-    for (const k of [-1, 1]) for (let i = 0; i < 8; i++) {
-      const x = ((i + 0.5) / 8 - 0.5) * len;
-      p.box('claro', len / 8 + 0.1, 0.9, 0.5, x, deck(x) - 0.1, (k * w) / 2);
+    for (let i = 0; i <= 20; i++) s.lineTo(len / 2 - (i / 20) * len, deck(len / 2 - (i / 20) * len));
+    p.add('claro', new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false, curveSegments: 9 }).translate(0, 0, -w / 2));
+    for (const k of [-1, 1]) {
+      // el anillo de dovelas, los balaustres y el pasamanos siguen la curva
+      for (let i = 0; i < 9; i++) {
+        const t = ((i + 0.5) / 9) * Math.PI, x = -Math.cos(t) * a, y = Math.sin(t) * (H - 0.5), g = new THREE.BoxGeometry(0.62, i === 4 ? 1.15 : 0.75, 0.22).translate(0, 0.32, 0);
+        p.add('claro', g.rotateZ(Math.atan2(Math.sin(t) / (H - 0.5), -Math.cos(t) / a) - Math.PI / 2), place(x, y, k * (w / 2 + 0.08)));
+      }
+      for (let i = 0; i < n; i++) {
+        const x0 = (i / n - 0.5) * len, x1 = ((i + 1) / n - 0.5) * len, y0 = deck(x0), y1 = deck(x1), z = (k * w) / 2;
+        const rail = new THREE.Shape([[x0, y0 + 0.72], [x1, y1 + 0.72], [x1, y1 + 0.95], [x0, y0 + 0.95]].map(([u, v]) => new THREE.Vector2(u, v)));
+        p.add('claro', new THREE.ExtrudeGeometry(rail, { depth: 0.42, bevelEnabled: false }).translate(0, 0, z - 0.21));
+        for (const u of [0.28, 0.72]) p.box('claro', 0.2, 0.76, 0.24, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, z);
+      }
+      for (const x of [-0.47, 0.47]) p.box('claro', 0.95, 2.1, 0.95, x * len, 0, (k * w) / 2).box('claro', 1.2, 0.2, 1.2, x * len, 2.1, (k * w) / 2).lathe('luz', [[0.2, 0], [0.34, 0.6]], x * len, 2.45, (k * w) / 2, 6).lathe('hierro', [[0.42, 0], [0.1, 0.3], [0, 0.6]], x * len, 3.05, (k * w) / 2, 6);
     }
-    for (const x of [-0.46, 0.46]) for (const k of [-1, 1]) p.box('claro', 1.2, 4, 1.2, x * len, 0, (k * w) / 2).add('luz', new THREE.IcosahedronGeometry(0.55, 0), place(x * len, 4.6, (k * w) / 2));
     return p;
   }
 
@@ -646,55 +722,6 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     return p;
   }
 
-  /** Locomotora, hacia +x. */
-  function engine() {
-    const p = new Pieza().box('hierro', 9, 1, 3, 0, 0.8);
-    p.add('hierro', new THREE.CylinderGeometry(1.35, 1.35, 6, 12).rotateZ(Math.PI / 2).translate(1.2, 3.1, 0));
-    p.box('rojo', 3, 3.6, 3.1, -3, 1.6).box('hierro', 3.6, 0.3, 3.5, -3, 5.2).box('vidriera', 3.05, 1, 3.15, -3, 3.6);
-    tube(p, 'hierro', 3.2, 4.2, 0, 0.45, 2, 8, 0.7);
-    tube(p, 'bronce', 0.6, 4.2, 0, 0.55, 0.9, 8);
-    p.add('luz', new THREE.IcosahedronGeometry(0.5, 0), place(4.4, 3.6, 0));
-    for (let i = 0; i < 3; i++) for (const k of [-1, 1]) p.add('rojo', new THREE.CylinderGeometry(0.95, 0.95, 0.3, 10).rotateX(Math.PI / 2), place(-1.2 + i * 2.1, 0.95, k * 1.5));
-    return p;
-  }
-  const coach = () => new Pieza().box('hierro', 9.4, 0.8, 2.8, 0, 0.7).box('rojo', 9.4, 2.7, 3.1, 0, 1.5).box('vidriera', 8.6, 1, 3.2, 0, 2.7).box('claro', 9.8, 0.5, 3.4, 0, 4.2);
-
-  /** Automóvil de los primeros, hacia +x. */
-  function motorcar() {
-    const p = new Pieza().box('tela', 4.4, 1, 1.9, 0, 0.6).box('hierro', 2.4, 1.3, 1.8, -0.6, 1.5).box('luz', 0.15, 0.4, 1.5, 2.25, 0.9);
-    for (const x of [-1.4, 1.4]) p.box('hierro', 1.1, 1.1, 2.3, x, 0);
-    return p;
-  }
-
-  function lamp() {
-    const p = new Pieza();
-    p.add('hierro', new THREE.CylinderGeometry(0.13, 0.26, 5.4, 5, 1, true).translate(0, 2.7, 0));
-    p.box('hierro', 2, 0.14, 0.14, 0, 5);
-    for (const k of [-1, 1]) p.add('luz', new THREE.IcosahedronGeometry(0.42, 0), place(k, 5.3, 0));
-    return p;
-  }
-
-  /* ---------- el Campo del Renacimiento ---------- */
-
-  /** Una de las dos estatuas: figura con capa de bruma sobre un pedestal alto. */
-  function statue(raised = false) {
-    const p = new Pieza().box('claro', 9, 1, 9).box('claro', 7.4, 1, 7.4, 0, 1);
-    p.loft('claro', oct(5.6, 5.6, 0.8), 2, oct(4.6, 4.6, 0.7), 8);
-    p.box('claro', 5.6, 0.8, 5.6, 0, 8).box('bronce', 3, 2, 0.2, 0, 4, 2.6);
-    const y = 8.8;
-    for (const k of [-1, 1]) p.beam('bronce', [k * 0.7, y, 0.2], [k * 0.45, y + 4.2, 0], 0.5);
-    p.lathe('bronce', [[0.95, 0], [1.05, 1.2], [1.35, 3], [1.1, 3.7], [0.35, 4], [0.35, 4.3]], 0, y + 3.8, 0, 10);
-    p.add('bronce', new THREE.SphereGeometry(0.72, 10, 8).scale(1, 1.2, 1), place(0, y + 8.9, 0));
-    // la capa, en tiras que se abren al viento
-    for (let i = 0; i < 9; i++) {
-      const a = Math.PI + (i / 8 - 0.5) * 3.1, c = Math.sin(a), s = Math.cos(a), out = 2.1 + (i % 3) * 0.45;
-      p.beam('bronce', [c * 1, y + 7.4, s * 0.8], [c * out + 0.5, y + 0.8 + (i % 2) * 0.9, s * out], 0.42);
-    }
-    if (raised) p.beam('bronce', [1.2, y + 7.2, 0.2], [2.5, y + 10.8, 0.6], 0.34).beam('bronce', [-1.2, y + 7.2, 0.2], [-1.7, y + 4.4, 0.9], 0.34);
-    else for (const k of [-1, 1]) p.beam('bronce', [k * 1.2, y + 7.2, 0.1], [k * 1.8, y + 4.4, 1.1], 0.34);
-    return p;
-  }
-
   /** Monumento de la plaza: un obelisco sobre una fuente. */
   function obelisk() {
     const p = new Pieza().prism('claro', ngon(6, 24), 0, 0.9).prism('vidrio', ngon(5.3, 24), 0.9, 0.05).box('claro', 4, 2.4, 4);
@@ -716,9 +743,13 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     root.add(m);
   }
 
+  const street3d = streetKit(THREE, { Pieza, place, mats, lam, hull });
+
   return {
-    Pieza, V, place, mats, homes, towers, STACKS, shade, tree,
+    ...street3d,
+    Pieza, V, place, mats, homes, towers, STACKS, shade, lam, air, glow,
     governor, senate, university, manor, station, factory, warehouse, gasometer, crane, lighthouse,
-    steamer, clipper, barge, bridge, suspension, engine, coach, motorcar, lamp, statue, obelisk, lodge,
+    steamer, clipper, bridge, deck: bridgeDeck, suspension, obelisk, lodge,
+    memorial: () => memorial(THREE, { Pieza, place, mats, lam, air, glow }),
   };
 }

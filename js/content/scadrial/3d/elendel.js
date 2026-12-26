@@ -3,7 +3,7 @@
  * rueda partida en ocho octantes por los canales y el río Irongate, las
  * manzanas en anillos, los primeros rascacielos cerca del centro, el puerto
  * sobre la bahía Hammondar, los ferrocarriles y, en el medio, el Campo del
- * Renacimiento con las estatuas de Kelsier y Vin. Las piezas están en era2.js.
+ * Renacimiento con las estatuas de Vin y Elend. Las piezas están en era2.js.
  *
  * `look`: 'atardecer' (Era 2) o 'noche' (El metal perdido, con la ciudad
  * electrificada).
@@ -18,7 +18,7 @@ import { roughen } from '../../../art/svg.js';
 import { earth, flagstones, scaled, fuse } from '../../../art/piezas3d.js';
 import { waterMaterial } from '../../../art/agua3d.js';
 import { E, es, R, BAY, RIVER, CANALS, SPOTS, RAILS, nearWater } from '../elendel.js';
-import { atmosphere, skyAndSun, smoke, srgb } from './aire.js';
+import { atmosphere, skyAndSun, smoke, steamTrail } from './aire.js';
 import { industrial } from './era2.js';
 
 const P = ([x, y]) => [(x - 500) / 10, (y - 320) / 10];
@@ -102,25 +102,47 @@ function smooth(THREE, pts, step = 0.8) {
   return c.getSpacedPoints(Math.max(2, Math.round(c.getLength() / step))).map((p) => [p.x, p.z]);
 }
 
-/** Recorrido por una línea: dónde está y hacia dónde mira a cierta distancia. */
-function track(pts) {
-  const acc = [0];
+/**
+ * Recorrido por una línea: dónde está, a qué altura y hacia dónde mira a
+ * cierta distancia. Si es `closed`, da la vuelta y sigue sin cortes.
+ */
+function track(pts, { closed = false, height = () => 0 } = {}) {
+  if (closed) pts = [...pts, pts[0]];
+  const acc = [0], ys = pts.map(([x, z]) => height(x, z));
   for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const total = acc[acc.length - 1];
   return {
-    total,
+    pts, acc, total,
     at(s) {
-      s = Math.max(0, Math.min(total, s));
+      s = closed ? ((s % total) + total) % total : Math.max(0, Math.min(total, s));
       let lo = 1, hi = acc.length - 1;
       while (lo < hi) {
         const m = (lo + hi) >> 1;
         if (acc[m] < s) lo = m + 1;
         else hi = m;
       }
-      const t = (s - acc[lo - 1]) / (acc[lo] - acc[lo - 1] || 1), [ax, az] = pts[lo - 1], [bx, bz] = pts[lo];
-      return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, ry: -Math.atan2(bz - az, bx - ax) };
+      const len = acc[lo] - acc[lo - 1] || 1, t = (s - acc[lo - 1]) / len, [ax, az] = pts[lo - 1], [bx, bz] = pts[lo];
+      return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, y: ys[lo - 1] + (ys[lo] - ys[lo - 1]) * t, ry: -Math.atan2(bz - az, bx - ax), tilt: Math.atan2(ys[lo] - ys[lo - 1], len) };
     },
   };
+}
+/** Redondea las esquinas de una línea cerrada. */
+const soften = (pts, times = 2) => {
+  for (; times; times--) pts = pts.flatMap(([x, z], i) => (([u, v]) => [[x * 0.75 + u * 0.25, z * 0.75 + v * 0.25], [x * 0.25 + u * 0.75, z * 0.25 + v * 0.75]])(pts[(i + 1) % pts.length]));
+  return pts;
+};
+/** Ida y vuelta por una línea, siempre por la derecha: `off(i)` es lo que se aparta del medio. */
+function thereAndBack(pts, off) {
+  const n = pts.length, dir = (i) => {
+    const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(n - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1;
+    return [(bx - ax) / l, (bz - az) / l];
+  };
+  const side = (i, k) => (([dx, dz]) => [pts[i][0] - dz * off(i) * k, pts[i][1] + dx * off(i) * k])(dir(i));
+  const turn = (i, k) => Array.from({ length: 9 }, (_, j) => {
+    const [dx, dz] = dir(i), o = off(i), a = ((j + 1) / 10) * Math.PI, f = Math.sin(a) * o * k, s = Math.cos(a) * o * k;
+    return [pts[i][0] + dx * f - dz * s, pts[i][1] + dz * f + dx * s];
+  });
+  return [...pts.map((_, i) => side(i, 1)), ...turn(n - 1, 1), ...pts.map((_, i) => side(n - 1 - i, -1)), ...turn(0, -1)];
 }
 
 /** Una cinta a lo largo de una línea. `off` la corre hacia un costado; `h` le da altura (muelles, terraplenes). */
@@ -220,13 +242,26 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   const water = waterMaterial(THREE, look, sunDir, fog);
   const wet = (geo) => root.add(new THREE.Mesh(geo, water));
   wet(new THREE.ShapeGeometry(new THREE.Shape(bayPts.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, 0.03, 0));
-  const river = smooth(THREE, [[300, 34], [170, 12], [100, 5], ...roughen(RIVER, { seed: 'irongate', depth: 2, amount: 0.03, closed: false }).map(P)], 0.8);
+  const river = smooth(THREE, [[300, 34], [170, 12], [100, 5], ...roughen(RIVER, { seed: 'irongate', depth: 2, amount: 0.03, closed: false }).map(P), [-28, -0.85]], 0.8);
   const east = river.filter(([x, z]) => x > 0 && Math.hypot(x, z) > MOAT - 0.5), west = river.filter(([x, z]) => x < 0 && Math.hypot(x, z) > MOAT - 0.5);
   const quay = lam({ map: mats.claro.map });
-  const banks = (pts, w) => {
+  const rails = [
+    [...es([...RAILS[0]].reverse().slice(1)).map(P), [48, -17], [70, -26], [130, -44], [320, -90]],
+    [[320, 60], [130, 34], [70, 26], ...es(RAILS[1]).map(P), [-12, 44], [-6, 70], [20, 130], [60, 300]],
+    [...es(RAILS[2].slice(1)).map(P), [-25.6, 27], [-21, 37], [-14.4, 44.5], [-6.75, 70.3], [19.3, 130.4], [59.2, 300.3]],
+  ].map((pts) => smooth(THREE, pts, 0.6));
+  rails[2].splice(0, rails[2].findIndex(([x, z]) => Math.hypot(x, z) > MID + 1.7)); // la estación, del lado de afuera del anillo
+  const TURN = 17.4; // a mitad de camino, cada canal tiene una dársena donde las lanchas dan la vuelta
+  const banks = (pts, w, open = false) => {
     wet(ribbon(THREE, pts, w, 0.035));
     const town = pts.filter(([x, z]) => Math.hypot(x, z) < RAD + 3 && Math.hypot(x, z) > MOAT - 0.1 && !inBay(x, z));
-    for (const k of [-1, 1]) lay(ribbon(THREE, town, 0.14, 0, k * (w / 2 + 0.06), 0.15), quay);
+    // el borde se corta en la dársena y donde pasan las vías
+    const parts = [[]];
+    for (const p of town) {
+      if ((open && Math.abs(Math.hypot(...p) - TURN) < 0.6) || rails.some((line) => within(...p, line, 0.27))) parts.push([]);
+      else parts[parts.length - 1].push(p);
+    }
+    for (const run of parts) for (const k of [-1, 1]) if (run.length > 1) lay(ribbon(THREE, run, 0.14, 0, k * (w / 2 + 0.06), 0.15), quay);
   };
   banks(east, 1.8);
   banks(west, 1.8);
@@ -239,7 +274,12 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       wet(new THREE.CircleGeometry(1.05, 36).rotateX(-Math.PI / 2).translate(x, 0.037, z));
       lay(ribbon(THREE, Array.from({ length: 41 }, (_, i) => (([p, q]) => [x + p, z + q])(polar(a + Math.PI + 0.4 + (i / 40) * (TAU - 0.8), 1.1))), 0.14, 0, 0, 0.15), quay);
     }
-    banks(Array.from({ length: 40 }, (_, i) => polar(a, MOAT - 0.4 + (i / 39) * (RAD + 5.1 - MOAT))), 0.72);
+    banks(Array.from({ length: 121 }, (_, i) => polar(a, MOAT - 0.4 + (i / 120) * (RAD + 5.1 - MOAT))), 0.72, true);
+  }
+  for (const a of CANALS) {
+    const [x, z] = polar(a, TURN);
+    wet(new THREE.CircleGeometry(0.78, 32).rotateX(-Math.PI / 2).translate(x, 0.038, z));
+    for (const k of [0, Math.PI]) lay(ribbon(THREE, Array.from({ length: 21 }, (_, i) => (([p, q]) => [x + p, z + q])(polar(a + k + 0.46 + (i / 20) * (Math.PI - 0.92), 0.83))), 0.14, 0, 0, 0.15), quay);
   }
   wet(ribbon(THREE, ringPts((ISLE + MOAT) / 2, 90), MOAT - ISLE, 0.036));
   lay(ribbon(THREE, ringPts(ISLE, 90), 0.14, 0, 0, 0.15), quay);
@@ -254,8 +294,16 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       run = [];
     }
   }
-  // el malecón del puerto
-  lay(ribbon(THREE, shore.filter(([x, z]) => Math.hypot(x, z) < 31), 0.36, 0, 0, 0.17), quay);
+  // el malecón del puerto, abierto en la boca del río
+  {
+    const runs = [[]];
+    for (const p of shore) {
+      if (Math.hypot(...p) > 31) continue;
+      if (within(...p, west, 1.05)) runs.push([]);
+      else runs[runs.length - 1].push(p);
+    }
+    for (const run of runs) if (run.length > 1) lay(ribbon(THREE, run, 0.36, 0, 0, 0.17), quay);
+  }
 
   /* ---------- el suelo: la Cuenca y la ciudad ---------- */
 
@@ -289,12 +337,6 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   const town = lay(new THREE.CircleGeometry(RAD + 3.4, 120).rotateX(-Math.PI / 2), lam({ map: scaled(earth(THREE, 'el-suelo', '#8d8472', '#aba189'), 0.18) }));
   town.position.y = -0.02;
 
-  const rails = [
-    [...es([...RAILS[0]].reverse().slice(1)).map(P), [48, -17], [70, -26], [130, -44], [320, -90]],
-    [[320, 60], [130, 34], [70, 26], ...es(RAILS[1]).map(P), [-12, 44], [-6, 70], [20, 130], [60, 300]],
-    [...es(RAILS[2].slice(1)).map(P), [-25.6, 27], [-20, 38], [-11.6, 46]],
-  ].map((pts) => smooth(THREE, pts, 0.6));
-
   const road = mats.calle, dirt = lam({ color: '#a89a7c' });
   for (const a of AVENUES) {
     const pts = Array.from({ length: 30 }, (_, i) => polar(a, 2.6 + (i / 29) * (RAD + 0.4)));
@@ -306,7 +348,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
 
   /* ---------- lo que ocupa lugar ---------- */
 
-  const taken = []; // [x, z, radio]
+  const taken = CANALS.map((a) => [...polar(a, TURN), 0.95]); // [x, z, radio]
   const hit = (x, z, pad) => taken.some(([a, b, q]) => Math.hypot(x - a, z - b) < q + pad);
   const onRoad = (x, z, pad) => {
     const d = Math.hypot(x, z), a = Math.atan2(z, x);
@@ -323,25 +365,39 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   const labels = [];
   const mark = (text, x, y, z, sub, kind = 'small') => labels.push({ at: [x, y, z], text, sub, kind });
 
-  /* el Campo del Renacimiento */
+  /* el Campo del Renacimiento: el mausoleo, los senderos y las flores, que hay todo el año */
   lay(new THREE.CircleGeometry(ISLE, 64).rotateX(-Math.PI / 2).translate(0, 0.04, 0), mats.pasto);
-  lay(new THREE.CircleGeometry(1.5, 48).rotateX(-Math.PI / 2).translate(0, 0.055, 0), mats.losa);
   lay(ribbon(THREE, ringPts(2.9, 80), 0.3, 0.052), mats.losa);
-  for (const a of AVENUES) lay(ribbon(THREE, [polar(a, 1.4), polar(a, 2.2), polar(a, ISLE)], 0.28, 0.05), mats.losa);
-  solid(G.statue(true), -0.62, 0, 0.12, 0.115);
-  solid(G.statue(false), 0.62, 0, -0.12, 0.108);
-  G.shade(root, 0, 0, 0, 2, 2, 0.9);
-  mark('Campo del Renacimiento', 0, 2.7, 0.4, 'estatuas de Kelsier y Vin', 'major');
-  // canteros de flores alrededor de las estatuas
-  const beds = new G.Pieza().add('hoja', new THREE.IcosahedronGeometry(1, 0).scale(1, 0.7, 1).translate(0, 0.4, 0));
-  const flowers = [];
-  for (let i = 0; i < 150; i++) {
-    const a = (i / 150) * TAU, d = 1.75 + (i % 3) * 0.13;
-    if (AVENUES.some((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) * d < 0.2)) continue;
+  for (const a of AVENUES) lay(ribbon(THREE, [polar(a, 2.75), polar(a, 3.6), polar(a, ISLE)], 0.28, 0.05), mats.losa);
+  lay(ribbon(THREE, [[0, 2.3], [0, 2.6], [0, 2.9]], 0.62, 0.054), mats.losa);
+  const tomb = G.memorial();
+  solid(tomb, 0, 0);
+  G.shade(root, 0, 0, 0, 2.4, 1.2, 2.4);
+  mark('Campo del Renacimiento', 0, 3.45, 0.2, 'mausoleo de Vin y Elend', 'major');
+  const flowers = [], cypress = [], benches = [], apart = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const BLOOMS = ['#ffffff', '#e4dcff', '#b9c4ff', '#f6d9ec'];
+  const bloom = (a, d) => {
+    if (AVENUES.some((b) => d > 2.7 && apart(a, b) * d < 0.24) || apart(a, Math.PI / 2) * d < 0.44 || Math.abs(d - 2.9) < 0.24) return;
     const [x, z] = polar(a, d);
-    flowers.push({ x, z, y: 0.03, s: 0.055 + r() * 0.03, tint: new THREE.Color(['#f2f0f6', '#c9b7e8', '#e88f9a'][i % 3]) });
+    if (Math.abs(x - 0.3) < 1.35 && z < -2.72) return; // la mansión
+    flowers.push({ x, z, y: 0.035, ry: r() * 3, s: 0.052 + r() * 0.03, tint: tint(BLOOMS) });
+  };
+  for (let i = 0; i < 210; i++) bloom((i / 210) * TAU, 2.26 + (i % 4) * 0.105);
+  for (let i = 0; i < 24; i++) { // manchones entre el césped
+    const a = r() * TAU, d = 3.3 + r() * 1;
+    for (let k = 0; k < 12; k++) bloom(a + (r() - 0.5) * 0.26, Math.min(ISLE - 0.16, d + (r() - 0.5) * 0.6));
   }
-  put(beds, flowers, false);
+  put(G.flowers(), flowers, false);
+  for (let i = 0; i < 16; i++) {
+    const a = ((i + 0.5) / 16) * TAU, [x, z] = polar(a, 2.2);
+    if (apart(a, Math.PI / 2) > 0.3) cypress.push({ x, z, y: 0.02, ry: i, s: 0.072 + r() * 0.014, tint: new THREE.Color(i % 2 ? '#6d9a5c' : '#7fa865') });
+  }
+  put(G.tree('cipres'), cypress);
+  for (const b of AVENUES) for (const k of [-0.2, 0.2]) {
+    const [x, z] = polar(b + k, 3.12);
+    if (!(Math.abs(x - 0.3) < 1.3 && z < -2.6)) benches.push({ x, z, y: 0.045, ry: -Math.PI / 2 - (b + k), s: C });
+  }
+  put(G.bench(), benches, false);
 
   /* los edificios de los libros */
   const place = (piece, x, z, ry, rad, box, text, y, sub) => {
@@ -368,7 +424,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     const [a, b] = rails[2], ry = Math.atan2(a[0] - b[0], a[1] - b[1]);
     const x = a[0] - Math.sin(ry) * 0.6, z = a[1] - Math.cos(ry) * 0.6;
     solid(G.station(), x, z, ry);
-    for (const k of [-1.4, 0.9]) taken.push([x + Math.sin(ry) * k, z + Math.cos(ry) * k, 1.55]);
+    for (const k of [-2.5, -1.2, 0.5]) taken.push([x + Math.sin(ry) * k, z + Math.cos(ry) * k, 1.55]);
     G.shade(root, x, 0, z, 2.4, 1.5, 2.4);
     mark('Estación', x, 2.7, z, null, 'note');
   }
@@ -396,22 +452,23 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
 
   /* ---------- puentes ---------- */
 
-  const spans = [], small = [];
-  const across = (a, d, list) => {
-    const [x, z] = polar(a, d);
-    list.push({ x, z, ry: -(a + Math.PI / 2), s: C });
+  const spans = [], small = [], moats = [], decks = []; // `decks`: por dónde se sube al cruzarlos
+  const over = (list, x, z, ry, len, w, H) => {
+    list.push({ x, z, ry, s: C });
+    decks.push({ x, z, ry, half: (len / 2) * C, w: (w / 2) * C, y: G.deck(len, H) });
   };
-  for (const a of CANALS) for (const d of [MOAT + 0.42, 10.2, MID, 19.8, RAD + 0.05]) if (!hit(...polar(a, d), 0)) across(a, d, small);
-  for (const a of AVENUES) {
-    const [x, z] = polar(a, (ISLE + MOAT) / 2);
-    small.push({ x, z, ry: -a, s: C });
+  for (const a of CANALS) for (const d of [MOAT + 0.42, 10.2, MID, 19.8, RAD + 0.05]) if (!hit(...polar(a, d), 0)) over(small, ...polar(a, d), -(a + Math.PI / 2), 18, 7, 3.4);
+  for (const a of AVENUES) over(moats, ...polar(a, (ISLE + MOAT) / 2), -a, 14, 7, 3.4);
+  for (const d of [MOAT + 0.5, 10, MID, 20, RAD - 0.15]) for (const a of [0, Math.PI]) {
+    if (d > 21 && !a) continue; // ahí está Eastbridge
+    const [x, z] = polar(a, d), [, nz] = river.reduce((b, p) => (Math.abs(p[0] - x) < Math.abs(b[0] - x) ? p : b));
+    if (inBay(x, z)) continue;
+    over(spans, x, nz, Math.PI / 2, 34, 8, 5.2);
+    taken.push([x, nz - 1.5, 0.45], [x, nz + 1.5, 0.45]);
   }
-  for (const d of [MOAT + 0.5, 10, MID, 20]) for (const a of [0, Math.PI]) {
-    const [x, z] = polar(a, d), near = river.reduce((b, p) => (Math.abs(p[0] - x) < Math.abs(b[0] - x) ? p : b));
-    if (!inBay(x, z)) spans.push({ x, z: near[1], ry: Math.PI / 2, s: C });
-  }
-  put(G.bridge(15), small);
-  put(G.bridge(29, 8), spans);
+  put(G.bridge(18, 7, 3.4), small);
+  put(G.bridge(14, 7, 3.4), moats);
+  put(G.bridge(34, 8, 5.2), spans);
   const [ex] = spot('Eastbridge');
   const ez = river.reduce((b, p) => (Math.abs(p[0] - ex) < Math.abs(b[0] - ex) ? p : b))[1];
   solid(G.suspension(46), RAD + 0.05, ez, Math.PI / 2);
@@ -423,7 +480,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
 
   const ballast = lam({ color: '#7d7468' }), steel = lam({ color: '#4a4846' });
   for (const pts of rails) {
-    lay(ribbon(THREE, pts, 0.52, -0.04, 0, 0.14), ballast);
+    lay(ribbon(THREE, pts, 0.42, -0.04, 0, 0.14), ballast);
     for (const k of [-0.09, 0.09]) lay(ribbon(THREE, pts, 0.035, 0.115, k), steel);
   }
 
@@ -447,7 +504,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   for (const d of docks) taken.push([d.x, d.z, 0.95]);
   put(G.warehouse(), docks);
   put(G.crane(), cranes);
-  for (const [k, x, z, ry] of [['steamer', -37, -3.4, 0.25], ['clipper', -44, 6, -0.5], ['clipper', -52, -1.5, 2.7], ['steamer', -47, 15, 0.7], ['clipper', -38, 14, 2.2]]) ships.push([k, x, z, ry]);
+  for (const [k, x, z, ry] of [['steamer', -37, -3.4, 0.25], ['clipper', -44, 6, -0.5], ['steamer', -47, 15, 0.7], ['clipper', -38, 14, 2.2]]) ships.push([k, x, z, ry]);
   for (const kind of ['steamer', 'clipper']) put(G[kind](), ships.filter((s) => s[0] === kind).map(([, x, z, ry]) => ({ x, z, ry, y: 0.05, s: C })));
   for (const [k, x, z] of ships) if (k === 'steamer') plumes.push([x, 1.4, z, 0.42]);
   {
@@ -477,7 +534,8 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   const lists = Object.fromEntries(Object.keys(G.homes).map((k) => [k, []]));
   const picks = Object.fromEntries(Object.entries(MIX).map(([z, of]) => [z, Object.entries(of).flatMap(([k, n]) => Array(Math.round(n * 10)).fill(k))]));
   const trees = [], poplars = [], lawns = [], hearths = [];
-  const leaf = (x, z, s = 0.09) => trees.push({ x, z, ry: r() * 6, s: s * (0.75 + r() * 0.5), tint: tint(LEAVES) });
+  const far = [];
+  const leaf = (x, z, s = 0.09) => (Math.hypot(x, z) > RAD + 3 ? far : trees).push({ x, z, ry: r() * 6, s: s * (0.75 + r() * 0.5), tint: tint(LEAVES) });
   const rows = []; // [radio, hacia afuera, última hilera]
   for (const [from, to, n] of [[MOAT + 0.75, MID - 0.42, 4], [MID + 0.42, RAD - 0.56, 4], [RAD + 0.6, RAD + 2.5, 1]]) {
     const block = (to - from) / n;
@@ -556,7 +614,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
 
   for (let i = 0; i < 130; i++) {
     const a = r() * TAU, d = 2.1 + Math.sqrt(r()) * 2.3, [x, z] = polar(a, d);
-    if (d > ISLE - 0.25 || Math.abs(d - 2.9) < 0.28 || hit(x, z, -0.05) || AVENUES.some((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) * d < 0.26)) continue;
+    if (d > ISLE - 0.25 || (z > 0 && Math.abs(x) < 0.62) || Math.abs(d - 2.9) < 0.28 || hit(x, z, -0.05) || AVENUES.some((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) * d < 0.26)) continue;
     leaf(x, z, 0.085);
   }
   for (let i = 0; i < 46; i++) {
@@ -568,20 +626,22 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   for (const a of AVENUES) for (let d = MOAT + 0.9, i = 0; d < RAD - 0.6; d += 0.42, i++) for (const k of [-1, 1]) {
     const [x, z] = [Math.cos(a) * d - Math.sin(a) * k * 0.4, Math.sin(a) * d + Math.cos(a) * k * 0.4];
     if (!free(x, z)) continue;
-    if (i % 3 === 0) lamps.push({ x, z, ry: Math.PI / 2 - a, s: C * 0.95 });
-    else poplars.push({ x, z, s: 0.062 + r() * 0.014, tint: tint(LEAVES) });
+    if (i % 3 === 0) lamps.push({ x, z, ry: Math.PI / 2 - a, s: C * 0.95, two: true });
+    else poplars.push({ x, z, ry: r() * 6, s: 0.066 + r() * 0.014, tint: tint(LEAVES) });
   }
   for (const [d, off] of [[RAD + 0.05, 0.5], [MID, 0.37]]) for (let i = 0, n = Math.round((TAU * d) / 1.15); i < n; i++) {
     const a = (i / n) * TAU, [x, z] = polar(a, d + (i % 2 ? off : -off));
     if (free(x, z)) lamps.push({ x, z, ry: Math.PI / 2 - a, s: C * 0.95 });
   }
-  for (const a of AVENUES) for (const d of [1.6, 3.4]) {
+  for (const a of AVENUES) for (const d of [2.68, 3.6]) {
     const [x, z] = polar(a + 0.12, d);
     lamps.push({ x, z, ry: -a, s: C * 0.8 });
   }
-  put(G.tree(), trees);
-  put(G.tree(true), poplars);
-  put(G.lamp(), lamps, false);
+  put(G.tree('roble'), trees);
+  put(G.tree('lejos'), far);
+  put(G.tree('tilo'), poplars);
+  put(G.lamp(), lamps.filter((l) => !l.two), false);
+  put(G.lampDouble(), lamps.filter((l) => l.two), false);
   const halo = canvasTexture(THREE, 64, 64, (g) => {
     const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,232,180,0.95)');
@@ -590,7 +650,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     g.fillStyle = gr;
     g.fillRect(0, 0, 64, 64);
   });
-  const spots = [...lamps.map((l) => [l.x, 0.5, l.z]), ...heads.map(([x, y, z]) => [x, y + 0.9, z])];
+  const spots = [...tomb.lights.map(([x, y, z]) => [x * C, y * C, z * C]), ...lamps.map((l) => [l.x, l.two ? 0.54 : 0.45, l.z]), ...heads.map(([x, y, z]) => [x, y + 0.9, z])];
   root.add(new THREE.Points(
     new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(spots.flat(), 3)),
     new THREE.PointsMaterial({ map: halo, size: night ? 1.25 : 0.8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: look.halo, fog: false }),
@@ -606,20 +666,34 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     root.add(stars);
   }
 
-  /* ---------- lo que se mueve: trenes, automóviles y barcazas ---------- */
+  /* ---------- lo que se mueve: todo da la vuelta por un recorrido cerrado ---------- */
 
-  root.add(fixed.group(mats, { occludes: false }));
-
+  // cuánto sube el camino en cada punto: los puentes y el cruce de las vías
+  const roadY = (x, z) => {
+    let y = 0.03;
+    for (const b of decks) {
+      const dx = x - b.x, dz = z - b.z, u = Math.abs(dx * Math.cos(b.ry) - dz * Math.sin(b.ry)), v = Math.abs(dx * Math.sin(b.ry) + dz * Math.cos(b.ry));
+      if (u < b.half && v < b.w) y = Math.max(y, b.y(u / C) * C);
+    }
+    if (Math.abs(x - RAD) < 0.6) y = Math.max(y, Math.min(0.55, Math.max(0, 3.2 - Math.abs(z - ez)) * 0.6));
+    for (const pts of close) if (within(x, z, pts, 0.5)) y = Math.max(y, 0.03 + 0.095 * Math.min(1, (0.5 - distToLine(x, z, pts)) / 0.2));
+    return y;
+  };
   // las copias de un mismo vehículo se dibujan de una vez; `moved` las lleva adonde se las puso
-  const fleets = [];
-  const moving = (piece, n) => {
-    const g = piece.instances(mats, Array.from({ length: n }, () => ({ x: 0, z: 0 })));
-    g.traverse((o) => {
-      o.castShadow = o.frustumCulled = false;
+  const fleets = [], TINTED = new Set(['pintura', 'ropa', 'toldo']);
+  const moving = (piece, n, colors) => {
+    const g = piece.instances(mats, Array.from({ length: n }, (_, i) => ({ x: 0, z: 0, tint: colors && new THREE.Color(colors[i % colors.length]) })));
+    Object.keys(piece.parts).forEach((m, i) => {
+      const o = g.children[i];
+      if (o && !TINTED.has(m)) o.instanceColor = null;
     });
+    for (const o of g.children) o.castShadow = o.frustumCulled = false;
     root.add(g);
     const cars = Array.from({ length: n }, () => new THREE.Object3D());
-    for (const c of cars) c.scale.setScalar(C);
+    for (const c of cars) {
+      c.scale.setScalar(C);
+      c.rotation.order = 'YXZ';
+    }
     fleets.push([g.children, [...cars]]);
     return cars;
   };
@@ -632,67 +706,142 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       for (const m of meshes) m.instanceMatrix.needsUpdate = true;
     }
   };
-  // cada tren va y vuelve por su línea; `from`: hasta dónde llega sin salirse de la ciudad
-  const engines = moving(G.engine(), 3), coaches = moving(G.coach(), 14);
-  const trains = [[rails[0], 5, 2.3, 60], [rails[1], 6, 2.6, 190], [rails[2], 3, 1.5, 0]].map(([pts, n, v, s]) => {
-    const way = track(pts), cars = [engines.pop(), ...coaches.splice(0, n)];
-    return { way, cars, v, s, len: n * 1.02 };
+  const drop = (o, p, y = 0) => {
+    o.position.set(p.x, p.y + y, p.z);
+    o.rotation.set(0, p.ry, p.tilt);
+  };
+
+  // los trenes llevan una locomotora en cada punta: van, paran, y vuelven con la otra adelante
+  const engines = moving(G.engine(), 6), coaches = moving(G.coach(), 13);
+  const steam = steamTrail(THREE, root, look.smoke);
+  const trains = [[rails[0], 4, 2.2, 22], [rails[1], 5, 2.5, 60], [rails[2], 4, 1.8, 0]].map(([pts, n, v, s]) => {
+    const way = track(pts), cars = [engines.pop(), ...coaches.splice(0, n), engines.pop()], off = [0];
+    for (let i = 1; i < cars.length; i++) off.push(off[i - 1] + (i === 1 || i === cars.length - 1 ? 1.22 : 1.14));
+    // la punta lejana queda en la bruma, bien afuera de la ciudad
+    const near = pts.map(([x, z], i) => (Math.hypot(x, z) < 120 ? way.acc[i] : null)).filter((q) => q !== null), lo = near[0] + 0.75, hi = near[near.length - 1] - off[off.length - 1] - 0.75;
+    return { way, cars, off, V: v, v: s ? v : 0, lo, hi, s: Math.min(hi, lo + s), dir: 1, rest: 0, puff: 0 };
   });
   const moveTrain = (tr, dt) => {
-    tr.s += dt * tr.v;
-    const lap = tr.way.total - tr.len, u = tr.s % (lap * 2), back = u > lap, head = tr.len + (back ? lap * 2 - u : u);
+    const left = tr.dir > 0 ? tr.hi - tr.s : tr.s - tr.lo;
+    if (tr.rest > 0) tr.rest -= dt;
+    else if (left < 0.02) {
+      tr.dir *= -1;
+      tr.rest = 5;
+      tr.v = 0;
+    } else {
+      tr.v = Math.min(tr.V, tr.v + dt * 0.4, Math.sqrt(0.7 * left) + 0.02);
+      tr.s += Math.min(left, tr.v * dt) * tr.dir;
+    }
     tr.cars.forEach((c, i) => {
-      const p = tr.way.at(head - i * 1.02);
-      c.position.set(p.x, 0.11, p.z);
-      c.rotation.y = p.ry;
+      drop(c, tr.way.at(tr.s + tr.off[i]), 0.125);
+      if (!i) c.rotation.y += Math.PI;
     });
-  };
-
-  const autos = [];
-  const auto = G.motorcar().merged();
-  const n = LITE ? 40 : 90;
-  const PAINT = ['#8c2f2a', '#2f4a68', '#3a5a42', '#2c2c30', '#c9b78c'];
-  for (let i = 0; i < n; i++) autos.push({ line: i % 11, s: r() * 100, v: (0.5 + r() * 0.35) * (i % 2 ? 1 : -1) });
-  const fleet = Object.entries(auto.parts).map(([m, [geo]]) => {
-    const mesh = new THREE.InstancedMesh(geo, mats[m], n);
-    if (m === 'tela') autos.forEach((_, i) => mesh.setColorAt(i, new THREE.Color(PAINT[i % PAINT.length])));
-    mesh.frustumCulled = false;
-    root.add(mesh);
-    return mesh;
-  });
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(C, C, C), NONE = new THREE.Vector3(0, 0, 0);
-  const moveAutos = (dt) => {
-    autos.forEach((o, i) => {
-      o.s += dt * o.v;
-      const side = o.v > 0 ? 1 : -1;
-      let x, z, dir;
-      if (o.line < 8) {
-        const a = AVENUES[o.line], span = RAD - MOAT - 1, d = MOAT + 0.7 + (((o.s % span) + span) % span);
-        dir = side > 0 ? a : a + Math.PI;
-        [x, z] = [Math.cos(a) * d - Math.sin(a) * side * 0.17, Math.sin(a) * d + Math.cos(a) * side * 0.17];
-      } else {
-        const d = (o.line === 8 ? MID : RAD + 0.05) + side * 0.17, a = o.s / d + i;
-        [x, z] = polar(a, d);
-        dir = a + (side * Math.PI) / 2;
-      }
-      // sobre los puentes, a la altura del tablero
-      const hump = o.line < 8 ? 0 : Math.min(1, Math.max(0, 1.15 - Math.min(...[...CANALS, 0, Math.PI].map((b) => Math.abs(Math.sin(Math.atan2(z, x) - b)) * 15 + (Math.cos(Math.atan2(z, x) - b) < 0 ? 9 : 0)))) * 1.4);
-      M.compose(V3.set(x, 0.03 + hump * 0.4, z), Q.setFromAxisAngle(UP, -dir), x < -20 && inBay(x - 0.5, z) ? NONE : S3); // el anillo se corta en el puerto
-      for (const m of fleet) m.setMatrixAt(i, M);
-    });
-    for (const m of fleet) m.instanceMatrix.needsUpdate = true;
-  };
-
-  const barges = moving(G.barge(), 4);
-  const boats = [[east, 6, 1], [east, 26, 1], [west, 4, 1], [west, 12, 1]].map(([pts, s], i) => ({ way: track(pts), s, mesh: barges[i] }));
-  const moveBoats = (dt) => {
-    for (const b of boats) {
-      b.s += dt * 0.32;
-      const span = Math.min(b.way.total, 62), off = b.way.total - span, p = b.way.at(off + (b.s % span));
-      b.mesh.position.set(p.x, 0.05, p.z);
-      b.mesh.rotation.y = p.ry;
+    if ((tr.puff -= dt * (0.5 + tr.v)) < 0) {
+      tr.puff = 0.55;
+      const c = tr.cars[tr.dir > 0 ? tr.cars.length - 1 : 0];
+      steam.emit(c.position.x + Math.cos(c.rotation.y) * 0.54, 0.67, c.position.z - Math.sin(c.rotation.y) * 0.54);
     }
   };
+
+  // los automóviles: cada octante tiene su vuelta (sale por una avenida, sigue el
+  // anillo y vuelve por la otra), y el anillo del medio, una en cada sentido
+  const steps = (len, fn) => ((n) => Array.from({ length: n + 1 }, (_, i) => fn(i / n)))(Math.max(1, Math.ceil(Math.abs(len) / 0.12)));
+  const arc = (d, a0, a1) => steps((a1 - a0) * d, (t) => polar(a0 + (a1 - a0) * t, d));
+  const lane = (a, d0, d1, k) => steps(d1 - d0, (t) => (([x, z]) => [x - Math.sin(a) * k, z + Math.cos(a) * k])(polar(a, d0 + (d1 - d0) * t)));
+  const OFF = 0.15, OUT = RAD + 0.05 - OFF, IN = MOAT + 0.42 + 0.12, BEND = 0.3;
+  const loops = [];
+  for (const a of AVENUES) {
+    const b = a + Math.PI / 4, ring = arc(OUT, a + (OFF + BEND) / OUT, b - (OFF + BEND) / OUT).map(([x, z]) => {
+      const k = x > 0 ? 1 - THREE.MathUtils.smoothstep(Math.abs(z - ez), 3.2, 4.6) : 0; // Eastbridge es recto
+      return [x + (OUT - x) * k, z];
+    });
+    if (ring.some(([x, z]) => inBay(x - 0.2, z) || (x < 0 && docks.some((q) => Math.hypot(q.x - x, q.z - z) < 0.85)))) continue; // ahí el anillo se corta en el puerto
+    loops.push({ ways: [lane(a, IN + BEND, OUT - BEND, OFF), ring, lane(b, OUT - BEND, IN + BEND, -OFF), arc(IN, b - (OFF + BEND) / IN, a + (OFF + BEND) / IN)], n: LITE ? 4 : 8 });
+  }
+  const feeders = loops.length;
+  loops.push({ ways: [arc(MID - 0.14, 0, TAU).slice(1)], n: LITE ? 6 : 12 }, { ways: [arc(MID + 0.14, TAU, 0).slice(1)], n: LITE ? 6 : 12 });
+  const total = loops.reduce((s, l) => s + l.n, 0), PAINT = ['#8c2f2a', '#2f4a68', '#3a5a42', '#34343a', '#c9b78c', '#6d4a2e', '#7a1f3a'];
+  const pool = [['cerrado', 0.5], ['abierto', 0.28], ['reparto', 0.22]].flatMap(([k, part]) => moving(G.motorcar(k), Math.ceil(total * part) + 1, PAINT));
+  const rp = rng('el-autos'), crossings = [];
+  const drives = loops.map(({ ways, n }, li) => {
+    const pts = soften(ways.flat(), 1), way = track(pts, { closed: true, height: roadY }), stops = [];
+    // dónde esperar: en los pasos a nivel y, en el anillo, a quien sale por la avenida
+    rails.forEach((line, ti) => {
+      let was = false;
+      pts.forEach(([x, z], i) => {
+        const now = within(x, z, line, 0.12);
+        if (now && !was) {
+          stops.push({ s: way.acc[i], x, z, tr: trains[ti] });
+          if (!crossings.some((c) => Math.hypot(c[0] - x, c[1] - z) < 0.2)) crossings.push([x, z, way.at(way.acc[i]).ry]);
+        }
+        was = now;
+      });
+    });
+    if (li >= feeders) for (const a of AVENUES) {
+      const [x, z] = polar(a, MID), i = pts.reduce((b, p, j) => (Math.hypot(p[0] - x, p[1] - z) < Math.hypot(pts[b][0] - x, pts[b][1] - z) ? j : b), 0);
+      stops.push({ s: way.acc[i], x, z });
+    }
+    return { way, stops, cars: Array.from({ length: n }, (_, i) => ({ s: ((i + rp() * 0.5) / n) * way.total, v: 0.5, o: pool.splice(Math.floor(rp() * pool.length), 1)[0] })) };
+  });
+  for (const o of pool) o.position.y = -50; // los que sobran
+  for (const [x, z, ry] of crossings) fixed.absorb(new G.Pieza().box('madera', 9, 0.22, 3.2, 0, 1), x, 0, z, ry, C);
+  const SPEED = 0.55, ahead = (from, to, all) => (((to - from) % all) + all) % all;
+  const moveAutos = (dt) => {
+    for (const { stops } of drives) for (const p of stops) p.busy = p.tr
+      ? p.tr.cars.some((c) => Math.hypot(c.position.x - p.x, c.position.z - p.z) < 1.5)
+      : drives.slice(0, feeders).some((d) => d.cars.some(({ o }) => {
+        // el que viene llegando, o el que todavía no terminó de pasar
+        const dx = p.x - o.position.x, dz = p.z - o.position.z, to = dx * Math.cos(o.rotation.y) - dz * Math.sin(o.rotation.y);
+        return dx * dx + dz * dz < 1.7 && to > -0.45;
+      }));
+    for (const { way, stops, cars } of drives) cars.forEach((c, i) => {
+      const next = cars[(i + 1) % cars.length];
+      const hold = (cars.length > 1 && ahead(c.s, next.s, way.total) < 0.75) || stops.some((p) => p.busy && (([g, m]) => g > m - 0.15 && g < m + 0.2)([ahead(c.s, p.s, way.total), p.tr ? 0.75 : 0.62]));
+      c.v = hold ? Math.max(0, c.v - dt * 1.6) : Math.min(SPEED, c.v + dt * 0.5);
+      c.s += c.v * dt;
+      drop(c.o, way.at(c.s));
+    });
+  };
+
+  // barcazas por el río y lanchas por los canales, siempre por su mano
+  const fleet = [];
+  const sail = (pts, boats, v, y) => {
+    const way = track(soften(pts, 1), { closed: true });
+    boats.forEach((o, i) => fleet.push({ way, o, v, y, s: ((i + 0.35) / boats.length) * way.total }));
+  };
+  const barges = moving(G.barge(), 7);
+  const reach = east.filter(([x, z]) => Math.hypot(x, z) > MOAT + 2.4 && x < 62).sort((a, b) => a[0] - b[0]);
+  sail(thereAndBack(reach, () => 0.42), barges.splice(0, 4), 0.32, 0.03);
+  const mouth = west.filter(([x, z]) => Math.hypot(x, z) > MOAT + 2.4).sort((a, b) => b[0] - a[0]), [wx, wz] = mouth[mouth.length - 1];
+  const bayRun = [...mouth, ...Array.from({ length: 16 }, (_, i) => [wx - (i + 1) * 0.4, wz])];
+  sail(thereAndBack(bayRun, (i) => 0.42 + THREE.MathUtils.smoothstep(i, bayRun.length - 14, bayRun.length - 1) * 0.75), barges, 0.32, 0.03);
+  {
+    // las lanchas recorren uno por uno los canales, pasando por el foso
+    const order = [...CANALS].sort((a, b) => b - a), k = 0.13, moat = (ISLE + MOAT) / 2, tour = [];
+    order.forEach((a, i) => {
+      const next = order[(i + 1) % order.length] - (i === order.length - 1 ? TAU : 0);
+      tour.push(...lane(a, MOAT + 0.2, TURN - 0.62, k));
+      for (let j = 0; j <= 24; j++) {
+        const t = 0.35 + (j / 24) * (TAU - 0.7), f = TURN - Math.cos(t) * 0.42, s = Math.sin(t) * 0.42;
+        tour.push([Math.cos(a) * f - Math.sin(a) * s, Math.sin(a) * f + Math.cos(a) * s]);
+      }
+      tour.push(...lane(a, TURN - 0.62, MOAT + 0.2, -k), ...arc(moat, a - 0.09, next + 0.09));
+    });
+    sail(tour, moving(G.launch(), LITE ? 6 : 11, ['#c9584a', '#e9dfc4', '#4f7f9a', '#d8b25a']), 0.3, 0.02);
+  }
+  const loopOf = (cx, cz, a, b) => Array.from({ length: 90 }, (_, i) => [cx + Math.cos((i / 90) * TAU) * a, cz + Math.sin((i / 90) * TAU) * b]);
+  sail(loopOf(-56, 3, 10, 7), moving(G.clipper(), 2), 0.4, 0.05);
+  // y la gente, por el sendero del parque
+  sail(loopOf(0, 0, 2.86, 2.86), moving(G.walker(false), 13, ['#3a3f52', '#5a4636', '#2f2f35', '#4d5a48']), 0.07, 0.055);
+  sail(loopOf(0, 0, 2.95, 2.95).reverse(), moving(G.walker(true), 13, ['#8c4a4a', '#3f5f7a', '#e2d6c0', '#6a4a72']), 0.06, 0.055);
+  const moveBoats = (dt) => {
+    for (const b of fleet) {
+      b.s += dt * b.v;
+      drop(b.o, b.way.at(b.s), b.y);
+    }
+  };
+
+  root.add(fixed.group(mats, { occludes: false }));
   for (const tr of trains) moveTrain(tr, 0);
   moveAutos(0);
   moveBoats(0);
@@ -732,6 +881,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       air.time.value = t;
       water.uniforms.uT.value = t;
       fumes(t);
+      steam.update(dt);
       for (const tr of trains) moveTrain(tr, dt);
       moveAutos(dt);
       moveBoats(dt);

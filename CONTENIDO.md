@@ -232,6 +232,14 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   ladrillo, oficinas, rascacielos, fábricas, puerto, trenes y puentes). Las usa
   Elendel y sirven para Bilming o Nueva Seran. `lit` y `glow` dicen cuántas
   ventanas hay encendidas y cuánto brillan.
+- `js/content/scadrial/3d/calle.js` es lo que le da vida a esas calles: árboles,
+  flores, faroles, gente, autos, trenes y lanchas. `renacimiento.js` es el
+  mausoleo del Campo del Renacimiento, con las estatuas de Vin y Elend.
+- `js/art/escultura.js` sirve para esculpir figuras: se describe la forma con una
+  función (`limb`, `egg`, `smin` para fundir las partes) y `sculpt` arma la malla.
+- En `elendel.js` todo lo que se mueve sigue un `track` cerrado: nada aparece ni
+  desaparece. `thereAndBack` arma la ida y vuelta por la derecha, y `decks` guarda
+  la altura de los puentes, para que los autos suban y los barcos pasen debajo.
 - `js/content/scadrial/3d/aire.js` es el aire de Scadrial: el sol, la bruma baja
   y la ceniza acumulada (`atmosphere().dress(material)`), la ceniza que cae
   (`ashfall`), el humo y las lomas. Sin decirle nada, usa el cielo rojo del

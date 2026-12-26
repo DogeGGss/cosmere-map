@@ -154,7 +154,7 @@ export default {
     'La gran ciudad de la Cuenca, fundada tras la Catacendre. Una metrópolis de ferrocarriles, canales, luces eléctricas y casas nobles industriales.',
   facts: [
     'Dividida en ocho octantes, separados por canales y por el río Irongate',
-    'En el centro, el Campo del Renacimiento, con estatuas de Kelsier y Vin',
+    'En el centro, el Campo del Renacimiento, con las estatuas de Vin y Elend, la Guerrera Ascendente y el Último Emperador, y flores todo el año',
     'Al oeste, la bahía Hammondar y los muelles',
     'Centro político y comercial de la Cuenca',
   ],
