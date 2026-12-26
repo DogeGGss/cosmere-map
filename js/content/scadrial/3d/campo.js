@@ -350,7 +350,7 @@ export function rural(THREE, { Pieza, place, mats, lam }) {
     const W = 8.4 + (i % 3) * 0.8, D = 6, H = i % 4 === 3 ? 5.4 : 3.2, wall = ['blanco', 'liso', 'piedra'][i % 3], p = new Pieza().box('piedra', W + 0.2, 0.5, D + 0.2).box(wall, W, H, D);
     roof(p, ['paja', 'teja', 'pizarra', 'teja'][i % 4], wall, W, D, H, 3);
     for (const s of [-1, 1]) for (const x of [-W / 3.1, W / 3.1]) for (let y = 1.1; y < H - 1; y += 2.5) pane(p, x, y, (s * D) / 2);
-    p.box('claro', 1.4, 2.4, 0.14, 0, 0.1, D / 2).box(['rojo', 'azulado', 'verdura'][i % 3], 1.05, 2.1, 0.22, 0, 0.1, D / 2).box('piedra', 1.8, 0.25, 0.9, 0, 0, D / 2 + 0.5);
+    p.box('claro', 1.4, 2.4, 0.26, 0, 0.1, D / 2).box(['rojo', 'azulado', 'verdura'][i % 3], 1.05, 2.1, 0.34, 0, 0.1, D / 2).box('piedra', 1.8, 0.25, 0.9, 0, 0, D / 2 + 0.5);
     return stack(p, W / 2 - 1.1, H + 0.6, 0, 3.3);
   }
   /** Casa de chacra: dos pisos, ala baja y galería. */
@@ -363,7 +363,7 @@ export function rural(THREE, { Pieza, place, mats, lam }) {
     pane(p, -8, 1.1, 2.1);
     p.box('tronco', 1.2, 2.3, 0.2, 0, 0.3, 3.5).box('tablas', 8, 0.35, 2.2, 0, 0, 4.6);
     p.along(top, [[5.9, 2.5], [3.5, 3.3], [3.5, 3.5], [5.9, 2.7]], -4.2, 4.2, 0, 0);
-    for (const x of [-3.9, -1.4, 1.4, 3.9]) p.box('claro', 0.2, 2.4, 0.2, x, 0.3, 5.6);
+    for (const x of [-3.84, -1.4, 1.4, 3.84]) p.box('claro', 0.2, 2.4, 0.2, x, 0.3, 5.54);
     return stack(stack(p, -4.4, 6.4, 0, 3.6), 4.4, 6.4, 0, 3.6);
   }
   /** Granero de techo quebrado, con el silo al lado. */
@@ -392,7 +392,7 @@ export function rural(THREE, { Pieza, place, mats, lam }) {
   /** Gavilla: un atado de espigas parado. */
   const stook = () => new Pieza().lathe('paja', [[0.75, 0], [0.32, 1.1], [0.6, 1.85]], 0, 0, 0, 5);
   function cow() {
-    const p = new Pieza().box('pardo', 2, 0.95, 0.85, 0, 0.75).box('lana', 0.6, 0.97, 0.87, -0.25, 0.74).beam('pardo', [0.9, 1.4, 0], [1.4, 1.75, 0], 0.24).box('pardo', 0.75, 0.42, 0.4, 1.65, 1.5).box('lana', 0.2, 0.3, 0.36, 2, 1.52);
+    const p = new Pieza().box('pardo', 2, 0.95, 0.85, 0, 0.75).box('lana', 0.6, 1.01, 0.91, -0.25, 0.72).beam('pardo', [0.9, 1.4, 0], [1.4, 1.75, 0], 0.24).box('pardo', 0.75, 0.42, 0.4, 1.65, 1.5).box('lana', 0.2, 0.3, 0.36, 2, 1.52);
     for (const x of [-0.75, 0.75]) for (const z of [-0.28, 0.28]) p.box('oscuro', 0.2, 0.8, 0.2, x, 0, z);
     return p.beam('lana', [1.55, 1.9, -0.18], [1.65, 2.15, -0.38], 0.05).beam('lana', [1.55, 1.9, 0.18], [1.65, 2.15, 0.38], 0.05);
   }
@@ -444,7 +444,7 @@ export function rural(THREE, { Pieza, place, mats, lam }) {
   }
   function well() {
     const p = new Pieza().lathe('piedra', [[1.1, 0], [1.1, 1], [0.8, 1], [0.8, 0.5], [0, 0.5]], 0, 0, 0, 10);
-    for (const x of [-0.95, 0.95]) p.box('madera', 0.16, 2.6, 0.16, x, 0);
+    for (const x of [-0.94, 0.94]) p.box('madera', 0.12, 1.65, 0.12, x, 0.95);
     return p.along('teja', [[0.9, 0], [0, 0.7], [-0.9, 0], [-0.9, 0.12], [0, 0.85], [0.9, 0.12]], -1.3, 1.3, 0, 2.5);
   }
   /** Poste de telégrafo; los cables salen de los extremos de la cruceta, a 6,6 m. */

@@ -213,6 +213,44 @@ function quayWall(THREE, pts, k, off) {
   return geo;
 }
 
+/**
+ * Parte los triángulos de un piso hasta que ningún lado pase de `most(x, z)`.
+ * En uno de miles de metros la placa de video calcula mal en qué punto está, y
+ * lo pintado encima salta cuando se mueve la cámara. Cada lado se corta siempre
+ * por el medio, igual para los dos triángulos que lo comparten: no quedan rendijas.
+ */
+function quilt(THREE, geo, most) {
+  const pos = [...geo.attributes.position.array], idx = [], halves = new Map(), todo = [];
+  const over = (a, b) => {
+    const ax = pos[a * 3], az = pos[a * 3 + 2], bx = pos[b * 3], bz = pos[b * 3 + 2], l = Math.hypot(ax - bx, az - bz);
+    return l > most((ax + bx) / 2, (az + bz) / 2) ? l : 0;
+  };
+  const half = (a, b) => {
+    const key = a < b ? a * 1e6 + b : b * 1e6 + a;
+    if (!halves.has(key)) {
+      halves.set(key, pos.length / 3);
+      for (let i = 0; i < 3; i++) pos.push((pos[a * 3 + i] + pos[b * 3 + i]) / 2);
+    }
+    return halves.get(key);
+  };
+  for (let i = 0; i < geo.index.count; i += 3) todo.push([0, 1, 2].map((k) => geo.index.getX(i + k)));
+  while (todo.length) {
+    const [a, b, c] = todo.pop(), l = [over(a, b), over(b, c), over(c, a)], m = Math.max(...l);
+    if (!m) idx.push(a, b, c);
+    else {
+      const [p, q, s] = m === l[0] ? [a, b, c] : m === l[1] ? [b, c, a] : [c, a, b], h = half(p, q);
+      todo.push([p, h, s], [h, q, s]);
+    }
+  }
+  const out = new THREE.BufferGeometry(), n = pos.length / 3;
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: n * 2 }, (_, i) => pos[(i >> 1) * 3 + (i % 2) * 2]), 2));
+  out.setIndex(idx);
+  geo.dispose();
+  return out;
+}
+
 const ringPts = (d, n = 160) => Array.from({ length: n + 1 }, (_, i) => polar((i / n) * TAU, d));
 
 /* ---------- la ciudad ---------- */
@@ -492,7 +530,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     const hole = [...up, ...arcTo(a0, turn(north3[0])), ...north3, ...south3.reverse(), ...arcTo(turn(south3[south3.length - 1]), a3), ...down, ...bayPts.slice(shore.length)];
     flatland.holes.push(new THREE.Path(hole.map(([x, z]) => new THREE.Vector2(x, -z))));
   }
-  const plain = new THREE.ShapeGeometry(flatland).rotateX(-Math.PI / 2);
+  const plain = quilt(THREE, new THREE.ShapeGeometry(flatland).rotateX(-Math.PI / 2), (x, z) => Math.max(14, Math.hypot(x, z) * 0.4));
   const green = earth(THREE, 'el-cuenca', '#6f7f4c', '#a3a46c');
   const marks = markings(THREE), land = farmland(THREE, { RAD, avenues: [(-7 * Math.PI) / 8, (5 * Math.PI) / 8], riverZ: (x) => farZ(x), marks });
   const field = land.dress(lam({ map: green, color: look.land }));
@@ -662,7 +700,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
 
   const spans = [], small = [], moats = [], decks = []; // `decks`: por dónde se sube al cruzarlos
   const over = (list, x, z, ry, len, w, H) => {
-    list.push({ x, z, ry, s: C });
+    list.push({ x, z, ry, s: C, y: list === moats ? 0.003 : 0 }); // los del foso, apenas más altos: sus pilares se cruzan con los de los canales
     decks.push({ x, z, ry, half: (len / 2) * C, w: (w / 2) * C, y: G.deck(len, H) });
   };
   for (const a of CANALS) for (const d of [MOAT + 0.42, 10.2, MID, 19.8, RAD + 0.05]) if (!hit(...polar(a, d), 0)) over(small, ...polar(a, d), -(a + Math.PI / 2), 18, 7, 3.4);
@@ -1650,6 +1688,12 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     view: [0.5, 0.57, 1],
     maxPolar: 1.45,
     stillShadows: true,
+    /** Cuánto aire hay entre la cámara y lo más cercano: las torres del centro, los techos o el campo. */
+    clearance({ x, y, z }) {
+      const d = Math.hypot(x, z), to = (r, h) => Math.hypot(Math.max(0, d - r), Math.max(0, y - h));
+      const land = Math.max(...[[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]].map(([a, b]) => groundY(x + a, z + b))) + 2.5;
+      return Math.min(to(15, 10.8), to(RAD + 9, 5), Math.max(0, y - land));
+    },
     toneMapping: THREE.NeutralToneMapping,
     exposure: look.exposure,
     fog,
@@ -1658,7 +1702,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       dt = Math.min(dt, 0.1);
       if (beam) beam.rotation.y = t * 0.5;
       if (cam && t > 31) { // el primer cuadro las necesita: ahí se calculan las sombras
-        const { x, y, z } = cam.position, near = Math.hypot(Math.max(0, Math.hypot(x, z) - RAD), y) < CLOSE;
+        const { x, y, z } = cam.position, near = Math.hypot(Math.max(0, Math.hypot(x, z) - RAD), y) < CLOSE + (fine.near ? 1.5 : 0); // con margen, para que no vaya y venga justo en el límite
         if (near !== fine.near) {
           for (const o of fine.list) o.visible = near;
           for (const o of plainTrees.children) o.visible = !near;

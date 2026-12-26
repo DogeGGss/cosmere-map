@@ -226,7 +226,7 @@ export function toolkit(THREE) {
       };
       const m = place(x, y, z, ry);
       this.add(frame, new THREE.ExtrudeGeometry(shape(w / 2 + border, h + border), { depth: 0.14, bevelEnabled: false, curveSegments: 6 }), m);
-      this.add(fill, new THREE.ShapeGeometry(shape(w / 2, h), 6).translate(0, 0.02, 0.15), m);
+      this.add(fill, new THREE.ShapeGeometry(shape(w / 2, h), 6).translate(0, 0.02, 0.17), m); // a tres centímetros del marco: más pegado, titila de lejos
       if (mullion) this.add('bronce', new THREE.BoxGeometry(Math.max(0.05, w * 0.08), h - 0.05, 0.05).translate(0, h / 2, 0.16), m);
       return this;
     }

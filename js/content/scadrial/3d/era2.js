@@ -205,7 +205,7 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     p.along('claro', [[out + 0.5, 0], [0, 0], [0, 0.01], [out + 0.5, 0.01]], -w / 2 - 0.7, w / 2 + 0.7, 0, y + h + 1, z);
     const s = new THREE.Shape([[-w / 2 - 0.8, 0], [w / 2 + 0.8, 0], [0, w * 0.2]].map(([a, b]) => new THREE.Vector2(a, b)));
     p.add('claro', new THREE.ExtrudeGeometry(s, { depth: out + 0.4, bevelEnabled: false }), place(0, y + h + 1, z));
-    return p.stairs(w * 0.8, y, y * 1.8, 5, 0, 0, z + out + 0.2, 0, { sides: false });
+    return p.stairs(w * 0.8, y, y * 1.8, 5, 0, 0, z + out + 0.3, 0, { sides: false });
   }
 
   /* ---------- los rascacielos ---------- */
@@ -350,7 +350,7 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     const wing = (w, d, x, z, ry) => {
       const m = new Pieza().box('ladrillo', w, 9, d).box('claro', w + 0.4, 0.5, d + 0.4, 0, 9);
       gable(m, w, d, 9.4, 4.6, { wallMat: 'ladrillo' });
-      for (let i = 0; i <= w / 6; i++) for (const k of [-1, 1]) m.box('claro', 0.7, 10.4, 0.7, (i - w / 12) * 6, 0, k * (d / 2 + 0.2));
+      for (let i = 0; i <= w / 6; i++) for (const k of [-1, 1]) m.box('claro', 0.7, 8.6, 0.7, (i - w / 12) * 6, 0, k * (d / 2 + 0.2));
       p.use(m, x, 0.3, z, ry);
     };
     wing(30, 7, 0, -11, 0);
@@ -359,7 +359,7 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     // la torre del reloj, en la entrada
     const T = 8, H = 27;
     p.box('ladrillo', T, H, T, 0, 0.3, 12);
-    for (const y of [10, 18.5, H - 0.5]) p.box('claro', T + 0.8, 0.8, T + 0.8, 0, y, 12);
+    for (const y of [10, 18.5, H - 0.4]) p.box('claro', T + 0.8, 0.8, T + 0.8, 0, y, 12);
     for (let i = 0; i < 4; i++) {
       const a = (i * Math.PI) / 2;
       p.add('reloj', new THREE.CircleGeometry(2.5, 20), place(Math.sin(a) * (T / 2 + 0.1), 22.8, 12 + Math.cos(a) * (T / 2 + 0.1), a), { own: true });
@@ -380,7 +380,7 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
       p.box('claro', 0.6, 1.8, 32, k * 17, 0, 1).box('claro', 14, 1.8, 0.6, k * 10, 0, 17);
       p.box('claro', 1.5, 4, 1.5, k * 3, 0, 17).add('luz', new THREE.IcosahedronGeometry(0.6, 0), place(k * 3, 4.6, 17));
     }
-    p.box('claro', 34, 1.8, 0.6, 0, 0, -15).box('losa', 4, 0.15, 14, 0, 0.25, 10);
+    p.box('claro', 34, 1.8, 0.6, 0, 0, -15).box('losa', 4, 0.12, 14, 0, 0.25, 10);
     p.prism('losa', ngon(4.6, 20), 0.25, 0.16, 0, 9).prism('claro', ngon(1.7, 12), 0.4, 0.9, 0, 9);
     const mat = style ? 'ladrillo' : 'caliza';
     p.box(mat, 18, 12, 9, 0, 0, -5).box('claro', 18.5, 0.6, 9.5, 0, 6, -5);
@@ -493,7 +493,7 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
         cone(p, 'cobre', k * T, H + 0.9, z * (w / 2 + 0.4), 1.7, 3.6);
         p.beam('hierro', [k * T, H, z * (w / 2 + 0.4)], [(k * len) / 2 + k * 2, Y + 0.6, z * (w / 2)], 0.24);
       }
-      p.box('liso', 3, 3, w, k * T, H - 4).box('claro', 3.4, 0.6, w, k * T, H - 1);
+      p.box('liso', 3, 3, w, k * T, H - 4).box('claro', 3.56, 0.6, w, k * T, H - 1);
     }
     for (const z of [-1, 1]) {
       const at = (u) => [u * T, Y + 1.6 + (H - Y - 1.6) * u * u, z * (w / 2 + 0.3)];

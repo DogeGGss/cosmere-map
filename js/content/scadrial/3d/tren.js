@@ -168,7 +168,7 @@ export function railway(THREE, { Pieza, place, mats, lam, lantern, bench }) {
       for (const x of [1.5, 3.1, 4.7]) p.beam('dorado', [x, 2.7, z * 0.98], [x, 2.86, z * 1.06], 0.03);
       p.beam('hierro', [1.2, 1.78, z * 1.02], [5, 1.62, z * 1.05], 0.06);
       // pasarela, cilindro y su vástago
-      p.box('carmin', 6.6, 0.12, 0.5, 2.85, 1.62, z * 1.06).box('hierro', 6.6, 0.07, 0.56, 2.85, 1.73, z * 1.06);
+      p.box('carmin', 6.6, 0.12, 0.5, 2.85, 1.62, z * 1.06).box('hierro', 6.66, 0.07, 0.56, 2.85, 1.73, z * 1.06);
       p.add('pintura', new THREE.CylinderGeometry(0.4, 0.4, 1.15, 12).rotateZ(Math.PI / 2), place(5.15, 0.86, z * 1.08));
       for (const x of [4.54, 5.76]) p.add('dorado', new THREE.CylinderGeometry(0.42, 0.42, 0.07, 12).rotateZ(Math.PI / 2), place(x, 0.86, z * 1.08));
       p.beam('riel', [3.5, 0.86, z * 1.16], [4.55, 0.86, z * 1.16], 0.055);
@@ -178,7 +178,7 @@ export function railway(THREE, { Pieza, place, mats, lam, lantern, bench }) {
       for (const x of WHEELS.at) p.add('pintura', new THREE.TorusGeometry(0.88, 0.07, 3, 10, Math.PI).scale(1, 1, 2.6), place(x, 0.78, z * 1.06));
     }
     // farol, faroles chicos y rastrillo
-    p.box('carbon', 0.42, 0.5, 0.52, 5.72, 3.42).add('dorado', new THREE.CylinderGeometry(0.27, 0.27, 0.1, 12).rotateZ(Math.PI / 2), place(5.96, 3.68, 0)).add('luz', new THREE.CircleGeometry(0.22, 12).rotateY(Math.PI / 2), place(6.02, 3.68, 0));
+    p.box('carbon', 0.42, 0.5, 0.52, 5.72, 3.42).add('dorado', new THREE.CylinderGeometry(0.27, 0.27, 0.1, 12).rotateZ(Math.PI / 2), place(5.96, 3.68, 0)).add('luz', new THREE.CircleGeometry(0.22, 12).rotateY(Math.PI / 2), place(6.035, 3.68, 0));
     buffers(p, 6.4);
     for (const z of [-0.85, 0.85]) p.box('luz', 0.12, 0.2, 0.2, 6.2, 1.2, z);
     for (let i = -4; i <= 4; i++) p.beam('carmin', [6.2, 0.74, i * 0.24], [6.2 + 0.62 - Math.abs(i) * 0.07, 0.1, i * 0.27], 0.05);
@@ -190,7 +190,7 @@ export function railway(THREE, { Pieza, place, mats, lam, lantern, bench }) {
       for (const x of [-0.6, -2.4]) p.box('dorado', 0.05, 1.2, 0.05, x, 1.08, z * 1.045);
       p.box('hierro', 0.5, 0.07, 0.34, -2.3, 0.36, z * 0.98).beam('dorado', [-2.62, 0.8, z], [-2.62, 2.2, z], 0.03);
     }
-    for (const z of [-0.7, 0.7]) p.add('luz', new THREE.CircleGeometry(0.3, 12).rotateY(Math.PI / 2), place(-0.43, 2.95, z));
+    for (const z of [-0.7, 0.7]) p.add('luz', new THREE.CircleGeometry(0.3, 12).rotateY(Math.PI / 2), place(-0.415, 2.95, z));
     p.box('luz', 0.1, 0.4, 0.7, -0.62, 1.5);
     const vault = Array.from({ length: 9 }, (_, i) => [Math.cos((i / 8) * Math.PI) * 1.5, Math.sin((i / 8) * Math.PI) * 0.5]);
     p.along('techo', [...vault, ...vault.map(([a, b]) => [a * 1.03, b + 0.1]).reverse()], -1.35, 1.35, -1.55, 3.5).box('techo', 0.9, 0.12, 0.8, -1.5, 4.05);
@@ -250,8 +250,8 @@ export function railway(THREE, { Pieza, place, mats, lam, lantern, bench }) {
     bogie(p, 3.4);
     for (const z of [-0.8, 0.8]) p.beam('hierro', [-2.1, 0.72, z], [-1, 0.36, z], 0.05).beam('hierro', [-1, 0.36, z], [1, 0.36, z], 0.05).beam('hierro', [1, 0.36, z], [2.1, 0.72, z], 0.05);
     p.box('hierro', 1.5, 0.4, 0.7, 0, 0.34, 0.5);
-    p.box('pintura', L, 1.05, 2.6, 0, 0.96).box('blanco2', L, 1.12, 2.54, 0, 2.0).box('pintura', L, 0.2, 2.6, 0, 3.02);
-    for (const [y, h] of [[1.1, 0.04], [1.96, 0.06], [3.0, 0.04]]) p.box('dorado', L + 0.02, h, 2.63, 0, y);
+    p.box('pintura', L, 1.05, 2.6, 0, 0.96).box('blanco2', L - 0.06, 1.12, 2.54, 0, 2.0).box('pintura', L, 0.2, 2.6, 0, 3.02);
+    for (const [y, h] of [[1.1, 0.04], [1.96, 0.06], [3.0, 0.04]]) p.box('dorado', L + 0.06, h, 2.66, 0, y);
     const from = kind === 'correo' ? 4 : 0, n = 8;
     for (const z of [-1, 1]) {
       for (let i = from; i < n; i++) {
@@ -259,8 +259,8 @@ export function railway(THREE, { Pieza, place, mats, lam, lantern, bench }) {
         p.box('pintura', 0.84, 0.94, 0.06, x, 2.05, z * 1.265).box('luz', 0.68, 0.74, 0.05, x, 2.14, z * 1.285).box('pintura', 0.68, 0.05, 0.07, x, 2.62, z * 1.29);
       }
       if (from) {
-        p.box('bulto', 1.7, 1.9, 0.08, -2.5, 1.02, z * 1.3).box('dorado', 2.1, 0.07, 0.08, -2.5, 2.96, z * 1.33);
-        for (const x of [-2.92, -2.08]) p.box('luz', 0.4, 0.3, 0.1, x, 2.35, z * 1.31);
+        p.box('bulto', 1.7, 1.9, 0.12, -2.5, 1.02, z * 1.3).box('dorado', 2.1, 0.07, 0.08, -2.5, 2.96, z * 1.35);
+        for (const x of [-2.92, -2.08]) p.box('luz', 0.4, 0.3, 0.1, x, 2.35, z * 1.34);
       }
       for (const x of [-1, 1]) { // plataformas de las puntas, con baranda y estribos
         for (const u of [4.95, 5.42]) p.box('hierro', 0.06, 2.3, 0.06, x * u, 0.9, z * 1.18);
@@ -304,8 +304,8 @@ export function railway(THREE, { Pieza, place, mats, lam, lantern, bench }) {
     const L = kind === 'cola' ? 5.2 : 7.1;
     p.box('pintura', L, 2.05, 2.4, 0, 1);
     for (const z of [-1, 1]) {
-      for (let i = 0; i <= 6; i++) p.box('hierro', 0.09, 2.05, 0.05, (i / 6 - 0.5) * (L - 0.1), 1, z * 1.215);
-      if (kind === 'cola') for (const x of [-1.3, 1.3]) p.box('luz', 0.7, 0.6, 0.05, x, 1.95, z * 1.22);
+      for (let i = 0; i <= 6; i++) p.box('hierro', 0.09, 2.05, 0.05, (i / 6 - 0.5) * (L - 0.16), 1, z * 1.215);
+      if (kind === 'cola') for (const x of [-1.3, 1.3]) p.box('luz', 0.7, 0.6, 0.05, x, 1.95, z * 1.24);
       else p.box('bulto', 1.7, 1.9, 0.1, 0, 1.05, z * 1.23).box('hierro', 3.4, 0.08, 0.1, 0.8, 2.98, z * 1.25);
     }
     p.along('techo', [[1.34, 0], [0.8, 0.28], [0, 0.38], [-0.8, 0.28], [-1.34, 0], [-1.34, -0.08], [1.34, -0.08]], -L / 2 - 0.15, L / 2 + 0.15, 0, 3.08);
@@ -332,7 +332,7 @@ export function railway(THREE, { Pieza, place, mats, lam, lantern, bench }) {
     for (let i = 0; i < 11; i++) p.box('hierro', 0.34, 0.04, 0.04, 0, 1.4 + i * 0.5, -0.2);
     return p.box('hierro', 1, 0.08, 0.7, 0, 5.4, -0.3).box('luz', 0.22, 0.22, 0.24, -0.26, 6.05, 0);
   }
-  const arm = () => new Pieza().box('carmin', 1.7, 0.32, 0.07, 1, -0.16).box('blanco2', 0.22, 0.33, 0.08, 1.45, -0.165).add('hierro', new THREE.CylinderGeometry(0.16, 0.16, 0.14, 8).rotateX(Math.PI / 2));
+  const arm = () => new Pieza().box('carmin', 1.7, 0.32, 0.07, 1, -0.16).box('blanco2', 0.22, 0.37, 0.11, 1.45, -0.185).add('hierro', new THREE.CylinderGeometry(0.16, 0.16, 0.14, 8).rotateX(Math.PI / 2));
   /** Pie de una barrera de paso a nivel; el brazo (`gate`) gira a 1,1 m de alto. */
   function gatePost() {
     const p = new Pieza().box('claro', 0.8, 0.3, 0.8).box('blanco2', 0.4, 1.3, 0.4, 0, 0.2).box('carmin', 0.44, 0.25, 0.44, 0, 0.9);
@@ -404,10 +404,10 @@ export function railway(THREE, { Pieza, place, mats, lam, lantern, bench }) {
     }
     for (const k of [-1, 1]) {
       m.along('nave', [[0, 3.95], [k * 2.6, 4.5], [k * 2.6, 4.53], [0, 3.98]], -len / 2, len / 2, 0, PY);
-      m.box('celosia', len, 0.34, 0.09, 0, PY + 4.25, k * 2.6);
+      m.box('celosia', len + 0.08, 0.34, 0.09, 0, PY + 4.25, k * 2.6);
       for (let i = 0; i < len / 0.7; i++) m.box('blanco2', 0.3, 0.2, 0.06, -len / 2 + 0.35 + i * 0.7, PY + 4.08, k * 2.6);
     }
-    m.box('celosia', len, 0.24, 0.3, 0, PY + 3.8);
+    m.box('celosia', len - 0.1, 0.24, 0.3, 0, PY + 3.8);
     return p.use(m, x, 0, (z0 + z1) / 2, Math.PI / 2);
   };
   /**
@@ -432,10 +432,10 @@ export function railway(THREE, { Pieza, place, mats, lam, lantern, bench }) {
         globe(d, k * 4.1, z);
         lights.push([k * 4.1, PY + 3.45, z]);
         if (r() < 0.75 && z > FAR + 8) d.use(bench(), k * 4.1, PY, z - 3, k * Math.PI / 2);
-        if (r() < 0.5) trolley(d, k * (4.1 + (r() - 0.5) * 1.6), z - 1.6, r);
+        if (r() < 0.5 && z - 6.8 > FAR) trolley(d, k * (4.1 + (r() - 0.5) * 1.6), z - 5.4, r); // pasando el banco
       }
       // un cartel, sin letras, y el reloj de andén
-      d.box('celosia', 0.1, 1.9, 0.1, k * 4.1, PY, -17).box('blanco2', 0.12, 0.7, 3, k * 4.1, PY + 1.6, -17).box('celosia', 0.16, 0.1, 3.1, k * 4.1, PY + 2.3, -17);
+      d.box('celosia', 0.1, 1.9, 0.1, k * 4.1, PY, -17).box('blanco2', 0.16, 0.7, 3, k * 4.1, PY + 1.6, -17).box('celosia', 0.22, 0.1, 3.1, k * 4.1, PY + 2.3, -17);
       for (const s of [0, Math.PI]) d.add('reloj', new THREE.CircleGeometry(0.62, 16), place(k * 4.1, PY + 4.1, 2 + (s ? -0.13 : 0.13), s), { own: true });
       d.add('celosia', new THREE.CylinderGeometry(0.72, 0.72, 0.22, 16).rotateX(Math.PI / 2), place(k * 4.1, PY + 4.1, 2)).box('celosia', 0.12, 3.6, 0.12, k * 4.1, PY, 2);
       const n = LITE ? 9 : 20;
@@ -466,9 +466,9 @@ export function railway(THREE, { Pieza, place, mats, lam, lantern, bench }) {
     }
     for (const a of [0.18, 0.34, 0.66, 0.82]) hall.beam('celosia', [-half, Math.sin(a * Math.PI) * (RISE + 0.12), Math.cos(a * Math.PI) * (HW + 0.12)], [half, Math.sin(a * Math.PI) * (RISE + 0.12), Math.cos(a * Math.PI) * (HW + 0.12)], 0.09);
     // el linternón que deja salir el humo
-    for (const k of [-1, 1]) hall.box('cristal', half * 2 - 2, 1.3, 0.1, 0, RISE - 0.15, k * 1.9).box('celosia', half * 2 - 1.8, 0.16, 0.2, 0, RISE + 1.1, k * 1.95);
+    for (const k of [-1, 1]) hall.box('cristal', half * 2 - 2.1, 1.3, 0.1, 0, RISE - 0.15, k * 1.9).box('celosia', half * 2 - 1.8, 0.16, 0.2, 0, RISE + 1.1, k * 1.95);
     hall.along('techo', [[2.3, 0], [0, 0.95], [-2.3, 0], [-2.3, 0.14], [0, 1.1], [2.3, 0.14]], -half + 0.8, half - 0.8, 0, RISE + 1.15);
-    for (const e of [-1, 1]) hall.along('celosia', [[1.95, 0], [0, 0.95], [-1.95, 0], [-1.95, -1.4], [1.95, -1.4]], e * (half - 1.05) - 0.05, e * (half - 1.05) + 0.05, 0, RISE + 1.15);
+    for (const e of [-1, 1]) hall.along('celosia', [[1.92, 0], [0, 0.95], [-1.92, 0], [-1.92, -1.4], [1.92, -1.4]], e * (half - 1.05) - 0.05, e * (half - 1.05) + 0.05, 0, RISE + 1.15);
     p.use(hall, 0, Y1, mid, Math.PI / 2);
     // el abanico de vidrio que cierra la boca, por encima de los trenes
     const fan = curve(-0.1), low = 0.9, inner = fan.filter(([, y]) => y > low);
@@ -503,7 +503,7 @@ export function railway(THREE, { Pieza, place, mats, lam, lantern, bench }) {
     hole.lineTo(W, 1.2);
     face.holes.push(hole);
     p.add('liso', new THREE.ExtrudeGeometry(face, { depth: 0.9, bevelEnabled: false, curveSegments: 14 }), place(0, 0, F - 0.1));
-    p.box('claro', 16.1, 1.2, 0.3, 0, 0, F + 0.75);
+    p.box('claro', 16.1, 1.23, 0.3, 0, 0, F + 0.75);
     for (let i = 0; i < 18; i++) { // la cornisa curva de arriba
       const q = (j) => [Math.cos((j / 18) * Math.PI) * 8, 12.6 + Math.sin((j / 18) * Math.PI) * 5.9], [a, b] = [q(i), q(i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
       p.add('claro', new THREE.BoxGeometry(l * 1.06, 0.6, 1.5), new THREE.Matrix4().makeRotationZ(Math.atan2(b[1] - a[1], b[0] - a[0])).setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, F + 0.45));
@@ -529,7 +529,7 @@ export function railway(THREE, { Pieza, place, mats, lam, lantern, bench }) {
     }
     // cornisa, reloj y remate
     p.box('piedra', 16.6, 0.5, 1.5, 0, 0, F + 0.3);
-    for (const k of [-1, 1]) p.box('piedra', 1.1, 12.8, 0.5, k * 7.2, 0, F + 0.95).box('claro', 1.6, 0.6, 1, k * 7.2, 12.4, F + 0.9).lathe('claro', [[0.5, 0], [0.62, 0.3], [0.3, 0.6], [0.62, 1.2], [0.5, 1.7], [0, 2.1]], k * 7.2, 13, F + 0.7, 10);
+    for (const k of [-1, 1]) p.box('piedra', 1.1, 12.8, 0.5, k * 7.2, 0, F + 0.95).box('claro', 1.72, 0.6, 1, k * 7.2, 12.4, F + 0.9).lathe('claro', [[0.5, 0], [0.62, 0.3], [0.3, 0.6], [0.62, 1.2], [0.5, 1.7], [0, 2.1]], k * 7.2, 13, F + 0.7, 10);
     p.add('claro', new THREE.CylinderGeometry(1.45, 1.45, 0.5, 24).rotateX(Math.PI / 2), place(0, 16.3, F + 0.9)).add('reloj', new THREE.CircleGeometry(1.2, 24), place(0, 16.3, F + 1.17), { own: true });
     p.box('claro', 3.4, 0.9, 1.3, 0, 18.1, F + 0.4).lathe('bronce', [[0.5, 0], [0.7, 0.5], [0.35, 1.1], [0.5, 1.6], [0.16, 2.2], [0.1, 3], [0, 3.6]], 0, 18.9, F + 0.4, 10);
     // la marquesina de vidrio y la escalinata
@@ -579,11 +579,11 @@ export function railway(THREE, { Pieza, place, mats, lam, lantern, bench }) {
     p.use(m, 0, 0, 4, Math.PI / 2);
     for (const k of [-1, 1]) p.stairs(3.4, PY, 3, 6, (k * L) / 2, 0, 4, (k * Math.PI) / 2, { sides: false });
     // el edificio, con el alero volado sobre el andén
-    p.box('liso', 12, PY + 3.4, 4.4, 0, 0, 8.4).box('claro', 12.3, 0.3, 4.7, 0, PY + 1, 8.4).box('claro', 12.4, 0.4, 4.8, 0, PY - 0.2, 8.4);
+    p.box('liso', 12, PY + 3.4, 4.4, 0, 0, 8.4).box('claro', 12.2, 0.3, 4.58, 0, PY + 1, 8.4).box('claro', 12.4, 0.4, 4.8, 0, PY - 0.2, 8.4);
     for (const [x, door] of [[-4.4, 0], [-1.6, 1], [1.6, 1], [4.4, 0]]) for (const k of [-1, 1]) p.arch(x, PY + (door ? 0 : 0.9), 8.4 + k * 2.2, k > 0 ? 0 : Math.PI, 1.3, door ? 2.6 : 1.7, { fill: door ? 'madera' : 'vidriera', border: 0.22, mullion: !door });
     p.loft('teja', oct(14, 6.4), PY + 3.4, oct(8, 0.3), PY + 6, 0, 8.4);
     for (const x of [-3, 3.4]) p.box('liso', 0.8, 2.4, 0.8, x, PY + 4.6, 8.6).box('claro', 1.05, 0.22, 1.05, x, PY + 7, 8.6);
-    p.along('techo', [[-2.4, 3.2], [2.2, 4], [2.2, 4.12], [-2.4, 3.32]], -7, 7, 0, PY, 4.2).box('celosia', 14, 0.3, 0.1, 0, PY + 3.05, 1.8);
+    p.along('techo', [[-2.4, 3.2], [2.2, 4], [2.2, 4.12], [-2.4, 3.32]], -7, 7, 0, PY, 4.2).box('celosia', 14.1, 0.3, 0.12, 0, PY + 3.05, 1.8);
     for (let i = 0; i < 20; i++) p.box('blanco2', 0.3, 0.2, 0.06, -6.65 + i * 0.7, PY + 2.9, 1.8);
     for (let i = 0; i < 4; i++) p.lathe('celosia', [[0.2, 0], [0.12, 0.5], [0.1, 3.2]], -6 + i * 4, PY, 2.6, 7);
     for (const k of [-1, 1]) {
@@ -591,7 +591,7 @@ export function railway(THREE, { Pieza, place, mats, lam, lantern, bench }) {
       for (const y of [0.45, 0.85]) p.box('blanco2', 9, 0.1, 0.06, k * 12.4, PY + y, 5.9);
       globe(d, k * 10, 4.8);
       lights.push([k * 10, PY + 3.45, 4.8]);
-      d.box('celosia', 0.1, 2.2, 0.1, k * 13.8, PY, 5.3).box('celosia', 0.1, 2.2, 0.1, k * 11.4, PY, 5.3).box('blanco2', 2.6, 0.6, 0.1, k * 12.6, PY + 1.5, 5.3);
+      d.box('celosia', 0.1, 2.2, 0.1, k * 13.8, PY, 5.3).box('celosia', 0.1, 2.2, 0.1, k * 11.4, PY, 5.3).box('blanco2', 2.62, 0.6, 0.16, k * 12.6, PY + 1.5, 5.3);
       d.use(bench(), k * 8.4, PY, 5.2, Math.PI);
     }
     trolley(d, 6.4, 3.4, r);

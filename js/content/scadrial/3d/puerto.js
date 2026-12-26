@@ -156,14 +156,14 @@ export function port(THREE, { Pieza, place, mats, lam, glow }) {
   const funnel = (p, x, y, h, r, tone = 'rojo') => {
     const tube = (m, y0, l, q) => p.add(m, new THREE.CylinderGeometry(q, q, l, N, 1, true).scale(1.25, 1, 1).translate(0, l / 2, 0), new THREE.Matrix4().makeRotationZ(0.07).setPosition(x - y0 * 0.07, y + y0, 0));
     tube(tone, 0, h * 0.8, r);
-    tube('blanco', h * 0.52, h * 0.12, r * 1.02);
-    tube('goma', h * 0.8, h * 0.2, r * 1.03);
+    tube('blanco', h * 0.52, h * 0.12, r * 1.04);
+    tube('goma', h * 0.8, h * 0.2, r * 1.06);
     return p.add('goma', new THREE.CircleGeometry(r * 1.2, 8).rotateX(-Math.PI / 2), place(x - h * 0.07, y + h * 0.97, 0));
   };
   const lifeboat = (p, x, y, z) => {
     const plan = (k) => [[1.7, 0], [0.8, 0.5 * k], [-0.8, 0.5 * k], [-1.6, 0], [-0.8, -0.5 * k], [0.8, -0.5 * k]];
     p.loft('blanco', plan(0.4).map(([a, b]) => [a * 0.8, b]), y, plan(1), y + 0.65, x, z, { capMat: 'lona' });
-    for (const a of [-1.1, 1.1]) p.box('hierro', 0.1, 1.5, 0.1, x + a, y - 0.4, z * 0.86);
+    for (const a of [-1.1, 1.1]) p.box('hierro', 0.1, 1.5, 0.1, x + a, y - 0.4, z * 0.9);
   };
   /** Un piso de camarotes con su cubierta saliente. */
   const storey = (p, k, x, w, d, over = 0.5) => p.box('camarote', w, 2.6, d, x, 3.4 + k * 2.6).box('blanco', w + over * 2, 0.16, d + over * 2, x, 3.4 + (k + 1) * 2.6);
@@ -208,7 +208,7 @@ export function port(THREE, { Pieza, place, mats, lam, glow }) {
     storey(p, 0, -1.5, 23, 6);
     storey(p, 1, -1, 18, 5);
     p.box('camarote', 4, 2.6, 5.4, 6.4, 8.6).box('blanco', 5, 0.18, 7.4, 6.2, 11.2); // el puente de mando
-    deckRail(p, -10.4, 8.4, 8.75, 2.95);
+    deckRail(p, -10.4, 8.3, 8.75, 2.95);
     deckRail(p, -13.4, 10.4, 6.15, 3.4);
     for (const x of [-5.5, -0.5]) funnel(p, x, 8.7, 6.8, 1.05);
     for (const x of [-8, -3, 2]) for (const k of [-1, 1]) lifeboat(p, x, 9.1, k * 2.7);

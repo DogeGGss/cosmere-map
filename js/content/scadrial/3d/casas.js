@@ -8,7 +8,7 @@ export function houses(THREE, { Pieza, place, tube, cone, cornice, mansard, gabl
     adosada: [6, () => {
       const p = new Pieza().box('ladrillo', 6, 9, 9);
       p.skin('caliza', [[-0.2, 4.4], [-0.75, 5.7], [-2.25, 5.7], [-2.8, 4.4]], 0, 6, 0, 0, { thin: 0.5 });
-      p.box('claro', 3, 0.35, 1.7, -1.5, 6, 4.9).railing([-2.8, 5.65], [-0.2, 5.65], 6.35, 0.8);
+      p.box('claro', 3, 0.35, 1.24, -1.5, 6, 5.13).railing([-2.8, 5.65], [-0.2, 5.65], 6.35, 0.8);
       p.door(1.5, 0.7, 4.5, 1.2, 2.4).stairs(1.5, 0.7, 1.2, 3, 1.5, 0, 4.6, 0, { sides: false });
       cornice(p, 6, 9, 9);
       mansard(p, 6, 9, 9.7, 3, { wall: 'ladrillo' });
@@ -38,7 +38,7 @@ export function houses(THREE, { Pieza, place, tube, cone, cornice, mansard, gabl
       const p = new Pieza().box('ladrillo', 12, 15, 9).door(-4.5, 0, 4.5, 1.4, 2.5);
       for (let k = 1; k < 5; k++) {
         const y = k * 3 + 0.2;
-        p.box('hierro', 4.6, 0.12, 1.1, 1.5, y, 5).railing([-0.8, 5.5], [3.8, 5.5], y + 0.1).railing([-0.8, 4.5], [-0.8, 5.5], y + 0.1);
+        p.box('hierro', 4.6, 0.12, 1.1, 1.5, y, 5).railing([-0.8, 5.5], [3.8, 5.5], y + 0.1).railing([-0.76, 4.5], [-0.76, 5.5], y + 0.1);
         p.beam('hierro', [k % 2 ? 0 : 3, y, 5.1], [k % 2 ? 3 : 0, y - 3 + (k === 1 ? 1 : 0), 5.1], 0.11);
       }
       cornice(p, 12, 9, 15, 0.9, 0.7);

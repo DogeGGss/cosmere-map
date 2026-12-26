@@ -192,7 +192,7 @@ export function street(THREE, { Pieza, place, mats, lam, hull }) {
     // capó, radiador y faros
     slab(p, 'pintura', [[0.62, 0.55], [1.85, 0.55], [1.85, 1.12], [1.7, 1.2], [0.62, 1.3]], 0.96);
     p.box('dorado', 0.09, 0.66, 0.84, 1.89, 0.55).box('goma', 0.05, 0.52, 0.68, 1.93, 0.61);
-    for (const z of [-0.46, 0.46]) p.add('dorado', new THREE.CylinderGeometry(0.16, 0.09, 0.2, 8).rotateZ(-Math.PI / 2), place(1.98, 1.02, z)).add('luz', new THREE.CircleGeometry(0.13, 8).rotateY(Math.PI / 2), place(2.09, 1.02, z));
+    for (const z of [-0.46, 0.46]) p.add('dorado', new THREE.CylinderGeometry(0.16, 0.09, 0.2, 8).rotateZ(-Math.PI / 2), place(1.98, 1.02, z)).add('luz', new THREE.CircleGeometry(0.13, 8).rotateY(Math.PI / 2), place(2.105, 1.02, z));
     p.box('dorado', 0.07, 0.1, 1.75, 2.16, 0.5).box('dorado', 0.07, 0.1, 1.75, -2.16, 0.5);
     // guardabarros curvos y estribo
     for (const z of [-0.8, 0.8]) for (const x of [-1.32, 1.35]) {
@@ -202,7 +202,7 @@ export function street(THREE, { Pieza, place, mats, lam, hull }) {
     for (const z of [-0.82, 0.82]) p.box('goma', 1.7, 0.06, 0.3, 0, 0.4, z);
     if (kind === 'reparto') {
       slab(p, 'pintura', [[-2.05, 0.55], [0.62, 0.55], [0.62, 1.3], [0.45, 2.15], [-2.05, 2.15]], 1.5);
-      p.box('crema', 2.7, 0.09, 1.62, -0.78, 2.15).box('vidrioauto', 0.6, 0.55, 1.52, 0.12, 1.4).box('crema', 1.5, 0.5, 1.53, -1.15, 1.25);
+      p.box('crema', 2.7, 0.09, 1.62, -0.78, 2.15).box('vidrioauto', 0.6, 0.55, 1.54, 0.12, 1.4).box('crema', 1.5, 0.5, 1.55, -1.15, 1.25);
       return slab(p, 'vidrioauto', [[0.6, 1.36], [0.64, 1.36], [0.49, 2.05], [0.45, 2.05]], 1.2);
     }
     slab(p, 'pintura', [[-1.95, 0.6], [0.62, 0.55], [0.62, 1.28], [-1.5, 1.28], [-1.98, 1.05]], 1.36);

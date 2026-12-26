@@ -355,12 +355,26 @@ export class Scene3D {
         this.scene.fog.near = this.fog.near + back;
         this.scene.fog.far = this.fog.far + back;
       }
+      this.reach();
       this.model.update?.(dt, this.camera);
       for (const [copy, m] of this.twins) copy.emissiveIntensity = m.emissiveIntensity; // lo que titila, titila en todas
       this.renderer.render(this.scene, this.camera);
       this.placeLabels(this.frame++);
     };
     loop();
+  }
+
+  /**
+   * Corre el plano cercano hasta la mitad de lo que hay libre delante de la
+   * cámara. Cuanto más lejos arranca, mejor distingue la placa de video dos
+   * cosas que casi se tocan: si no alcanza, de lejos titilan.
+   */
+  reach() {
+    if (!this.model.clearance) return;
+    const c = this.camera, near = THREE.MathUtils.clamp(this.model.clearance(c.position) * 0.5, 0.5, 12);
+    if (Math.abs(near - c.near) < c.near * 0.08) return;
+    c.near = near;
+    c.updateProjectionMatrix();
   }
 
   /** Mide cuánto tarda cada cuadro y, si va lento, baja la calidad (dos escalones). */

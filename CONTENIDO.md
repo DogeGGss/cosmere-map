@@ -219,6 +219,11 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   vetas y nieve, sin estirarse en las paredes verticales. `skyDome` (en
   `js/views/scene3d.js`) es un cielo que en el horizonte tiene el color de la
   niebla. `stillShadows: true` en un modelo calcula las sombras una sola vez.
+- Para que nada titile al mover la cámara: dos caras en el mismo plano tienen que
+  estar separadas al menos dos centímetros o no superponerse, y un piso pintado
+  no puede tener triángulos de cientos de metros (`quilt`, en `elendel.js`, los
+  parte). `clearance(cámara)` en un modelo dice cuánto aire hay hasta lo más
+  cercano: con eso la vista afina la precisión de la profundidad.
 - `js/content/roshar/urithiru-plano.js` son las medidas de Urithiru: las usan
   el plano y el modelo 3D. Si se cambian, hay que volver a pintar el relieve.
 - `js/content/roshar/llanuras-plano.js` es el plano de las Llanuras Quebradas:

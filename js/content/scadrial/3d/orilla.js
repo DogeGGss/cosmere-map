@@ -16,7 +16,7 @@ function pieces(THREE, { Pieza, mats, lam }) {
   mats.lonaverde = lam({ color: '#4f8468', side: THREE.DoubleSide });
   const N = LITE ? 5 : 7, CLOTHS = ['lonaroja', 'lonaverde', 'lona'];
   const barrel = (p, x, z, y = 0, s = 1) => p.lathe('tronco', [[0.27, 0], [0.36, 0.45], [0.27, 0.9], [0, 0.9]].map(([a, b]) => [a * s, b * s]), x, y, z, N).lathe('hierro', [[0.345 * s, 0.24 * s], [0.355 * s, 0.32 * s]], x, y, z, N).lathe('hierro', [[0.355 * s, 0.58 * s], [0.345 * s, 0.66 * s]], x, y, z, N);
-  const crate = (p, x, z, y, s, ry) => p.box('madera', s, s * 0.86, s, x, y, z, ry).box('tronco', s * 1.04, s * 0.13, s * 1.04, x, y, z, ry).box('tronco', s * 1.04, s * 0.13, s * 1.04, x, y + s * 0.75, z, ry);
+  const crate = (p, x, z, y, s, ry) => p.box('madera', s, s * 0.86, s, x, y, z, ry).box('tronco', s * 1.08, s * 0.13, s * 1.08, x, y, z, ry).box('tronco', s * 1.08, s * 0.13, s * 1.08, x, y + s * 0.75, z, ry);
   const fruit = (p, mat, x, y, z) => { for (let i = 0; i < 4; i++) p.add(mat, new THREE.IcosahedronGeometry(0.17, 0).translate(x + (i % 2 - 0.5) * 0.3, y, z + (i > 1 ? 0.13 : -0.13))); };
   return {
     /** Escalera pegada al muro: baja hacia +x; el agua está del lado de +z. */
@@ -87,13 +87,13 @@ function pieces(THREE, { Pieza, mats, lam }) {
       return crate(p, 1.6, 0.1, 0, 0.75, 0.4);
     },
     /** Buzón y columna de afiches. */
-    column: () => new Pieza().lathe('verdura', [[0.62, 0], [0.62, 0.35], [0.52, 0.4], [0.52, 2.5], [0.68, 2.55], [0.68, 2.75], [0.2, 3.2], [0, 3.6]], 0, 0, 0, N).lathe('lona', [[0.535, 0.7], [0.535, 2.2]], 0, 0, 0, N).box('rojo', 0.42, 0.8, 0.06, 0, 1.1, 0.52),
+    column: () => new Pieza().lathe('verdura', [[0.62, 0], [0.62, 0.35], [0.52, 0.4], [0.52, 2.5], [0.68, 2.55], [0.68, 2.75], [0.2, 3.2], [0, 3.6]], 0, 0, 0, N).lathe('lona', [[0.55, 0.7], [0.55, 2.2]], 0, 0, 0, N).box('rojo', 0.42, 0.8, 0.06, 0, 1.1, 0.52),
     postbox: () => new Pieza().lathe('rojo', [[0.3, 0], [0.3, 0.14], [0.24, 0.18], [0.24, 1.3], [0.32, 1.34], [0.3, 1.5], [0, 1.62]], 0, 0, 0, N).box('goma', 0.26, 0.05, 0.05, 0, 1.14, 0.23),
     /** Tilo en su cantero redondo: sólo el cantero. */
     planter: () => new Pieza().lathe('piedra', [[0.62, 0], [0.62, 0.22], [0.48, 0.22], [0.48, 0.1]], 0, 0, 0, 10).lathe('tronco', [[0.48, 0.12], [0, 0.16]], 0, 0, 0, 10),
     /** Jardín de una casa: césped cercado de ligustro, sendero y canteros. */
     garden(w, d) {
-      const p = new Pieza().box('pasto', w, 0.12, d).box('losa', 1.1, 0.16, d).box('losa', w * 0.6, 0.15, 1);
+      const p = new Pieza().box('pasto', w - 0.12, 0.12, d - 0.12).box('losa', 1.1, 0.18, d - 0.06).box('losa', w * 0.6, 0.15, 1);
       for (const k of [-1, 1]) {
         p.box('ligustro', w * 0.5 - 0.9, 0.95, 0.6, k * (w * 0.25 + 0.4), 0, d / 2 - 0.3).box('ligustro', w * 0.5 - 0.9, 0.95, 0.6, k * (w * 0.25 + 0.4), 0, -d / 2 + 0.3).box('ligustro', 0.6, 0.95, d, k * (w / 2 - 0.3));
         for (const j of [-1, 1]) p.add('ligustro', new THREE.IcosahedronGeometry(0.62, 0).translate(k * 1.35, 0.6, j * (d / 2 - 1.4)));
