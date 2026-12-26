@@ -228,6 +228,8 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   `3d/llanuras-narak.js` es el pueblo de los oyentes y la crisálida,
   `3d/llanuras-abismoide.js` el abismoide, y `3d/llanuras-avios.js` la gente,
   las carpas y las cosas chicas, que comparten una sola lámina de muestras.
+  `3d/llanuras-puentes.js` tiende los puentes y traza los caminos de las
+  cuadrillas sobre la tapa real de cada meseta: si cambia el plano, se acomodan solos.
 - `js/content/scadrial/3d/gotico.js` son las piezas del Imperio Final (casas,
   fortalezas, cantones, muralla, fundiciones y el palacio), que comparten
   Luthadel y Kredik Shaw. También siguen una lámina hecha para el proyecto.

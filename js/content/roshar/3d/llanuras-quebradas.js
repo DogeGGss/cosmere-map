@@ -9,6 +9,7 @@ import { canvasTexture, skyDome, LITE } from '../../../views/scene3d.js';
 import { rng, makeNoise3, fbm } from '../../../art/random.js';
 import { roughen, circlePts } from '../../../art/svg.js';
 import { toolkit, ngon, oct, earth, blocks, flagstones, scaled, rockMaterial } from '../../../art/piezas3d.js';
+import { THICK, aside, ledge, onFaces, crossing, bridges, network, circuit, walker } from './llanuras-puentes.js';
 import { chasmfiend } from './llanuras-abismoide.js';
 import { kitMaterial, people, tentPiece, lean } from './llanuras-avios.js';
 import { settlement, chrysalis } from './llanuras-narak.js';
@@ -105,7 +106,8 @@ function rockBuilder(THREE) {
       const lid = rings[0];
       const faces = THREE.ShapeUtils.triangulateShape(lid.map(([x, , z]) => new THREE.Vector2(x, z)), []);
       for (const [a, b, c] of faces) tri(lid[a], lid[c], lid[b]);
-      return faces.map((f) => f.map((i) => lid[i])); // para sembrar cosas arriba
+      // para sembrar cosas arriba, y el contorno de lo que de verdad se pisa
+      return Object.assign(faces.map((f) => f.map((i) => lid[i])), { lid: lid.map(([x, , z]) => [x, z]) });
     },
     /** Un pilar gastado: cintura angosta y cabeza ancha. */
     pillar(x, z, r, y, seed) {
@@ -398,7 +400,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     const h = (r() - 0.5) * (0.5 + east * 2.2);
     mesas.push({ pts, h, k: p.k, angle: p.angle, x: (p.cx - C.x) * S, z: (p.cy - C.y) * S, faces: stone.mesa(pts, h, { rows: p.k < 8 && Math.abs(p.angle) > 0.95 || p.k < 5 ? DEEP : Math.abs(p.angle) > 0.95 ? DIM : undefined, inset: 0.12 + Math.min(0.34, p.k * 0.05) + east * 0.3, shade: r() * 2 - 1 }), size: Math.abs(area(pts)) });
   }
-  const torreFaces = stone.mesa(torre, torreTop);
+  const torreFaces = stone.mesa(torre, torreTop), torreAt = onFaces(torreFaces, torreTop);
   const narak = turn(roughen(ngon(NARAK_R, 14), { seed: 'narak', depth: 2, amount: 0.12 }));
   const narakFaces = stone.mesa(narak, 0.35);
   // más pilares sueltos, que se van raleando hacia el este
@@ -416,7 +418,8 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   });
   const rough = makeNoise3('crateres');
   const rimPos = [], rimIdx = [];
-  for (const { x, z, a, i } of camps) {
+  for (const camp of camps) {
+    const { x, z, a, i } = camp;
     const N = 56, prof = [[1.62, -0.3], [1.4, 0.35], [1.2, 1.5], [1.04, 2.5], [0.95, 2.4], [0.88, 1.1], [0.8, 0.05]];
     const ring = prof.map(([q, y]) => Array.from({ length: N }, (_, k) => {
       const b = (k / N) * TAU, c = Math.cos(b), s = Math.sin(b);
@@ -426,6 +429,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       const d = q * CAMP.size * (0.93 + v * 0.14) + (w - 0.5) * 0.7;
       return [x + c * d, y <= 0.05 ? y : y * gap * (0.5 + v * 0.75 + w * 0.3), z + s * d];
     }));
+    camp.slope = ring.slice(1).flatMap((low, j) => low.flatMap((p, k) => [[ring[j][k], p, ring[j][(k + 1) % N]], [ring[j][(k + 1) % N], p, low[(k + 1) % N]]]));
     // vértices compartidos: la loma queda lisa, sin caras marcadas
     const v0 = rimPos.length / 3;
     for (const p of ring.flat()) rimPos.push(...p);
@@ -452,6 +456,56 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   const riverGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(rv, 3));
   riverGeo.computeVertexNormals();
   root.add(new THREE.Mesh(riverGeo, mats.agua));
+
+  /* ---- dónde está parado el abismoide: ahí no hay puentes ---- */
+  // una de las grandes del oeste, cerca de los campamentos; el rumbo y el lugar justo son para que le entren todas las patas
+  const lair = mesas.reduce((a, b) => (Math.hypot(b.x + 75.4, b.z + 39) < Math.hypot(a.x + 75.4, a.z + 39) ? b : a));
+
+  /* ---- puentes fijos, del borde hacia adentro ---- */
+  for (const m of mesas) Object.assign(m, ledge(m.faces.lid, m.h));
+  const spans = [], routes = [], trodden = [];
+  if (lookName !== 'oyentes') {
+    // la orilla se pisa entre las lomas de los campamentos, o por sus entradas, que miran a las mesetas
+    const gate = (x, z, side, u0 = -15, u1 = -8) => camps.find((c) => {
+      const dx = x - c.x, dz = z - c.z, u = dx * Math.cos(c.a) + dz * Math.sin(c.a), v = dz * Math.cos(c.a) - dx * Math.sin(c.a);
+      return u > u0 && u < u1 && Math.abs(v) < side;
+    });
+    const open = (x, z, gap = 0) => camps.every((c) => Math.hypot(c.x - x, c.z - z) > CAMP.size * 1.68 + gap);
+    const bank = ledge(EDGE, 0), shore = {
+      ...bank, k: 99, inside: (x, z) => !bank.inside(x, z),
+      hub: (x, z) => {
+        const c = gate(x, z, 1.6);
+        return c ? [c.x - Math.cos(c.a) * 10.5, c.z - Math.sin(c.a) * 10.5] : open(x, z, 1.8) ? [x, z] : null;
+      },
+      top: (x, z) => {
+        const c = camps.find((o) => Math.hypot(o.x - x, o.z - z) < CAMP.size * 1.8);
+        return Math.max(0, c ? onFaces(c.slope, () => 0)(x, z) : 0);
+      },
+      pts: bank.pts.filter(([x, z]) => x < -40 && (open(x * 1.03, z * 1.03, 2) || gate(x, z, 0.8))),
+    };
+    const doors = camps.map((c) => ({ ...shore, pts: shore.pts.filter(([x, z]) => gate(x, z, 0.8) === c) }));
+    const nodes = mesas.filter((m) => Math.abs(m.angle) > 2.05 && m.k >= 5 && m !== lair);
+    spans.push(...network(shore, nodes, { doors }));
+    root.add(piece((p) => bridges(THREE, p, spans)).group(mats));
+    for (const { a, b } of spans) trodden.push([a[0], a[2]], [b[0], b[2]]);
+    // las cuadrillas: cada una por mesetas distintas, y lo más adentro que se pueda llegar
+    if (war) {
+      const busy = new Set(), ways = nodes.filter((m) => m.link).sort((a, b) => a.k - b.k);
+      for (const last of ways) {
+        if (routes.length >= (LITE ? 3 : 5)) break;
+        const mine = [];
+        for (let m = last; m !== shore; m = m.from) mine.push(m);
+        if (mine.length < 2 || mine.some((m) => busy.has(m))) continue;
+        const path = circuit(shore, last);
+        if (!path) continue;
+        mine.forEach((m) => busy.add(m));
+        routes.push(path);
+        for (let i = 1; i < path.length; i++) for (let t = 0; t < 1; t += 0.5) trodden.push([lerp(path[i - 1][0], path[i][0], t), lerp(path[i - 1][2], path[i][2], t)]);
+      }
+    }
+  }
+  /** Saca de una lista lo que quedaría en medio del paso. */
+  const offPath = (list) => list.filter((o) => !trodden.some(([x, z]) => Math.abs(x - o.x) < 0.8 && Math.abs(z - o.z) < 0.8));
 
   /* ---- lo que crece: rocabrotes, hierba y piedras sueltas ---- */
   /** Un punto al azar sobre una lista de triángulos, parejo aunque unos sean mucho más grandes que otros. */
@@ -502,11 +556,11 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   const own = { own: true };
   root.add(
     // rocabrotes: valvas cerradas, con el pie más oscuro
-    piece((p) => p.add('bulbo', lean(THREE, new THREE.LatheGeometry([[0.78, 0], [1.04, 0.4], [0.66, 0.86], [0, 0.98]].map(([a, b]) => new THREE.Vector2(a, b)), LITE ? 5 : 6)), null, own)).instances(mats, buds),
+    piece((p) => p.add('bulbo', lean(THREE, new THREE.LatheGeometry([[0.78, 0], [1.04, 0.4], [0.66, 0.86], [0, 0.98]].map(([a, b]) => new THREE.Vector2(a, b)), LITE ? 5 : 6)), null, own)).instances(mats, offPath(buds)),
     noShadow(piece((p) => {
       for (let k = 0; k < 5; k++) p.add('hoja', new THREE.ConeGeometry(0.16, 1.1, 3, 1, true).translate(0, 0.5, 0).rotateX((k % 2 ? 1 : -1) * 0.3).rotateZ((k - 2) * 0.25).translate((k - 2) * 0.2, 0, (k % 3) * 0.22 - 0.2));
-    }).instances(mats, grass)),
-    piece((p) => p.add('bulbo', plain(new THREE.IcosahedronGeometry(1, 0)), null, own)).instances(mats, stones),
+    }).instances(mats, offPath(grass))),
+    piece((p) => p.add('bulbo', plain(new THREE.IcosahedronGeometry(1, 0)), null, own)).instances(mats, offPath(stones)),
     // árboles bajos de copa chata, como los que aguantan las tormentas
     piece((p) => {
       p.box('madera', 0.16, 1, 0.16);
@@ -631,64 +685,6 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   };
   root.add(onlyCloth(hall.instances(mats, halls)));
 
-  /* ---- puentes fijos, del borde hacia adentro ---- */
-  const spans = [], routes = [];
-  if (lookName !== 'oyentes') {
-    const nodes = mesas.filter((m) => Math.abs(m.angle) > 2.05 && m.k >= 5).map((m) => ({ ...m, cost: Infinity, from: null, link: null }));
-    const shore = { pts: EDGE.filter(([x]) => x < -40), h: 0, k: 99 };
-    const gap = (a, b) => {
-      let best = [Infinity];
-      for (const p of a.pts) for (const q of b.pts) {
-        const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
-        if (d < best[0]) best = [d, p, q];
-      }
-      return [Math.sqrt(best[0]), best[1], best[2]];
-    };
-    // desde el borde se tiende siempre el puente más corto que falta
-    const relax = (a, open) => {
-      for (const b of open) {
-        if (a !== shore && (Math.abs(a.k - b.k) > 1 || Math.hypot(a.x - b.x, a.z - b.z) > 24)) continue;
-        if (a === shore && b.k < 9) continue;
-        const g = gap(a, b);
-        if (g[0] < b.cost) Object.assign(b, { cost: g[0], from: a, link: g });
-      }
-    };
-    let open = [...nodes];
-    relax(shore, open);
-    while (open.length) {
-      const b = open.reduce((x, y) => (y.cost < x.cost ? y : x));
-      if (b.cost > 5) break;
-      open = open.filter((o) => o !== b);
-      b.built = true;
-      const [d, p, q] = b.link;
-      const len = d + 1.5, y = (b.from.h + b.h) / 2 + 0.02;
-      spans.push({ x: (p[0] + q[0]) / 2, y, z: (p[1] + q[1]) / 2, ry: -Math.atan2(q[1] - p[1], q[0] - p[0]), s: [len, 1, 1] });
-      relax(b, open);
-    }
-    root.add(piece((p) => {
-      p.box('madera', 1, 0.1, 0.85);
-      for (const s of [-1, 1]) {
-        p.box('madera', 1, 0.05, 0.05, 0, 0.36, s * 0.4);
-        for (const x of [-0.45, -0.15, 0.15, 0.45]) p.loft('madera', oct(0.03, 0.06), 0, oct(0.03, 0.06), 0.4, x, s * 0.4, { cap: false });
-      }
-    }).instances(mats, spans));
-    // caminos para las cuadrillas: de una meseta lejana hasta el borde
-    if (war) {
-      const deep = nodes.filter((o) => o.built).sort((a, b) => a.k - b.k);
-      for (const want of [2.55, -2.9, -2.35]) {
-        let o = deep.slice(0, 40).reduce((x, y) => (Math.abs(y.angle - want) < Math.abs(x.angle - want) ? y : x));
-        const path = [];
-        while (o && o !== shore) {
-          // encaran el puente derecho: se alinean un poco antes y siguen de largo un poco después
-          const [d, p, q] = o.link, ux = ((q[0] - p[0]) / d) * 1.3, uz = ((q[1] - p[1]) / d) * 1.3;
-          path.push([o.x, o.h, o.z], [q[0] + ux, o.h, q[1] + uz], [p[0] - ux, o.from.h, p[1] - uz]);
-          o = o.from;
-        }
-        if (path.length > 3) routes.push(path.reverse());
-      }
-    }
-  }
-
   /* ---- la guerra: cuadrillas, La Torre y la crisálida ---- */
   const crews = routes.map((path, i) => {
     const g = piece((p) => {
@@ -697,22 +693,9 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       for (let k = 0; k < 6; k++) for (const s of [-1, 1]) p.use(folk.bridgeman, -0.9 + k * 0.36, 0, s * 0.27);
     }).group(mats, { occludes: false });
     root.add(noShadow(g));
-    const cum = [0];
-    for (let k = 1; k < path.length; k++) cum.push(cum[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][2] - path[k - 1][2]));
-    return { g, path, cum, at: i * 23, yaw: null };
+    const w = walker(path, { start: (i * 0.37) % 1 });
+    return (dt) => w.step(g, dt);
   });
-  const walk = (c, dt) => {
-    c.at += dt * 2.6;
-    const L = c.cum.at(-1), back = Math.floor(c.at / L) % 2, d = back ? L - (c.at % L) : c.at % L;
-    let k = 1;
-    while (k < c.cum.length - 1 && c.cum[k] < d) k++;
-    const a = c.path[k - 1], b = c.path[k], t = (d - c.cum[k - 1]) / (c.cum[k] - c.cum[k - 1] || 1);
-    const yaw = -Math.atan2(b[2] - a[2], b[0] - a[0]) + (back ? Math.PI : 0);
-    c.yaw ??= yaw;
-    c.yaw += Math.atan2(Math.sin(yaw - c.yaw), Math.cos(yaw - c.yaw)) * Math.min(1, dt * 9);
-    c.g.position.set(lerp(a[0], b[0], t), lerp(a[1], b[1], t) + 0.1 + Math.abs(Math.sin(c.at * 5)) * 0.05, lerp(a[2], b[2], t));
-    c.g.rotation.y = c.yaw;
-  };
   if (war) {
     // los alezi suben desde el oeste, en bloques; los parshendi, en parejas
     const ranks = new Set();
@@ -725,33 +708,37 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       if (ranks.has(`${gx},${gz}`)) continue;
       ranks.add(`${gx},${gz}`);
       const ours = mine === (near ? r() < 0.75 : true);
-      (ours ? soldiers : warriors).push({ x: gx, y: torreTop(gx, gz) - 0.02, z: gz, ry: r() * 0.6 + (mine ? 0 : Math.PI), s: 0.95 + r() * 0.2, tint: pick(ours ? alezi : hides) });
+      (ours ? soldiers : warriors).push({ x: gx, y: torreAt(gx, gz), z: gz, ry: r() * 0.6 + (mine ? 0 : Math.PI), s: 0.95 + r() * 0.2, tint: pick(ours ? alezi : hides) });
     }
     // la crisálida, con su corazón gema adentro
     const cocoon = chrysalis(THREE, { Pieza, grain });
-    cocoon.position.set(53.4, torreTop(53.4, -1.5) - 0.12, -1.5);
+    cocoon.position.set(53.4, torreAt(53.4, -1.5) - 0.12, -1.5);
     root.add(cocoon);
     // puentes portátiles tendidos hacia La Torre
-    const portable = piece((p) => {
-      p.box('madera', 1, 0.12, 0.95);
-      for (const s of [-1, 1]) p.box('madera', 1, 0.1, 0.08, 0, 0.12, s * 0.43);
-    });
-    const crossings = [];
+    const keep = ledge(torreFaces.lid, torreAt), laid = [];
     for (const want of [-5.5, 0, 5]) {
-      let best = [Infinity];
-      for (const m of mesas) if (m.x < 44 && m.x > 24 && Math.abs(m.z - want) < 9) for (const p of m.pts) for (const q of torre) {
-        const d = Math.hypot(p[0] - q[0], p[1] - q[1]) + Math.abs(q[1] - want) * 0.7;
-        if (d < best[0]) best = [d, p, q, m];
+      let best = null;
+      for (const m of mesas) if (m.x < 44 && m.x > 24 && Math.abs(m.z - want) < 9) {
+        const link = crossing(m, keep, { wide: 1.15, reach: 8, avoid: laid, others: mesas, under: best?.cost, cost: (p, q) => Math.abs(q[1] - want) * 0.7 });
+        if (link) best = Object.assign(link, { m });
       }
-      const [, p, q, m] = best;
-      if (!m || Math.hypot(p[0] - q[0], p[1] - q[1]) > 6) continue;
-      crossings.push({ x: (p[0] + q[0]) / 2, y: (m.h + 0.5) / 2 + 0.04, z: (p[1] + q[1]) / 2, ry: -Math.atan2(q[1] - p[1], q[0] - p[0]), s: [Math.hypot(p[0] - q[0], p[1] - q[1]) + 1.6, 1, 1.2] });
+      if (!best) continue;
+      laid.push(best);
       for (let k = 0; k < 40; k++) {
-        const [x, y, z] = inFaces(m.faces);
+        const [x, y, z] = inFaces(best.m.faces);
         soldiers.push({ x, y, z, ry: r() * 0.5, s: 1, tint: pick(alezi) });
       }
     }
-    root.add(portable.instances(mats, crossings));
+    // nadie parado debajo de las tablas; arriba, una fila que cruza
+    for (const list of [soldiers, warriors]) {
+      const ok = list.filter((o) => !laid.some(({ a, b }) => aside([o.x, o.z], a, b) < 0.75));
+      list.splice(0, list.length, ...ok);
+    }
+    for (const { a, b, len } of laid) for (let d = 0.3; d < len - 0.2; d += 0.42) for (const s of [-0.24, 0.24]) {
+      const t = (d + r() * 0.16) / len, ux = (b[0] - a[0]) / len, uz = (b[2] - a[2]) / len;
+      soldiers.push({ x: lerp(a[0], b[0], t) - uz * s, y: lerp(a[1], b[1], t) + THICK, z: lerp(a[2], b[2], t) + ux * s, ry: -Math.atan2(uz, ux), s: 1, tint: pick(alezi) });
+    }
+    root.add(piece((p) => bridges(THREE, p, laid, { wide: 1.15, rail: false, sink: 0.45 })).group(mats));
   }
 
   /* ---- Narak ---- */
@@ -874,8 +861,6 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   }
 
   /* ---- un abismoide, parado sobre una meseta ---- */
-  // en una de las grandes del oeste, cerca de los campamentos; el rumbo y el lugar justo son para que le entren todas las patas
-  const lair = mesas.reduce((a, b) => (Math.hypot(b.x + 75.4, b.z + 39) < Math.hypot(a.x + 75.4, a.z + 39) ? b : a));
   const heading = 3.93, den = { x: lair.x - 0.5, y: lair.h, z: lair.z - 0.5 };
   const beast = !after || nation ? chasmfiend(THREE, { Pieza, grain }) : null;
   if (beast) {
@@ -903,6 +888,8 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   const storm = look.storm ? stormWall(THREE, root, look.storm) : null;
 
   const gate = links.find((l) => l.place === 'urithiru');
+  // el cartel de los puentes, sobre uno de verdad
+  const [sign] = spans.map(({ a, b }) => [(a[0] + b[0]) / 2, a[1] + 2, (a[2] + b[2]) / 2]).sort((p, q) => Math.hypot(p[0] + 74, p[2] - 34) - Math.hypot(q[0] + 74, q[2] - 34));
   const labels = [
     { at: [0, after ? 22 : 13, 0], text: 'Narak', sub: { oyentes: 'ciudad de los oyentes', guerra: 'bastión de los parshendi', tormenta: 'avanzada de la coalición', libre: 'nación de los oyentes' }[lookName], kind: 'title' },
     { at: [51, 9, 0], text: 'La Torre', sub: war ? 'la meseta más grande del este' : 'una meseta enorme, en cuña', kind: 'major' },
@@ -916,7 +903,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       { at: [-123, 1, 8], text: 'Campamentos de guerra', sub: 'uno por alto príncipe', kind: 'major' },
       { at: [53.4, torreTop(53.4, -1.5) + 2.6, -1.5], text: 'Crisálida', sub: 'guarda una gema corazón', kind: 'note' },
       { at: [265, 16, -50], text: 'Alta tormenta', sub: 'llega desde el Origen', kind: 'note' },
-      { at: [-74, 2.4, 34], text: 'Puentes fijos', kind: 'note' },
+      { at: sign, text: 'Puentes fijos', kind: 'note' },
     ] : []),
     ...(after ? [
       { at: [-CAMP.r - 16, 7, -14], text: 'Antiguos campamentos', sub: nation ? 'abandonados' : 'casi todos abandonados', kind: 'small' },
@@ -927,7 +914,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
 
   let t = 0;
   if (smoke) drift(0);
-  crews.forEach((c) => walk(c, 0));
+  crews.forEach((go) => go(0));
   return {
     root,
     target: new THREE.Vector3(after ? -4 : -16, -4, 0),
@@ -941,7 +928,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     labels,
     update(dt) {
       t += dt;
-      crews.forEach((c) => walk(c, dt));
+      crews.forEach((go) => go(dt));
       storm?.(dt, t);
       beast?.update(t);
       if (smoke) drift(t);
