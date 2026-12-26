@@ -70,18 +70,13 @@ export function sculpt(THREE, f, lo, hi, cell) {
     uv.push(Math.max(0.02, Math.min(0.98, near * 0.55 + wide * 0.45)), Math.max(0.02, Math.min(0.98, 0.5 + Math.sin(x * 2.3 + y * 1.1) * 0.2 + Math.sin(y * 3.1 - z * 2.7) * 0.18 + gy * 0.14)));
   }
   const S = [1, nx, nx * ny];
-  const face = (a, b, c) => {
-    const [A, B2, C] = [a * 3, b * 3, c * 3], ux = pos[B2] - pos[A], uy = pos[B2 + 1] - pos[A + 1], uz = pos[B2 + 2] - pos[A + 2], wx = pos[C] - pos[A], wy = pos[C + 1] - pos[A + 1], wz = pos[C + 2] - pos[A + 2];
-    const s = (uy * wz - uz * wy) * nor[A] + (uz * wx - ux * wz) * nor[A + 1] + (ux * wy - uy * wx) * nor[A + 2];
-    s < 0 ? idx.push(a, c, b) : idx.push(a, b, c);
-  };
   for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
     const o = at(i, j, k);
     for (let ax = 0; ax < 3; ax++) if (val[o] < 0 !== val[o + S[ax]] < 0) {
       const p = S[(ax + 1) % 3], q = S[(ax + 2) % 3], [a, b, c, d] = [id[o], id[o - p], id[o - p - q], id[o - q]];
       if (a < 0 || b < 0 || c < 0 || d < 0) continue;
-      face(a, b, c);
-      face(a, c, d);
+      // la cara mira hacia el lado donde termina la figura
+      val[o] < 0 ? idx.push(a, b, c, a, c, d) : idx.push(a, c, b, a, d, c);
     }
   }
   const geo = new THREE.BufferGeometry();

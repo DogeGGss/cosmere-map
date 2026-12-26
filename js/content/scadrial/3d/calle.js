@@ -65,6 +65,8 @@ export function street(THREE, { Pieza, place, mats, lam, hull }) {
     return m;
   };
   mats.fronda = foliage(leafy);
+  mats.verde = foliage(leafy); // la misma hoja, ya teñida: para las huertas de las azoteas
+  mats.verde.color.set('#86a552');
   mats.flores = foliage(bloom);
   mats.pintura = new THREE.MeshPhongMaterial({ color: '#ffffff', specular: '#8c8c8c', shininess: 60 });
   mats.goma = lam({ color: '#1f1e20' });

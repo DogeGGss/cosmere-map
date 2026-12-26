@@ -12,29 +12,21 @@ import { rng } from '../../../art/random.js';
 import { toolkit, blocks, flagstones, earth, scaled, oct, ngon } from '../../../art/piezas3d.js';
 import { street as streetKit } from './calle.js';
 import { memorial } from './renacimiento.js';
+import { facades } from './fachadas.js';
+import { houses } from './casas.js';
 
-/** Azotea de membrana: paños con sus juntas, remiendos y manchas de agua. */
-function tarRoof(THREE) {
-  const r = rng('e2-azotea');
-  return canvasTexture(THREE, 256, 256, (g) => {
-    g.fillStyle = '#77706a';
-    g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 4; i++) {
-      g.fillStyle = `rgba(${i % 2 ? '255,240,220' : '30,24,22'},${0.05 + r() * 0.07})`;
-      g.fillRect(0, i * 64, 256, 64);
-      g.fillStyle = 'rgba(28,22,20,0.55)';
-      g.fillRect(0, i * 64, 256, 2.5);
-      g.fillRect(40 + r() * 180, i * 64, 2.5, 64);
+/** Duelas de madera, para los tanques de agua. */
+function staves(THREE) {
+  const r = rng('e2-duelas');
+  return canvasTexture(THREE, 128, 64, (g) => {
+    for (let i = 0; i < 16; i++) {
+      const k = r();
+      g.fillStyle = `rgb(${96 + k * 42},${66 + k * 32},${44 + k * 22})`;
+      g.fillRect(i * 8, 0, 8, 64);
+      g.fillStyle = 'rgba(24,12,8,0.6)';
+      g.fillRect(i * 8, 0, 1.4, 64);
     }
-    for (let i = 0; i < 9; i++) {
-      g.fillStyle = `rgba(${r() < 0.5 ? '40,34,32' : '190,178,160'},${0.1 + r() * 0.16})`;
-      g.fillRect(r() * 210, r() * 210, 14 + r() * 34, 12 + r() * 26);
-    }
-    for (let i = 0; i < 700; i++) {
-      g.fillStyle = `rgba(${r() < 0.5 ? '20,16,14' : '230,220,200'},0.14)`;
-      g.fillRect(r() * 256, r() * 256, 2, 2);
-    }
-  }, { repeat: [1 / 9, 1 / 9] });
+  }, { repeat: [1 / 3, 1 / 3] });
 }
 
 /** Techo de vidrio: paños entre perfiles de hierro, algunos más empañados que otros. */
@@ -87,77 +79,6 @@ function shopWindow(THREE) {
   }, { repeat: [1 / 8.4, 1 / 4] });
 }
 
-/**
- * Una fachada de 12 × 12 m, con cuatro pisos de cuatro ventanas: la textura y,
- * aparte, sólo las ventanas encendidas.
- */
-function front(THREE, seed, { base, trim = '#d9ccb2', kind = 'ladrillo', pane = '#4c5c70', lit = 0.3 }) {
-  const r = rng(seed), S = 256, U = 64;
-  const [w, h] = kind === 'torre' ? [34, 44] : [26, 38];
-  const wins = [];
-  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) wins.push([i * U + (U - w) / 2, j * U + 12, r() < lit, r()]);
-  const bars = (g, x, y) => {
-    g.fillRect(x + w / 2 - 1, y, 2, h);
-    g.fillRect(x, y + h * 0.42, w, 2);
-  };
-  const map = canvasTexture(THREE, S, S, (g) => {
-    g.fillStyle = base;
-    g.fillRect(0, 0, S, S);
-    if (kind === 'ladrillo') for (let y = 0; y < S; y += 4) {
-      g.fillStyle = 'rgba(30,14,8,0.2)';
-      g.fillRect(0, y, S, 1);
-      for (let x = (y / 4) % 2 ? 0 : 5; x < S; x += 10) {
-        g.fillStyle = r() < 0.5 ? `rgba(255,225,190,${r() * 0.14})` : `rgba(40,12,6,${r() * 0.2})`;
-        g.fillRect(x, y + 1, 9, 3);
-      }
-    } else for (let y = 0; y < S; y += 16) {
-      g.fillStyle = 'rgba(60,45,25,0.2)';
-      g.fillRect(0, y, S, 1.5);
-      for (let x = (y / 16) % 2 ? 0 : 16; x < S; x += 32) g.fillRect(x, y, 1.5, 16);
-    }
-    if (kind === 'torre') {
-      // pilares claros de abajo arriba, y antepechos hundidos entre las ventanas
-      for (let i = 0; i < 4; i++) {
-        g.fillStyle = 'rgba(40,28,20,0.36)';
-        g.fillRect(i * U + 12, 0, 40, S);
-        g.fillStyle = 'rgba(255,248,230,0.3)';
-        g.fillRect(i * U - 5, 0, 5, S);
-        g.fillStyle = 'rgba(30,20,10,0.3)';
-        g.fillRect(i * U + 5, 0, 4, S);
-      }
-    } else {
-      g.fillStyle = trim;
-      for (let j = 0; j < 4; j++) g.fillRect(0, j * U + 60, S, 3);
-    }
-    for (const [x, y, on, k] of wins) {
-      g.fillStyle = trim;
-      if (kind !== 'torre') {
-        g.fillRect(x - 4, y - 6, w + 8, 6);
-        g.fillRect(x - 3, y + h, w + 6, 4);
-      }
-      g.fillStyle = on ? '#ffd48c' : pane;
-      g.fillRect(x, y, w, h);
-      if (!on) {
-        g.fillStyle = `rgba(210,225,245,${0.08 + k * 0.22})`; // el cielo en el vidrio
-        g.fillRect(x, y, w, h * (0.3 + k * 0.3));
-      }
-      g.fillStyle = '#2a2422';
-      bars(g, x, y);
-    }
-  }, { repeat: [1 / 12, 1 / 12] });
-  const glow = canvasTexture(THREE, S, S, (g) => {
-    g.fillStyle = '#000';
-    g.fillRect(0, 0, S, S);
-    for (const [x, y, on, k] of wins) if (on) {
-      g.fillStyle = k < 0.7 ? '#ffc070' : '#ffe2a8';
-      g.fillRect(x, y, w, h);
-      g.fillStyle = '#000';
-      bars(g, x, y);
-    }
-  }, { repeat: [1 / 12, 1 / 12] });
-  return { map, emissiveMap: glow, emissive: '#ffffff' };
-}
-
 /** La esfera de un reloj. */
 function clockFace(THREE) {
   return canvasTexture(THREE, 128, 128, (g) => {
@@ -187,27 +108,23 @@ function clockFace(THREE) {
 }
 
 export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {}) {
-  const { Pieza, V, place } = toolkit(THREE);
+  const { Pieza: Base, V, place } = toolkit(THREE);
   const lam = (o) => air.dress(new THREE.MeshLambertMaterial(o), { ash: 0 });
-  const wall = (seed, o) => lam({ ...front(THREE, seed, { lit, ...o }), emissiveIntensity: glow });
   const stone = (color, seed, size, opts) => scaled(blocks(THREE, color, seed, { vary: 0.08, size: 256, ...opts }), size);
   const DS = THREE.DoubleSide;
 
   const shop = shopWindow(THREE);
+  const { Pieza, mats: styled, WALLS } = facades(THREE, { Base, place, lam, lit, glow });
   const mats = {
-    ladrillo: wall('e2-ladrillo', { base: '#aa6d57' }),
-    ocre: wall('e2-ocre', { base: '#c09a6c', trim: '#efe2c6' }),
-    caliza: wall('e2-caliza', { base: '#d3c6aa', kind: 'piedra', trim: '#ece1c8' }),
-    torre: wall('e2-torre', { base: '#d8ccb2', kind: 'torre' }),
-    torreb: wall('e2-torreb', { base: '#b47860', kind: 'torre' }),
+    ...styled,
     liso: lam({ map: stone('#a56a55', 'e2-liso', 4, { rows: 10, cols: 5, vary: 0.16 }) }),
     claro: lam({ map: stone('#e0d5bc', 'e2-claro', 8, { rows: 4, cols: 2, vary: 0.04 }) }),
     pizarra: lam({ map: stone('#757b84', 'e2-pizarra', 4, { rows: 8, cols: 6, slate: true }), side: DS }),
     teja: lam({ map: stone('#a4634a', 'e2-teja', 4, { rows: 7, cols: 6, slate: true }), side: DS }),
     cobre: lam({ map: stone('#6fae97', 'e2-cobre', 5, { rows: 3, cols: 7, vary: 0.07 }), side: DS }),
     piedra: lam({ map: stone('#c9bfa8', 'e2-piedra', 6, { rows: 4, cols: 3, vary: 0.06 }) }),
-    azotea: lam({ map: tarRoof(THREE) }),
     madera: lam({ color: '#7a5a40' }),
+    duelas: lam({ map: staves(THREE) }),
     hierro: lam({ color: '#3a3c42' }),
     bronce: lam({ color: '#8f7450', emissive: '#3a2a14', emissiveIntensity: 0.25 }),
     dorado: lam({ color: '#e0b45a', emissive: '#8a5a14', emissiveIntensity: 0.4 }),
@@ -232,18 +149,28 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
 
   const cone = (p, mat, x, y, z, r, h, n = 4, r1 = 0) =>
     p.add(mat, new THREE.CylinderGeometry(r1 * (n === 4 ? Math.SQRT2 : 1), r * (n === 4 ? Math.SQRT2 : 1), h, n, 1, true).translate(0, h / 2, 0), place(x, y, z, n === 4 ? Math.PI / 4 : 0));
-  const tube = (p, mat, x, y, z, r, h, n = 8, r1 = r) => p.add(mat, new THREE.CylinderGeometry(r1, r, h, n).translate(0, h / 2, 0), place(x, y, z));
+  const tube = (p, mat, x, y, z, r, h, n = 8, r1 = r) => {
+    const g = new THREE.CylinderGeometry(r1, r, h, n, 1, WALLS.has(mat)).translate(0, h / 2, 0);
+    if (!WALLS.has(mat)) return p.add(mat, g, place(x, y, z));
+    // las ventanas dan la vuelta sin cortarse
+    const u = Math.max(2, Math.round((Math.PI * 2 * r) / 3)) * 3, v = Math.max(1, Math.round(h / 3)) * 3, t = g.attributes.uv;
+    for (let i = 0; i < t.count; i++) t.setXY(i, t.getX(i) * u, t.getY(i) * v);
+    return p.add(mat, g, place(x, y, z), { own: true });
+  };
 
   /** Cornisa de piedra. */
-  const cornice = (p, w, d, y, h = 0.7, out = 0.5, x = 0, z = 0) => p.box('claro', w + out * 2, h, d + out * 2, x, y, z);
+  const cornice = (p, w, d, y, h = 0.7, out = 0.5, x = 0, z = 0) =>
+    p.skin('friso', oct(w + 0.24, d + 0.24), y - 0.55, 0.55, x, z, { bay: 1.5, floors: 1, tile: 1, thin: 0, cap: false })
+      .box('claro', w + out * 2, h * 0.5, d + out * 2, x, y + h * 0.5, z).box('claro', w + out * 1.3, h * 0.5, d + out * 1.3, x, y, z);
 
   /** Mansarda: el techo empinado de pizarra con su azotea y buhardillas al frente y atrás. */
-  function mansard(p, w, d, y, h, { mat = 'pizarra', x = 0, z = 0, inset = 1.5, windows = Math.round(w / 3) } = {}) {
+  function mansard(p, w, d, y, h, { mat = 'pizarra', x = 0, z = 0, inset = 1.5, windows = Math.round(w / 3), wall = 'ladrillo' } = {}) {
     p.loft(mat, oct(w, d), y, oct(w - inset * 2, d - inset * 2), y + h, x, z, { capMat: 'azotea' });
     for (let i = 0; i < windows; i++) for (const k of [-1, 1]) {
       const u = x + (i - (windows - 1) / 2) * 3;
       p.box('claro', 1.5, h * 0.62, 1.5, u, y + 0.3, z + k * (d / 2 - 0.85));
-      p.box('vidriera', 0.9, h * 0.38, 0.1, u, y + 0.6, z + k * (d / 2 - 0.06));
+      p.pane(wall, 1.2, h * 0.56, u, y + 0.34, z + k * (d / 2 - 0.08), k > 0 ? 0 : Math.PI);
+      p.box('pizarra', 1.8, 0.16, 1.8, u, y + 0.3 + h * 0.62, z + k * (d / 2 - 0.8));
     }
     return p;
   }
@@ -256,7 +183,11 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     return p.use(m, x, y, z, ry);
   }
 
-  const chimney = (p, x, y, z, h = 3) => p.box('liso', 1.1, h, 1.6, x, y, z).box('claro', 1.4, 0.3, 1.9, x, y + h, z);
+  const chimney = (p, x, y, z, h = 3) => {
+    p.box('liso', 1.1, h, 1.6, x, y, z).box('claro', 1.4, 0.3, 1.9, x, y + h, z);
+    for (const k of [-0.4, 0.4]) p.add('teja', new THREE.CylinderGeometry(0.17, 0.24, 0.75, 5, 1, true).translate(0, 0.37, 0), place(x, y + h + 0.3, z + k));
+    return p;
+  };
   const parapet = (p, w, d, y, h = 1, x = 0, z = 0) => p.prism('azotea', oct(w - 0.4, d - 0.4), y, 0.15, x, z).rim('claro', oct(w + 0.5, d + 0.5), oct(w - 0.5, d - 0.5), y, h, x, z);
 
   /** Tanque de agua de madera sobre patas, como los de las azoteas. */
@@ -277,117 +208,28 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     return p.stairs(w * 0.8, y, y * 1.8, 5, 0, 0, z + out + 0.2, 0, { sides: false });
   }
 
-  /* ---------- las casas (ancho, y la pieza; todas de 9 de fondo) ---------- */
-
-  const homes = {
-    // casa angosta de ladrillo, con mirador y escalinata
-    adosada: [6, () => {
-      const p = new Pieza().box('ladrillo', 6, 9, 9);
-      p.box('caliza', 2.6, 6, 1.1, -1.5, 0, 4.9).box('claro', 2.9, 0.4, 1.3, -1.5, 6, 4.9);
-      p.box('madera', 1.1, 2.3, 0.2, 1.5, 0.7, 4.5).stairs(1.5, 0.7, 1.2, 3, 1.5, 0, 4.5, 0, { sides: false });
-      cornice(p, 6, 9, 9);
-      mansard(p, 6, 9, 9.7, 3);
-      return chimney(p, 2.4, 11, 0, 3.4);
-    }],
-    // casa de revoque claro con techo a dos aguas
-    clara: [6, () => {
-      const p = new Pieza().box('ocre', 6, 9, 9);
-      p.box('claro', 6.3, 0.4, 9.3, 0, 3).box('madera', 1.2, 2.4, 0.2, 1.5, 0, 4.5);
-      gable(p, 6, 9, 9, 4, { roof: 'pizarra', wallMat: 'claro' });
-      chimney(p, -2.3, 10, 1.2, 4);
-      return chimney(p, 2.3, 10, -1.6, 4);
-    }],
-    // tienda con vidriera y toldo
-    tienda: [9, () => {
-      const p = new Pieza().box('ladrillo', 9, 12, 9);
-      p.box('vidriera', 8, 2.3, 0.2, 0, 0.4, 4.5).box('claro', 9.4, 0.7, 0.9, 0, 2.9, 4.6);
-      p.along('tela', [[0, 0], [2.2, -0.9], [2.2, -0.8], [0, 0.12]], -4.2, 4.2, 0, 3.1, 4.9);
-      cornice(p, 9, 9, 12, 0.8, 0.6);
-      parapet(p, 9, 9, 12.8, 0.8);
-      p.box('claro', 4, 1.6, 0.5, 0, 13, 4.6);
-      return tank(p, 2, 12.9, -1.5, 0.75);
-    }],
-    // casa de departamentos con escalera de incendios
-    vivienda: [12, () => {
-      const p = new Pieza().box('ladrillo', 12, 15, 9);
-      for (let k = 1; k < 5; k++) {
-        p.box('hierro', 4.4, 0.14, 1.1, 0, k * 3, 5);
-        p.box('hierro', 4.4, 0.1, 0.08, 0, k * 3 + 0.9, 5.5);
-        p.beam('hierro', [k % 2 ? -1.7 : 1.7, k * 3, 5.1], [k % 2 ? 1.7 : -1.7, k * 3 - 3 + (k === 1 ? 1 : 0), 5.1], 0.11);
-      }
-      cornice(p, 12, 9, 15, 0.9, 0.7);
-      parapet(p, 12, 9, 15.9);
-      chimney(p, -4.8, 15.9, -2, 2.4);
-      return chimney(p, 4.8, 15.9, -2, 2.4);
-    }],
-    // edificio de piedra con mansarda
-    piedra: [12, () => {
-      const p = new Pieza().box('caliza', 12, 15, 9).box('claro', 12.5, 0.6, 9.5, 0, 3);
-      p.box('madera', 1.6, 2.6, 0.2, 0, 0, 4.5).box('claro', 12.6, 0.5, 9.6, 0, 12);
-      cornice(p, 12, 9, 15, 0.8, 0.6);
-      mansard(p, 12, 9, 15.8, 3.6);
-      return chimney(p, 5.2, 17, 0, 4);
-    }],
-    // oficinas de ocho pisos
-    oficina: [12, () => {
-      const p = new Pieza().box('claro', 12.4, 4, 9.2).box('vidriera', 10.5, 2.6, 0.2, 0, 0.6, 4.6);
-      p.box('torre', 12, 20, 9, 0, 4);
-      cornice(p, 12, 9, 24, 1, 0.9);
-      parapet(p, 12, 9, 25);
-      p.box('claro', 4, 2.4, 4, -2.5, 25, -1);
-      return tank(p, 3, 25, 0.6);
-    }],
-    // oficinas de ladrillo, con la esquina en torreta de cobre
-    esquina: [12, () => {
-      const p = new Pieza().box('claro', 12.4, 4, 9.2).box('vidriera', 9, 2.6, 0.2, 0, 0.6, 4.6);
-      p.box('torreb', 12, 14, 9, 0, 4);
-      cornice(p, 12, 9, 18, 0.9, 0.8);
-      mansard(p, 12, 9, 18.9, 3.6);
-      tube(p, 'caliza', 5, 0, 3.6, 2.2, 21, 10);
-      return p.dome('cobre', 2.5, 21, 1.3, 5, 3.6, { ribs: 0 }).beam('dorado', [5, 24, 3.6], [5, 27, 3.6], 0.12);
-    }],
-    // casilla de los barrios pobres
-    casilla: [5, () => {
-      const p = new Pieza().box('liso', 4.6, 5, 7).box('vidriera', 0.9, 1.2, 0.1, -1.1, 1.4, 3.5).box('madera', 1, 2.1, 0.15, 1, 0, 3.5);
-      gable(p, 4.6, 7, 5, 2.6, { roof: 'teja' });
-      return chimney(p, 1.4, 6, -1.5, 2.6);
-    }],
-    // palacete de una familia rica
-    palacete: [22, () => {
-      const p = new Pieza().box('caliza', 12, 9, 8).box('claro', 12.4, 0.5, 8.4, 0, 0);
-      for (const k of [-1, 1]) {
-        p.box('caliza', 5, 6, 7, k * 7.6, 0, -0.3);
-        cornice(p, 5, 7, 6, 0.5, 0.4, k * 7.6, -0.3);
-        mansard(p, 5, 7, 6.5, 2.6, { x: k * 7.6, z: -0.3, windows: 1 });
-      }
-      cornice(p, 12, 8, 9, 0.7, 0.5);
-      mansard(p, 12, 8, 9.7, 3.8, { mat: 'pizarra' });
-      portico(p, 4, 6, 0.8, 4, 4.6, 1.6);
-      chimney(p, -4.6, 11.5, 0, 4);
-      return chimney(p, 4.6, 11.5, 0, 4);
-    }],
-    // casa quinta con torreón
-    quinta: [15, () => {
-      const p = new Pieza().box('ladrillo', 9, 6, 8, -1);
-      gable(p, 9, 8, 6, 4.2, { x: -1 });
-      gable(p, 6, 5, 6, 3.4, { x: -2.5, z: 1.6, ry: Math.PI / 2 });
-      p.box('ladrillo', 5, 6, 2.4, -2.5, 0, 4);
-      tube(p, 'caliza', 4, 0, 2.6, 2, 9, 10);
-      cone(p, 'cobre', 4, 9, 2.6, 2.5, 5, 10);
-      return chimney(p, -4.4, 7.5, -1, 4.6);
-    }],
-  };
-
   /* ---------- los rascacielos ---------- */
 
   const spire = (p, y, h) => p.beam('dorado', [0, y, 0], [0, y + h, 0], 0.22).finial(0, y + h * 0.35, 0, 1.1);
   /** Un cuerpo de torre con su cornisa. */
-  const shaft = (p, mat, w, d, c, y0, y1) => p.prism(mat, oct(w, d, c), y0, y1 - y0).prism('claro', oct(w + 1, d + 1, c), y1, 0.9);
+  const shaft = (p, mat, w, d, c, y0, y1) =>
+    p.prism(mat, oct(w, d, c), y0, y1 - y0).skin('friso', oct(w + 0.4, d + 0.4, c), y1 - 1, 1, 0, 0, { bay: 2.4, floors: 1, tile: 1, thin: 0, cap: false }).prism('claro', oct(w + 1.2, d + 1.2, c), y1, 0.9);
+  const styledOf = (style) => Object.assign(new Pieza(), { style });
+  /** La base de una torre: pilares de piedra entre las vidrieras y una marquesina en la entrada. */
+  const lobby = (p, w, d, h) => {
+    for (const k of [-1, 1]) {
+      for (let i = 0; i < 5; i++) p.box('claro', 1, h, 0.7, (i / 4 - 0.5) * (w - 1), 0, k * (d / 2 + 0.15));
+      if (w === d) for (let i = 1; i < 4; i++) p.box('claro', 0.7, h, 1, k * (w / 2 + 0.15), 0, (i / 4 - 0.5) * (w - 1));
+    }
+    p.box('bronce', 4.6, 0.3, 2.6, 0, h - 1.2, d / 2 + 1.2).box('luz', 4.2, 0.1, 2.2, 0, h - 1.3, d / 2 + 1.2);
+    return p.skin('friso', oct(w + 0.3, d + 0.3), h - 0.8, 0.8, 0, 0, { bay: 2, floors: 1, tile: 1, thin: 0, cap: false });
+  };
 
   const towers = {
     // escalonado, con pirámide de cobre
-    escalonado(h = 78) {
-      const p = new Pieza().box('claro', 21, 5, 21).box('vidriera', 17, 3.4, 21.3, 0, 0.6).box('vidriera', 21.3, 3.4, 17, 0, 0.6);
+    escalonado(h = 78, style = 0) {
+      const p = styledOf(style).box('claro', 21, 5, 21).box('vidriera', 17, 3.4, 21.3, 0, 0.6).box('vidriera', 21.3, 3.4, 17, 0, 0.6);
+      lobby(p, 21, 21, 5);
       shaft(p, 'torre', 20, 20, 0, 5, h * 0.3);
       shaft(p, 'torre', 15, 15, 1.5, h * 0.3, h * 0.68);
       shaft(p, 'torre', 11, 11, 1.5, h * 0.68, h * 0.86);
@@ -396,14 +238,16 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
         cone(p, 'cobre', a * 8.3, h * 0.3 + 4.4, b * 8.3, 1.4, 3);
         p.box('claro', 1.6, 3.4, 1.6, a * 5.4, h * 0.68, b * 5.4);
       }
+      for (const [a, b, k] of [[1, 0, 'huerta'], [-1, 0, 'huerta'], [0, 1, 'tubos'], [0, -1, 'garita']]) p.use(tops[k](), a * 8.7, h * 0.3 + 0.9, b * 8.7, a ? Math.PI / 2 : 0, 0.62);
       for (let i = 0; i < 4; i++) p.arches(3, 6, Math.sin((i * Math.PI) / 2) * 4.6, h * 0.86 + 0.9, Math.cos((i * Math.PI) / 2) * 4.6, (i * Math.PI) / 2, 1.7, 5, { fill: 'vidriera', mullion: false });
       p.box('claro', 9, 6.6, 9, 0, h * 0.86 + 0.9);
       cone(p, 'cobre', 0, h * 0.86 + 7.5, 0, 4.9, h * 0.14);
       return spire(p, h * 0.98, 8);
     },
     // losa de ladrillo con coronamiento de mansarda y torretas
-    ladrillo(h = 62) {
-      const p = new Pieza().box('claro', 21, 6, 15).box('vidriera', 17, 4, 15.3, 0, 0.8);
+    ladrillo(h = 62, style = 0) {
+      const p = styledOf(style).box('claro', 21, 6, 15).box('vidriera', 17, 4, 15.3, 0, 0.8);
+      lobby(p, 21, 15, 6);
       shaft(p, 'torreb', 20, 14, 0, 6, h * 0.82);
       p.box('caliza', 20.6, 3, 14.6, 0, 15).box('claro', 21.4, 0.8, 15.4, 0, h * 0.68);
       p.loft('cobre', oct(20, 14), h * 0.82 + 0.9, oct(12, 5), h, 0, 0, { capMat: 'azotea' });
@@ -415,18 +259,20 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
       return p.beam('dorado', [-4, h, 0], [-4, h + 6, 0], 0.18).beam('dorado', [4, h, 0], [4, h + 6, 0], 0.18);
     },
     // en cuña, para las esquinas donde se juntan dos calles
-    cuna(h = 56) {
+    cuna(h = 56, style = 0) {
       const tri = (k) => [[10, 11], [-10, 11], [-1.6, -15], [1.6, -15]].map(([x, z]) => [x * k, z * k]);
-      const p = new Pieza().prism('claro', tri(1.03), 0, 5).prism('torre', tri(1), 5, h - 5);
+      const p = styledOf(style).prism('claro', tri(1.03), 0, 5).prism('torre', tri(1), 5, h - 5);
       for (const y of [5, 12, h * 0.8]) p.prism('claro', tri(1.04), y, 0.7);
       p.prism('claro', tri(1.1), h, 1.5);
+      p.prism('azotea', tri(0.96), h + 1.5, 0.1).use(tops.tanque(), -4, h + 1.6, 6, 0, 1.2).use(tops.garita(), 4, h + 1.6, 6).use(tops.tubos(), 0, h + 1.6, -1);
       return p.rim('claro', tri(1.02), tri(0.94), h + 1.5, 1.2);
     },
     // la torre del reloj de una compañía
-    reloj(h = 84) {
-      const p = new Pieza().box('claro', 24, 5, 18, 0, 0, 1).box('caliza', 23, 15, 17, 0, 5, 1);
+    reloj(h = 84, style = 0) {
+      const p = styledOf(style).box('claro', 24, 5, 18, 0, 0, 1).box('caliza', 23, 15, 17, 0, 5, 1);
       cornice(p, 23, 17, 20, 1, 0.8, 0, 1);
       parapet(p, 23, 17, 21, 1, 0, 1);
+      p.use(tops.claraboya(), -8.6, 21.2, 3, Math.PI / 2).use(tops.huerta(), 8.8, 21.2, 3, Math.PI / 2, 0.9).use(tops.tanque(), 8.6, 21.2, -4).use(tops.garita(), -8.6, 21.2, -4);
       shaft(p, 'caliza', 12, 12, 0, 20, h * 0.8);
       for (let i = 0; i < 4; i++) {
         const a = (i * Math.PI) / 2;
@@ -442,8 +288,8 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
       return p;
     },
     // en obra: la mitad revestida y arriba el esqueleto de acero, con su grúa
-    obra(h = 60) {
-      const p = new Pieza().box('claro', 17, 5, 17), y0 = Math.round(h * 0.13) * 3;
+    obra(h = 60, style = 0) {
+      const p = styledOf(style).box('claro', 17, 5, 17), y0 = Math.round(h * 0.13) * 3;
       p.prism('torre', oct(16, 16), 5, y0 - 5);
       for (let y = y0; y < h; y += 4) {
         for (const k of [-7.6, -2.5, 2.5, 7.6]) p.box('rojo', 16, 0.4, 0.4, 0, y + 3.6, k).box('rojo', 0.4, 0.4, 16, k, y + 3.6, 0);
@@ -744,10 +590,11 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
   }
 
   const street3d = streetKit(THREE, { Pieza, place, mats, lam, hull });
+  const { homes, decks, tops } = houses(THREE, { Pieza, place, tube, cone, cornice, mansard, gable, chimney, parapet, street: { ...street3d, portico } });
 
   return {
     ...street3d,
-    Pieza, V, place, mats, homes, towers, STACKS, shade, lam, air, glow,
+    Pieza, V, place, mats, homes, decks, tops, towers, STACKS, shade, lam, air, glow,
     governor, senate, university, manor, station, factory, warehouse, gasometer, crane, lighthouse,
     steamer, clipper, bridge, deck: bridgeDeck, suspension, obelisk, lodge,
     memorial: () => memorial(THREE, { Pieza, place, mats, lam, air, glow }),

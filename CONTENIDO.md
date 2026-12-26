@@ -232,6 +232,12 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   ladrillo, oficinas, rascacielos, fábricas, puerto, trenes y puentes). Las usa
   Elendel y sirven para Bilming o Nueva Seran. `lit` y `glow` dicen cuántas
   ventanas hay encendidas y cuánto brillan.
+- `js/content/scadrial/3d/fachadas.js` pinta los muros: cada material es una
+  lámina con cuatro estilos, y la placa de video le sortea uno a cada casa. Con
+  `skin` las ventanas entran enteras en cada lado; `style` fija el estilo.
+  `casas.js` son las casas y lo que hay en las azoteas (`tops`, `decks`).
+- En `elendel.js`, `fine` guarda lo muy chico (rejas, puertas, postes), que sólo
+  se dibuja de cerca. Si se suma detalle fino, conviene agregarlo ahí.
 - `js/content/scadrial/3d/calle.js` es lo que le da vida a esas calles: árboles,
   flores, faroles, gente, autos, trenes y lanchas. `renacimiento.js` es el
   mausoleo del Campo del Renacimiento, con las estatuas de Vin y Elend.

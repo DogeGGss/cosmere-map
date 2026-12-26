@@ -438,13 +438,13 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
 
   /* los rascacielos */
   const heads = [];
-  for (const [kind, h, deg, d] of SKYLINE) {
+  for (const [n, [kind, h, deg, d]] of SKYLINE.entries()) {
     const a = (deg * Math.PI) / 180, [x, z] = polar(a, d);
     if (hit(x, z, 1.05) || wetAt(x, z, 0.75)) continue;
     // si pisa una avenida, se corre lo justo
     let [X, Z] = [x, z];
     for (let k = 0; k < 12 && onRoad(X, Z, 1.02); k++) [X, Z] = polar(a + (k % 2 ? 1 : -1) * 0.02 * (k + 1), d);
-    solid(G.towers[kind](h), X, Z, Math.PI / 2 - a);
+    solid(G.towers[kind](h, n % 4), X, Z, Math.PI / 2 - a);
     taken.push([X, Z, 1.12]);
     G.shade(root, X, 0, Z, 1.4, h * C, 1.4);
     heads.push([X, h * C, Z]);
@@ -597,6 +597,20 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       const x = cx + (rf() - 0.5) * 2.6, z = cz + (rf() - 0.5) * 2.6;
       if (outside(x, z, 0.3)) leaf(x, z, 0.13);
     }
+  }
+  // arriba de cada azotea, dos cosas al azar: tanques, claraboyas, huertas, ropa tendida…
+  {
+    const rt = rng('el-azoteas'), up = Object.fromEntries(Object.keys(G.tops).map((k) => [k, []]));
+    const FLAT = ['tanque', 'tanque', 'garita', 'claraboya', 'tubos', 'tubos', 'chimeneas'], POOR = ['soga', 'soga', 'huerta'], TIGHT = ['claraboya', 'chimeneas', 'tubos'];
+    for (const [k, { y, at, few }] of Object.entries(G.decks)) for (const o of lists[k]) {
+      const from = few ? TIGHT : k === 'oficina' ? FLAT : [...FLAT, ...POOR];
+      for (const [px, pz] of at) {
+        if (rt() < (few ? 0.55 : 0.12) + (LITE ? 0.3 : 0)) continue;
+        const c = Math.cos(o.ry), s = Math.sin(o.ry), X = px * C, Z = pz * C;
+        up[from[Math.floor(rt() * from.length)]].push({ x: o.x + X * c + Z * s, z: o.z - X * s + Z * c, y: y * o.s[1], ry: o.ry + Math.floor(rt() * 2) * Math.PI, s: C * (few ? 0.72 : 0.85 + rt() * 0.15) });
+      }
+    }
+    for (const [k, list] of Object.entries(up)) put(G.tops[k](), list);
   }
   for (const [k, list] of Object.entries(lists)) {
     const piece = G.homes[k][1]();
@@ -863,6 +877,9 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
 
   fuse(THREE, root);
 
+  // lo que de lejos no llega a un punto de pantalla sólo se dibuja de cerca
+  const fine = { near: true, list: [] }, CLOSE = 20;
+  root.traverse((o) => o.isInstancedMesh && o.count > 1 && [mats.reja, mats.puerta, mats.verde, mats.hierro].includes(o.material) && fine.list.push(o));
   let t = 30;
   return {
     root,
@@ -875,8 +892,13 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     exposure: look.exposure,
     fog,
     labels,
-    update(dt) {
+    update(dt, cam) {
       dt = Math.min(dt, 0.1);
+      if (cam && t > 31) { // el primer cuadro las necesita: ahí se calculan las sombras
+        const { x, y, z } = cam.position, near = Math.hypot(Math.max(0, Math.hypot(x, z) - RAD), y) < CLOSE;
+        if (near !== fine.near) for (const o of fine.list) o.visible = near;
+        fine.near = near;
+      }
       t += dt;
       air.time.value = t;
       water.uniforms.uT.value = t;
