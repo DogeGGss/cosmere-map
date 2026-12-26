@@ -348,13 +348,25 @@ export function rockBuilder(THREE, depth) {
   };
 }
 
-/** Una piedra suelta, de caras quebradas, de radio 1. */
+/** Una piedra suelta de radio 1: una bola abollada a la que unos cuantos planos le cortan caras, con los cantos gastados. */
 export function boulder(THREE) {
-  const geo = LITE ? new THREE.IcosahedronGeometry(1, 0) : new THREE.DodecahedronGeometry(1, 0), p = geo.attributes.position, n = makeNoise3('piedra-suelta');
+  const geo = new THREE.IcosahedronGeometry(1, LITE ? 1 : 2), p = geo.attributes.position, n = makeNoise3('piedra-suelta'), v = new THREE.Vector3(), sums = new Map(), key = (i) => [p.getX(i), p.getY(i), p.getZ(i)].map((q) => Math.round(q * 500)).join();
+  const cuts = [[0.2, 1, 0.1, 0.62], [0.9, 0.35, 0.3, 0.74], [-0.7, 0.5, 0.5, 0.7], [-0.4, 0.3, -0.9, 0.72], [0.5, 0.2, -0.8, 0.8], [0.2, -0.1, 1, 0.78], [-1, -0.2, -0.1, 0.84]].map(([x, y, z, d]) => [new THREE.Vector3(x, y, z).normalize(), d]);
   for (let i = 0; i < p.count; i++) {
-    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)], k = 0.72 + n(x * 1.7 + 9, y * 1.7 + 9, z * 1.7 + 9) * 0.6;
-    p.setXYZ(i, x * k, y * k * 0.8, z * k);
+    v.fromBufferAttribute(p, i);
+    v.multiplyScalar(0.84 + n(v.x * 1.7 + 9, v.y * 1.7 + 9, v.z * 1.7 + 9) * 0.36);
+    for (const [dir, d] of cuts) v.addScaledVector(dir, -Math.max(0, v.dot(dir) - d) * 0.92);
+    p.setXYZ(i, v.x, v.y, v.z);
   }
   geo.computeVertexNormals();
+  const nor = geo.attributes.normal, keys = Array.from({ length: p.count }, (_, i) => key(i));
+  keys.forEach((k, i) => {
+    if (!sums.has(k)) sums.set(k, new THREE.Vector3());
+    sums.get(k).add(v.fromBufferAttribute(nor, i));
+  });
+  keys.forEach((k, i) => {
+    v.fromBufferAttribute(nor, i).multiplyScalar(0.35).addScaledVector(sums.get(k), 0.2).normalize();
+    nor.setXYZ(i, v.x, v.y, v.z);
+  });
   return geo;
 }

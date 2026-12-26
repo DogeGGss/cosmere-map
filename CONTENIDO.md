@@ -232,6 +232,8 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   capas, juntas) sale de dos texturas calculadas al abrir, no de más triángulos.
   `3d/llanuras-campamentos.js` traza los diez campamentos en una grilla (nada se
   encima); lo propio de cada alto príncipe está en `PLANS`.
+  `3d/llanuras-plantas.js` hace y siembra lo que crece (cada planta está en
+  `PLANTS`), y `3d/llanuras-rio.js`, el Vandonas con su lecho y sus orillas.
   `3d/llanuras-puentes.js` tiende los puentes y traza los caminos de las
   cuadrillas sobre la tapa real de cada meseta: si cambia el plano, se acomodan solos.
 - `js/content/scadrial/3d/gotico.js` son las piezas del Imperio Final (casas,

@@ -12,7 +12,9 @@ import { toolkit, ngon, earth, blocks, flagstones, scaled } from '../../../art/p
 import { rockBuilder, plainsMaterial, boulder, WALLS } from './llanuras-roca.js';
 import { THICK, aside, ledge, onFaces, crossing, bridges, network, circuit, walker } from './llanuras-puentes.js';
 import { chasmfiend } from './llanuras-abismoide.js';
-import { kitMaterial, people, tentPiece, lean } from './llanuras-avios.js';
+import { kitMaterial, people, tentPiece } from './llanuras-avios.js';
+import { flora } from './llanuras-plantas.js';
+import { river } from './llanuras-rio.js';
 import { settlement, chrysalis } from './llanuras-narak.js';
 import { warcamps, castStone, barrackPiece, flagPiece, hallPiece } from './llanuras-campamentos.js';
 import { C, PLATEAUS, isPillar, TORRE, CRATERS } from '../llanuras-plano.js';
@@ -98,7 +100,30 @@ function outside(THREE) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  return { geo, height };
+  /** La altura de la malla tal como se ve, que entre punto y punto corta derecho. */
+  const turn = (p) => Math.atan2(p[1], p[0]), rays = EDGE.map((e, i) => [e, EDGE[(i + 1) % N], i]), P = (j, i, k) => pos[(j * (N + 1) + i) * 3 + k];
+  const sector = (a) => rays.find(([e, f]) => {
+    const w = Math.atan2(Math.sin(turn(f) - turn(e)), Math.cos(turn(f) - turn(e))), q = Math.atan2(Math.sin(a - turn(e)), Math.cos(a - turn(e)));
+    return w > 0 ? q >= 0 && q <= w : q <= 0 && q >= w;
+  });
+  const slices = Array.from({ length: 1440 }, (_, k) => sector(((k + 0.5) / 1440) * Math.PI * 2 - Math.PI)?.[2] ?? 0);
+  const surface = (x, z) => {
+    const guess = slices[Math.min(1439, Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * 1440))];
+    for (const g of [0, 1, -1, 2, -2]) {
+      const i = (guess + g + N) % N, [ax, az] = EDGE[i], [bx, bz] = EDGE[(i + 1) % N], la = Math.hypot(ax, az), lb = Math.hypot(bx, bz), det = (ax * bz - az * bx) / (la * lb);
+      const s = (x * bz - z * bx) / lb / det, t = (ax * z - az * x) / la / det;
+      if (s < -1e-6 || t < -1e-6) continue;
+      const R = (j, q) => Math.hypot(P(j, i + q, 0), P(j, i + q, 2));
+      let j = 0;
+      while (j < J - 1 && s / R(j + 1, 0) + t / R(j + 1, 1) > 1) j++;
+      const p0 = R(j, 0), p1 = R(j, 1), q0 = R(j + 1, 0), q1 = R(j + 1, 1), b = t / p1, c = (s - (1 - b) * p0) / (q0 - p0), a = 1 - b - c;
+      if (a >= 0) return a * P(j, i, 1) + b * P(j, i + 1, 1) + c * P(j + 1, i, 1);
+      const e = s / q0, d = (t - (1 - e) * p1) / (q1 - p1);
+      return (1 - e - d) * P(j, i + 1, 1) + d * P(j + 1, i + 1, 1) + e * P(j + 1, i, 1);
+    }
+    return height(x, z);
+  };
+  return { geo, height, surface };
 }
 
 /* ---------- tormentas ---------- */
@@ -195,31 +220,6 @@ const planks = (THREE) => canvasTexture(THREE, 128, 128, (g, w, h) => {
     g.fillRect(i * 32, 0, 2.5, h);
   }
 }, { repeat: [1, 1] });
-/** La piel de los rocabrotes: costillas de arriba abajo, el pie oscuro y la punta clara. Tiñe cada planta con su color. */
-const budSkin = (THREE) => canvasTexture(THREE, 128, 64, (g, w, h) => {
-  const r = rng('rocabrotes');
-  g.fillStyle = '#d8d8d8';
-  g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 7; i++) {
-    const x = (i / 7) * w, k = g.createLinearGradient(x, 0, x + w / 7, 0);
-    [[0, '#4c4c4c'], [0.16, '#b9b9b9'], [0.5, '#ffffff'], [0.84, '#b0b0b0'], [1, '#4c4c4c']].forEach(([t, c]) => k.addColorStop(t, c));
-    g.fillStyle = k;
-    g.fillRect(x, 0, w / 7 + 1, h);
-  }
-  const foot = g.createLinearGradient(0, 0, 0, h);
-  [[0, 'rgba(255,240,215,0.45)'], [0.35, 'rgba(255,240,215,0)'], [0.7, 'rgba(30,20,14,0)'], [1, 'rgba(30,20,14,0.7)']].forEach(([t, c]) => foot.addColorStop(t, c));
-  g.fillStyle = foot;
-  g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 160; i++) {
-    g.fillStyle = `rgba(${r() < 0.5 ? '255,250,235' : '30,22,14'},${r() * 0.16})`;
-    g.fillRect(r() * w, r() * h, 1 + r() * 5, 1);
-  }
-});
-/** Deja una forma de un solo tono (el del medio de una costilla). */
-const plain = (geo) => {
-  geo.attributes.uv.array.fill(0.5);
-  return geo;
-};
 
 /** Una mota redonda y difusa, para vidaspren y humo. */
 const glowDot = (THREE) => canvasTexture(THREE, 32, 32, (g) => {
@@ -252,8 +252,6 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     tela: std({ color: '#ffffff', side: THREE.DoubleSide }),
     avios: kitMaterial(THREE),
     fuego: new THREE.MeshBasicMaterial({ color: '#ffb052' }),
-    bulbo: std({ map: budSkin(THREE) }),
-    hoja: std({ color: '#ffffff', side: THREE.DoubleSide }),
     agua: std({ color: after ? '#5d5a68' : '#7f9c9c' }),
     roca: rock,
     moldeado: castStone(THREE, grain),
@@ -275,7 +273,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
 
   /* ---- mesetas, pilares y borde ---- */
   const stone = rockBuilder(THREE, DEPTH);
-  const { geo, height } = outside(THREE);
+  const { geo, height, surface } = outside(THREE);
   const ground = new THREE.Mesh(geo, rock);
   ground.receiveShadow = true;
   root.add(ground);
@@ -353,17 +351,9 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   rims.castShadow = rims.receiveShadow = true;
   root.add(stone.mesh(rock), rims);
 
-  /* el río Vandonas */
-  const rv = [];
-  for (let i = 0; i < RIVER.length - 1; i++) {
-    const [ax, az] = RIVER[i], [bx, bz] = RIVER[i + 1];
-    // lejos, donde el terreno es más tosco, el agua va apenas por encima
-    const ay = lerp(-0.55, 1, smooth(110, 260, Math.abs(az))), by = lerp(-0.55, 1, smooth(110, 260, Math.abs(bz)));
-    rv.push(ax - 2.6, ay, az, bx - 2.6, by, bz, ax + 2.6, ay, az, ax + 2.6, ay, az, bx - 2.6, by, bz, bx + 2.6, by, bz);
-  }
-  const riverGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(rv, 3));
-  riverGeo.computeVertexNormals();
-  root.add(new THREE.Mesh(riverGeo, mats.agua));
+  /* ---- el río Vandonas ---- */
+  const stream = river(THREE, { line: RIVER, height, surface, rock, grain, sun: look.from, colors: after ? { deep: '#3f4346', pale: '#8f7f78', sky: '#75676a', glint: '#ffc4a4' } : { deep: '#38564e', pale: '#a3987a', sky: '#a9bcc0', glint: '#fff0d0' } });
+  root.add(stream.group);
 
   /* ---- dónde está parado el abismoide: ahí no hay puentes ---- */
   // una de las grandes del oeste, cerca de los campamentos; el rumbo y el lugar justo son para que le entren todas las patas
@@ -413,9 +403,18 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     }
   }
   /** Saca de una lista lo que quedaría en medio del paso. */
-  const offPath = (list) => list.filter((o) => !trodden.some(([x, z]) => Math.abs(x - o.x) < 0.8 && Math.abs(z - o.z) < 0.8));
+  const steps = new Map(), cell = (x, z) => Math.floor(x) * 4096 + Math.floor(z);
+  for (const p of trodden) {
+    const k = cell(...p);
+    if (steps.has(k)) steps.get(k).push(p);
+    else steps.set(k, [p]);
+  }
+  const offPath = (list) => list.filter((o) => {
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (steps.get(cell(o.x + i, o.z + j))?.some(([x, z]) => Math.abs(x - o.x) < 0.8 && Math.abs(z - o.z) < 0.8)) return false;
+    return true;
+  });
 
-  /* ---- lo que crece: rocabrotes, hierba y piedras sueltas ---- */
+  /* ---- lo que crece y las piedras sueltas ---- */
   /** Un punto al azar sobre una lista de triángulos, parejo aunque unos sean mucho más grandes que otros. */
   const sums = new Map();
   const inFaces = (faces) => {
@@ -433,47 +432,28 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   };
   const onMesa = (list) => inFaces(pick(list).faces);
   const wild = LITE ? 0.4 : 1;
-  const buds = [], grass = [], stones = [], trees = [];
-  const budTints = tints(['#8a7a55', '#7c8450', '#a08a5c', '#6f7d4a', '#9c6d4c', '#8f8f58']), grassTints = tints(['#7d8a46', '#94984f', '#6b7c40', '#a39a58']);
+  const stones = [];
   const rockTints = tints(['#a48c6c', '#bba27d', '#8f7a60', '#c7ae88']);
   const big = mesas.filter((m) => m.size > 14), west = big.filter((m) => Math.abs(m.angle) > 1.3);
-  for (let i = 0; i < 1500 * wild * (0.5 + look.green * 0.5); i++) {
-    const [x, y, z] = onMesa(i % 3 ? west : big);
-    buds.push({ x, y: y - 0.04, z, ry: r() * 6, s: 0.16 + r() * r() * 0.42, tint: pick(budTints) });
-  }
-  for (let i = 0; i < 1000 * wild * look.green; i++) {
-    const [x, y, z] = onMesa(west);
-    grass.push({ x, y, z, ry: r() * 6, s: 0.3 + r() * 0.4, tint: pick(grassTints) });
-  }
   for (let i = 0; i < 520 * wild; i++) {
     const [x, y, z] = onMesa(big);
     stones.push({ x, y: y - 0.05, z, ry: r() * 6, s: [0.1 + r() * 0.4, 0.1 + r() * 0.35, 0.1 + r() * 0.4], tint: pick(rockTints) });
   }
   const free = (x, z) => camps.every((c) => Math.hypot(c.x - x, c.z - z) > CAMP.size * 1.6);
-  for (let i = 0; i < 900 * wild; i++) {
-    const z = (r() - 0.5) * 300, x = i % 2 ? riverX(z) + (r() < 0.5 ? -1 : 1) * (3.4 + r() * r() * 22) : -100 - r() * 90;
-    if (Math.hypot(x, z) < 101 || !free(x, z) || Math.abs(x - riverX(z)) < 3.2) continue;
-    const y = height(x, z);
-    if (r() < 0.3) trees.push({ x, y, z, ry: r() * 6, s: 0.7 + r() * 0.9, tint: pick(grassTints) });
-    else (r() < 0.5 ? grass : buds).push({ x, y, z, ry: r() * 6, s: 0.4 + r() * 0.6, tint: pick(r() < 0.5 ? grassTints : budTints) });
+  // cantos en la orilla y en el agua baja
+  for (let i = 0; i < 420 * wild; i++) {
+    const z = (r() - 0.5) * 260, x = stream.x(z) + (r() < 0.5 ? -1 : 1) * (2 + r() * 3.4), y = stream.height(x, z), s = 0.12 + r() * r() * 0.5;
+    if (y > -1 && free(x, z)) stones.push({ x, y: y - s * 0.15, z, ry: r() * 6, s: [s, s * (0.5 + r() * 0.4), s * (0.7 + r() * 0.5)], tint: pick(rockTints) });
   }
+  const plants = flora(THREE, { west, big, inFaces, height: stream.height, bank: stream.bank, riverX: stream.x, free, offPath, craters: lookName === 'oyentes' ? camps.map((c) => [c.x, c.z]) : [], green: look.green, dusk: after });
+  root.add(plants.group);
   const noShadow = (g) => {
     g.traverse((o) => (o.castShadow = false));
     return g;
   };
   const own = { own: true };
   root.add(
-    // rocabrotes: valvas cerradas, con el pie más oscuro
-    piece((p) => p.add('bulbo', lean(THREE, new THREE.LatheGeometry([[0.78, 0], [1.04, 0.4], [0.66, 0.86], [0, 0.98]].map(([a, b]) => new THREE.Vector2(a, b)), LITE ? 5 : 6)), null, own)).instances(mats, offPath(buds)),
-    noShadow(piece((p) => {
-      for (let k = 0; k < 5; k++) p.add('hoja', new THREE.ConeGeometry(0.16, 1.1, 3, 1, true).translate(0, 0.5, 0).rotateX((k % 2 ? 1 : -1) * 0.3).rotateZ((k - 2) * 0.25).translate((k - 2) * 0.2, 0, (k % 3) * 0.22 - 0.2));
-    }).instances(mats, offPath(grass))),
     piece((p) => p.add('roca', boulder(THREE), null, own)).instances(mats, offPath(stones)),
-    // árboles bajos de copa chata, como los que aguantan las tormentas
-    piece((p) => {
-      p.box('madera', 0.16, 1, 0.16);
-      for (const [x, y, z, s] of [[0, 1.05, 0, 0.8], [0.45, 0.85, 0.2, 0.5], [-0.4, 0.9, -0.25, 0.55]]) p.add('bulbo', plain(new THREE.IcosahedronGeometry(s, 0).scale(1, 0.5, 1).translate(x, y, z)), null, own);
-    }).instances(mats, trees),
   );
 
   /* ---- gente ---- */
@@ -491,13 +471,6 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     for (const o of g.children) if (o.material !== mats.tela) o.instanceColor = null;
     return g;
   };
-  if (lookName === 'oyentes') {
-    // vacíos: sólo rocabrotes y piedras
-    for (const c of camps) for (let k = 0; k < 10; k++) {
-      const b = r() * TAU, d = r() * 5.6;
-      buds.push({ x: c.x + Math.cos(b) * d, y: 0.02, z: c.z + Math.sin(b) * d, ry: r() * 6 });
-    }
-  }
   // después de la guerra siguen vivos sólo unos pocos
   const stateOf = (c) => (war ? 'guerra' : !nation && ['Sebarial', 'Kholin', 'Aladar'].includes(c.name) ? 'vivo' : 'vacio');
   const lines = lookName === 'oyentes' ? null : warcamps(THREE, { Pieza, mats, camps, stateOf, colors: COLORS, sand, folk, flag, hall: hallPiece(THREE, Pieza), onlyCloth });
@@ -752,6 +725,8 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       crews.forEach((go) => go(dt));
       storm?.(dt, t);
       beast?.update(t);
+      stream.update(t);
+      plants.update(t);
       lines?.update(t);
       if (smoke) drift(t);
       spren.position.y = Math.sin(t * 0.6) * 0.35;
