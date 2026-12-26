@@ -258,6 +258,12 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   adentro. `coast` es un dibujo con la distancia a la costa: lo usan el agua
   (bajíos y espuma) y el suelo (dónde se abre). `condense` junta en una sola
   malla lo que es de color liso.
+- `js/content/scadrial/3d/tren.js` es el ferrocarril de Elendel: `railway` da la
+  vía (`bed` y `steel` la estiran por una línea), la locomotora con sus ruedas y
+  bielas sueltas, los coches y vagones, la estación, la parada de campo, y las
+  señales y barreras. En `elendel.js`, `consists` dice qué lleva cada tren y
+  `crossings` son los pasos a nivel: todo lo que ande por un camino que corte las
+  vías tiene que pedir sus frenadas con `railStops` (en `sail`, el último dato).
 - `js/content/scadrial/3d/calle.js` es lo que le da vida a esas calles: árboles,
   flores, faroles, gente, autos, trenes y lanchas. `renacimiento.js` es el
   mausoleo del Campo del Renacimiento, con las estatuas de Vin y Elend.

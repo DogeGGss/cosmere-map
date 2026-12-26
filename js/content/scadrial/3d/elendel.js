@@ -24,6 +24,7 @@ import { STREETS, streets, quayTexture } from './suelo.js';
 import { waterfront } from './orilla.js';
 import { port } from './puerto.js';
 import { farmland, markings, rural, hedge } from './campo.js';
+import { railway, RAIL, HALF, WHEELS, SIDE } from './tren.js';
 
 const P = ([x, y]) => [(x - 500) / 10, (y - 320) / 10];
 const at = (x, y) => P(E(x, y)); // del marco del plano oficial a la escena
@@ -369,7 +370,21 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     [[320, 60], [130, 34], [70, 26], ...es(RAILS[1]).map(P), [-12, 44], [-6, 70], [20, 130], [60, 300]],
     [...es(RAILS[2].slice(1)).map(P), [-25.6, 27], [-21, 37], [-14.4, 44.5], [-6.75, 70.3], [19.3, 130.4], [59.2, 300.3]],
   ].map((pts) => smooth(THREE, pts, 0.6));
-  rails[2].splice(0, rails[2].findIndex(([x, z]) => Math.hypot(x, z) > MID + 1.7)); // la estación, del lado de afuera del anillo
+  // la terminal, del lado de afuera del anillo: en los andenes la vía va derecha, y recién después dobla
+  {
+    const line = rails[2].slice(rails[2].findIndex(([x, z]) => Math.hypot(x, z) > MID + 2.1)), way = track(line), q = way.at(8.6), l = Math.hypot(q.x - line[0][0], q.z - line[0][1]);
+    const straight = [0, 1.5, 3, 4.5, 6, 7.4].map((s) => [line[0][0] + ((q.x - line[0][0]) * s) / l, line[0][1] + ((q.z - line[0][1]) * s) / l]);
+    rails[2] = smooth(THREE, [...straight, ...line.filter((_, i) => way.acc[i] > 10 && i % 3 === 0)], 0.6);
+  }
+  /** Las otras dos vías de la estación: van a la par y se juntan con la principal pasando el camino de ronda. */
+  const sidings = [-1, 1].map((k) => {
+    const way = track(rails[2]), pts = [];
+    for (let s = 0; s <= 12; s += 0.4) {
+      const { x, z, ry } = way.at(s), o = k * SIDE * C * (1 - THREE.MathUtils.smoothstep(s, 7.9, 11.8));
+      pts.push([x + Math.sin(ry) * o, z + Math.cos(ry) * o]);
+    }
+    return pts;
+  });
   const banks = (pts, w, open = false, mat = still) => {
     wet(ribbon(THREE, pts, w + 0.04, WATER + (mat === delta ? 0.004 : 0)), mat);
     const town = pts.filter(([x, z]) => Math.hypot(x, z) < (open ? END - 0.98 : RAD + 7.6) && Math.hypot(x, z) > MOAT - 0.1 && !inBay(x, z));
@@ -600,13 +615,26 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   place(G.manor(1), lx, lz, -0.3, 2.15, [2.6, 1.8, 1.4], 'Mansión Ladrian', 2.8);
 
   // la estación, donde termina la línea del sudoeste
+  const T = railway(THREE, G), props = new G.Pieza(), terminal = {}, waiting = [], glows = []; // lo menudo, la gente que espera y las luces
   {
     const [a, b] = rails[2], ry = Math.atan2(a[0] - b[0], a[1] - b[1]);
-    const x = a[0] - Math.sin(ry) * 0.6, z = a[1] - Math.cos(ry) * 0.6;
-    solid(G.station(), x, z, ry);
-    for (const k of [-2.5, -1.2, 0.5]) taken.push([x + Math.sin(ry) * k, z + Math.cos(ry) * k, 1.55]);
-    G.shade(root, x, 0, z, 2.4, 1.5, 2.4);
-    mark('Estación', x, 2.7, z, null, 'note');
+    const x = a[0] - Math.sin(ry) * 0.6, z = a[1] - Math.cos(ry) * 0.6, st = T.station();
+    terminal.at = (u, v) => [x + Math.cos(ry) * u + Math.sin(ry) * v, z - Math.sin(ry) * u + Math.cos(ry) * v];
+    terminal.ry = ry;
+    solid(st.piece, x, z, ry);
+    props.absorb(st.detail, x, 0, z, ry, C);
+    for (const [u, y, v, w] of st.people) waiting.push([...terminal.at(u * C, v * C), y * C, w]);
+    for (const [u, y, v] of st.lights) glows.push((([p, q]) => [p, y * C, q])(terminal.at(u * C, v * C)));
+    for (const k of [1, -0.3, -1.5, -2.7]) taken.push([...terminal.at(0, k), 1.55]);
+    for (const k of [-3.9, -4.9, -5.9, -6.9, -8, -9, -10]) taken.push([...terminal.at(0, k), k < -8.5 ? 0.9 : 1.15]);
+    // la cabina del señalero y el tanque de agua, a la salida de los andenes
+    solid(T.signalbox(), ...terminal.at(1.62, -5.5), ry - Math.PI / 2);
+    taken.push([...terminal.at(1.65, -5.5), 0.5]);
+    solid(T.watertower(), ...terminal.at(-1.58, -4.6), ry + Math.PI / 2);
+    taken.push([...terminal.at(-1.6, -4.6), 0.45]);
+    G.shade(root, x, 0, z, 2.6, 1.5, 2.6);
+    G.shade(root, ...(([p, q]) => [p, 0, q])(terminal.at(0, -2.4)), 2.4, 1.4, 2.4);
+    mark('Estación', x, 4.3, z, null, 'note');
   }
 
   // La Aldea: el enclave de los terrisanos, cabañas entre árboles
@@ -670,10 +698,19 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
 
   /* ---------- las vías ---------- */
 
-  const ballast = lam({ color: '#7d7468' }), steel = lam({ color: '#4a4846' });
-  for (const pts of rails) {
-    lay(ribbon(THREE, pts, 0.42, -0.04, 0, 0.14), ballast);
-    for (const k of [-0.09, 0.09]) lay(ribbon(THREE, pts, 0.035, 0.115, k), steel);
+  for (const pts of [...rails, ...sidings]) {
+    // lejos de la ciudad alcanza con menos puntos y rieles chatos; en la bruma, con nada
+    const runs = [];
+    pts.forEach((p, i) => {
+      const d = Math.hypot(...p), far = d > 58, run = runs[runs.length - 1];
+      if (d > 210) return;
+      if (!run || run.far !== far) runs.push({ far, pts: run ? [run.pts[run.pts.length - 1], p] : [p] });
+      else if (!far || i % 4 === 0) run.pts.push(p);
+    });
+    for (const run of runs) if (run.pts.length > 1) {
+      lay(T.bed(run.pts, sidings.includes(pts) ? 0.04 : 0), mats.via);
+      for (const geo of T.steel(run.pts, run.far)) lay(geo, mats.riel);
+    }
   }
 
   /* ---------- el puerto ---------- */
@@ -867,6 +904,38 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   };
   for (const pts of rails) marks.line(pts.filter(([x, z]) => Math.hypot(x, z) > RAD + 2 && Math.hypot(x, z) < 130), 'pasto', 1.5);
   for (const [x, z] of basins) marks.spot(x, z, 2.1, 'cesped');
+  // las paradas: un andén junto a la vía, cerca de un pueblo, con su camino hasta la ruta
+  const halts = [];
+  const roadPts = [...Array.from({ length: 500 }, (_, i) => land.ring(land.FROM + (i / 499) * (land.TO - land.FROM))), ...AVENUES.flatMap((a) => Array.from({ length: 90 }, (_, i) => land.radial(a, RAD + 4 + i * 0.4)))].filter(([x, z]) => land.toRoad(x, z) < 0.3);
+  for (const [ti, d0, d1] of [[0, 36, 50], [2, 34, 50]]) {
+    const way = track(rails[ti]);
+    let best = null;
+    for (let s = 2; s < way.total - 2; s += 0.3) {
+      const { x, z, ry } = way.at(s), d = Math.hypot(x, z);
+      if (d < d0 || d > d1) continue;
+      for (const turn of [0, Math.PI]) {
+        const a = ry + turn, at = (u, v) => [x + Math.cos(a) * u + Math.sin(a) * v, z - Math.sin(a) * u + Math.cos(a) * v];
+        const room = Math.min(...[[-1.9, 0.45], [1.9, 0.45], [0, 0.6], [-0.7, 1.05], [0.7, 1.05]].map(([u, v]) => (([p, q]) => (basins.some(([m, n]) => Math.hypot(m - p, n - q) < 1.8) || Math.abs(q - farZ(p)) < 2 ? 0 : land.toRoad(p, q)))(at(u, v))));
+        const bend = Math.abs(Math.sin(way.at(s + 1.7).ry - way.at(s - 1.7).ry)), score = Math.min(room, 0.7) * 3 - Math.min(3, room) * 0.25 - bend * 6;
+        if (room > 0.5 && (!best || score > best.score)) best = { score, s, x, z, a, at };
+      }
+    }
+    if (!best) continue;
+    const { x, z, a, at, s } = best, h = T.halt();
+    halts.push({ ti, s, x, z });
+    build3(h.piece, x, z, a);
+    props.absorb(h.detail, x, groundY(x, z) - 0.006, z, a, C);
+    for (const [u, y, v, w] of h.people) waiting.push([...at(u * C, v * C), y * C - 0.015, w]);
+    for (const [u, y, v] of h.lights) glows.push((([p, q]) => [p, y * C, q])(at(u * C, v * C)));
+    for (const [u, v, q] of [[-1.5, 0.4, 0.7], [1.5, 0.4, 0.7], [0, 0.5, 0.8], [0, 1.1, 0.75]]) yards.push([...at(u, v), q]);
+    // hasta la ruta más cercana, sin cruzar las vías
+    const door = at(0, 1.35), far3 = (p) => Math.hypot(p[0] - door[0], p[1] - door[1]);
+    const to = roadPts.filter((p) => far3(p) < 14 && !Array.from({ length: 30 }, (_, i) => (i + 1) / 30).some((t) => onRail(door[0] + (p[0] - door[0]) * t, door[1] + (p[1] - door[1]) * t, 0.1))).sort((a, b) => far3(a) - far3(b))[0];
+    marks.spot(...at(0, 1.35), 0.85, 'tierra');
+    if (to) marks.line([at(0, 1.2), to], 'tierra', 0.26, 0.95);
+    for (const [u, v] of [[-1.2, 1.15], [1.25, 1.2], [-1.7, 1], [1.8, 0.95]]) plant(...at(u, v), 0.075);
+    farLamps.push(at(0.55, 1.45), at(-0.55, 1.45));
+  }
   // pueblos, donde el camino de ronda cruza una avenida
   for (const a of [(-5 * Math.PI) / 8, -Math.PI / 8, (3 * Math.PI) / 8]) {
     let d0 = 45;
@@ -1024,7 +1093,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
         const [ax, az] = pts[i - 1], [bx, bz] = pts[i], l = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / l, nz = (bx - ax) / l, x = bx + nx * 0.5, z = bz + nz * 0.5, d = Math.hypot(x, z);
         left -= l;
         if (left > 0) continue;
-        if (d < RAD + 3.4 || d > 96 || nearBay(x, z, 0.6) || basins.some(([p, q]) => Math.hypot(p - x, q - z) < 1.3)) {
+        if (d < RAD + 3.4 || d > 96 || nearBay(x, z, 0.6) || halts.some((h) => Math.hypot(h.x - x, h.z - z) < 3.1) || basins.some(([p, q]) => Math.hypot(p - x, q - z) < 1.3)) {
           last = null;
           continue;
         }
@@ -1088,7 +1157,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     if (d > 0.9 || r() < 0.3) leaf(ax + x, az + z, 0.085);
   }
   const lamps = [];
-  const free = (x, z) => !wetAt(x, z) && !hit(x, z, 0.05) && !nearBay(x, z, 0.3) && !onRail(x, z, 0.12);
+  const free = (x, z) => !sidings.some((pts) => within(x, z, pts, 0.75)) && !wetAt(x, z) && !hit(x, z, 0.05) && !nearBay(x, z, 0.3) && !onRail(x, z, 0.12);
   for (const a of AVENUES) for (let d = MOAT + 0.9, i = 0; d < RAD - 0.6; d += 0.42, i++) for (const k of [-1, 1]) {
     const [x, z] = along(a)(d, k * (STREETS.avenue + 0.075));
     if (!free(x, z)) continue;
@@ -1129,7 +1198,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     g.fillStyle = gr;
     g.fillRect(0, 0, 64, 64);
   });
-  const spots = [...tomb.lights.map(([x, y, z]) => [x * C, y * C, z * C]), ...lamps.map((l) => [l.x, (l.y ?? 0) + (l.two ? 0.54 : 0.45), l.z]), [LIGHT[0], WATER + 26 * C * 1.15, LIGHT[1]], [mole[4][0], WATER + 0.92, mole[4][1]], ...heads.map(([x, y, z]) => [x, y + 0.9, z])];
+  const spots = [...tomb.lights.map(([x, y, z]) => [x * C, y * C, z * C]), ...lamps.map((l) => [l.x, (l.y ?? 0) + (l.two ? 0.54 : 0.45), l.z]), [LIGHT[0], WATER + 26 * C * 1.15, LIGHT[1]], [mole[4][0], WATER + 0.92, mole[4][1]], ...glows, ...heads.map(([x, y, z]) => [x, y + 0.9, z])];
   root.add(new THREE.Points(
     new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(spots.flat(), 3)),
     new THREE.PointsMaterial({ map: halo, size: night ? 1.25 : 0.8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: look.halo, fog: false }),
@@ -1155,7 +1224,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       if (u < b.half && v < b.w) y = Math.max(y, b.y(u / C) * C);
     }
     if (Math.abs(x - RAD) < 0.6) y = Math.max(y, Math.min(0.55, Math.max(0, 3.2 - Math.abs(z - ez)) * 0.6));
-    for (const pts of close) if (within(x, z, pts, 0.5)) y = Math.max(y, 0.03 + 0.095 * Math.min(1, (0.5 - distToLine(x, z, pts)) / 0.2));
+    for (const pts of [...close, ...sidings]) if (within(x, z, pts, 0.7)) y = Math.max(y, 0.01 + 0.112 * Math.min(1, (0.7 - distToLine(x, z, pts)) / 0.4));
     return y;
   };
   // las copias de un mismo vehículo se dibujan de una vez; `moved` las lleva adonde se las puso
@@ -1192,37 +1261,155 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     o.rotation.set(0, p.ry, p.tilt);
   };
 
-  // los trenes llevan una locomotora en cada punta: van, paran, y vuelven con la otra adelante
-  const engines = moving(G.engine(), 6), coaches = moving(G.coach(), 13);
-  const steam = steamTrail(THREE, root, look.smoke);
-  const trains = [[rails[0], 4, 2.2, 22], [rails[1], 5, 2.5, 60], [rails[2], 4, 1.8, 0]].map(([pts, n, v, s]) => {
-    const way = track(pts), cars = [engines.pop(), ...coaches.splice(0, n), engines.pop()], off = [0];
-    for (let i = 1; i < cars.length; i++) off.push(off[i - 1] + (i === 1 || i === cars.length - 1 ? 1.22 : 1.14));
-    // la punta lejana queda en la bruma, bien afuera de la ciudad
-    const near = pts.map(([x, z], i) => (Math.hypot(x, z) < 120 ? way.acc[i] : null)).filter((q) => q !== null), lo = near[0] + 0.75, hi = near[near.length - 1] - off[off.length - 1] - 0.75;
-    return { way, cars, off, V: v, v: s ? v : 0, lo, hi, s: Math.min(hi, lo + s), dir: 1, rest: 0, puff: 0 };
+  // los trenes llevan una locomotora en cada punta: van, paran, y vuelven con la otra adelante.
+  // El del norte es el rápido, por el sur va el de carga, y el que llega a la estación es el local
+  const LIVERY = { rapido: ['#234a3c', '#5d2226'], carga: ['#2d3034'], local: ['#7b2a25', '#7b2a25'], azul: ['#243f63', '#2d4a6e'] };
+  const FREIGHT = { cerrado: ['#7a4030', '#6b5a40', '#53604c'], carbon: ['#4c4a4a', '#5b4334'], tanque: ['#8f8d86', '#3f4347'], troncos: ['#ffffff'], cola: ['#a3392c'] };
+  const seats = (n) => Array(n).fill('pasajeros');
+  const consists = [
+    { line: 0, v: 2.3, from: 22, paint: 'rapido', cars: ['correo', ...seats(LITE ? 4 : 5)] },
+    { line: 1, v: 1.9, from: 60, paint: 'carga', cars: ['cerrado', 'carbon', 'carbon', 'tanque', 'cerrado', 'troncos', 'tanque', 'cerrado', 'cola'].slice(LITE ? 3 : 0) },
+    { line: 2, v: 1.8, from: 0, paint: 'local', cars: seats(3) },
+    // los que esperan turno en las vías de al lado
+    { siding: 0, paint: 'azul', cars: seats(3), engine: true },
+    { siding: 1, paint: 'rapido', cars: [...seats(2), 'correo'] },
+  ];
+  const stock = {}, order = (kind, tint) => (stock[kind] ??= []).push(tint);
+  consists.forEach((q) => {
+    const [loco, paint = loco] = LIVERY[q.paint];
+    q.kinds = q.siding === undefined ? ['engine', ...q.cars, 'engine'] : [...(q.engine ? ['engine'] : []), ...q.cars];
+    q.at = q.kinds.map((k, i) => [k, order(k, k === 'engine' ? loco : FREIGHT[k] ? FREIGHT[k][i % FREIGHT[k].length] : paint) - 1]);
   });
-  const moveTrain = (tr, dt) => {
-    const left = tr.dir > 0 ? tr.hi - tr.s : tr.s - tr.lo;
+  const rolling = Object.fromEntries(Object.entries(stock).map(([k, tints]) => [k, moving(k === 'engine' ? T.engine() : FREIGHT[k] ? T.wagon(k) : T.coach(k), tints.length, tints)]));
+  const halfOf = (k) => (HALF[k] ?? (FREIGHT[k] ? HALF.freight : HALF.coach)) * C;
+  const nEngines = stock.engine.length, wheels = moving(T.driver(), nEngines * 6, null, true), rods = moving(T.rod(), nEngines * 2, null, true);
+  /** Las ruedas y las bielas siguen a su locomotora y giran lo que ella avanzó. */
+  const roll = (i, run) => {
+    const e = rolling.engine[i], c = Math.cos(e.rotation.y), s = Math.sin(e.rotation.y);
+    const set = (o, u, y, v, turn) => {
+      o.position.set(e.position.x + (c * u + s * v) * C, e.position.y + y * C, e.position.z + (-s * u + c * v) * C);
+      o.rotation.set(0, e.rotation.y, turn);
+    };
+    [-1, 1].forEach((k, side) => {
+      const a = -run / (WHEELS.r * C) + (side * Math.PI) / 2;
+      WHEELS.at.forEach((u, j) => set(wheels[i * 6 + side * 3 + j], u, WHEELS.r, k * WHEELS.z, a));
+      set(rods[i * 2 + side], WHEELS.at[1] + Math.cos(a) * WHEELS.crank, WHEELS.r + Math.sin(a) * WHEELS.crank, k * (WHEELS.z + 0.2), 0);
+    });
+  };
+  const steam = steamTrail(THREE, root, look.smoke);
+  const trains = [];
+  for (const q of consists) {
+    const cars = q.at.map(([k, i]) => rolling[k][i]), off = [0];
+    for (let i = 1; i < cars.length; i++) off.push(off[i - 1] + halfOf(q.kinds[i - 1]) + halfOf(q.kinds[i]));
+    if (q.siding !== undefined) {
+      const way = track(sidings[q.siding]);
+      cars.forEach((c, i) => {
+        drop(c, way.at(0.2 + halfOf(q.kinds[0]) + off[i]), RAIL * C);
+        if (q.kinds[i] === 'engine') {
+          c.rotation.y += Math.PI;
+          roll(q.at[i][1], 0.3);
+        }
+      });
+      continue;
+    }
+    const pts = rails[q.line], way = track(pts), long = off[off.length - 1];
+    // la punta lejana queda en la bruma, bien afuera de la ciudad
+    const near = pts.map(([x, z], i) => (Math.hypot(x, z) < 120 ? way.acc[i] : null)).filter((s) => s !== null), lo = near[0] + 0.8, hi = near[near.length - 1] - long - 0.75;
+    trains.push({
+      way, cars, off, long, lo, hi, V: q.v, v: q.from ? q.v : 0, s: Math.min(hi, lo + q.from), dir: 1, rest: 0, puff: 0, ends: [q.at[0][1], q.at[q.at.length - 1][1]],
+      stops: halts.filter((h) => h.ti === q.line).map((h) => h.s - long / 2), last: null,
+    });
+  }
+  const headlight = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(trains.length * 3), 3));
+  {
+    const o = new THREE.Points(headlight, new THREE.PointsMaterial({ map: halo, size: night ? 2.1 : 0.9, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: look.halo, fog: false }));
+    o.frustumCulled = false;
+    root.add(o);
+  }
+  const moveTrain = (tr, dt, n) => {
+    // hasta dónde puede seguir: la punta de la línea, o la parada que tenga adelante
+    let left = tr.dir > 0 ? tr.hi - tr.s : tr.s - tr.lo, halt = null;
+    if (tr.last !== null && Math.abs(tr.s - tr.last) > 1.5) tr.last = null;
+    for (const s of tr.stops) if (s !== tr.last && (s - tr.s) * tr.dir > -0.02 && (s - tr.s) * tr.dir < left) {
+      left = Math.max(0, (s - tr.s) * tr.dir);
+      halt = s;
+    }
     if (tr.rest > 0) tr.rest -= dt;
     else if (left < 0.02) {
-      tr.dir *= -1;
-      tr.rest = 5;
+      if (halt === null) tr.dir *= -1;
+      tr.last = halt;
+      tr.rest = halt === null ? 8 : 6;
       tr.v = 0;
     } else {
-      tr.v = Math.min(tr.V, tr.v + dt * 0.4, Math.sqrt(0.7 * left) + 0.02);
+      tr.v = Math.min(tr.V, tr.v + dt * 0.35, Math.sqrt(0.6 * left) + 0.02);
       tr.s += Math.min(left, tr.v * dt) * tr.dir;
     }
     tr.cars.forEach((c, i) => {
-      drop(c, tr.way.at(tr.s + tr.off[i]), 0.125);
+      drop(c, tr.way.at(tr.s + tr.off[i]), RAIL * C);
       if (!i) c.rotation.y += Math.PI;
     });
-    if ((tr.puff -= dt * (0.5 + tr.v)) < 0) {
-      tr.puff = 0.55;
-      const c = tr.cars[tr.dir > 0 ? tr.cars.length - 1 : 0];
-      steam.emit(c.position.x + Math.cos(c.rotation.y) * 0.54, 0.67, c.position.z - Math.sin(c.rotation.y) * 0.54);
+    roll(tr.ends[0], -tr.s);
+    roll(tr.ends[1], tr.s);
+    const c = tr.cars[tr.dir > 0 ? tr.cars.length - 1 : 0], fx = Math.cos(c.rotation.y), fz = -Math.sin(c.rotation.y);
+    headlight.attributes.position.setXYZ(n, c.position.x + fx * 0.62, c.position.y + 0.368, c.position.z + fz * 0.62);
+    headlight.attributes.position.needsUpdate = true;
+    if ((tr.puff -= dt * (0.35 + tr.v)) < 0) {
+      tr.puff = 0.5;
+      steam.emit(c.position.x + fx * 0.52, c.position.y + 0.5, c.position.z + fz * 0.52);
     }
   };
+  // las señales: el brazo sube cuando viene un tren y vuelve a caer cuando pasó
+  const semaphores = [];
+  trains.forEach((tr, ti) => {
+    const plant = (s, o, up) => {
+      const { x, z, ry } = tr.way.at(s), px = x + Math.sin(ry) * o, pz = z + Math.cos(ry) * o;
+      if (!nearBay(px, pz, 0.3) && !basins.some(([p, q]) => Math.hypot(p - px, q - pz) < 1.2) && !onRoad(px, pz, 0.05) && land.toRoad(px, pz) > 0.3) semaphores.push({ tr, s, x: px, z: pz, ry: ry + Math.PI / 2, up, a: 0 });
+    };
+    if (ti === 2) for (const k of [-1, 1]) plant(6.35, k * 1.14);
+    tr.way.acc.forEach((s, i) => {
+      if (!i) return;
+      const d = Math.hypot(...tr.way.pts[i]), b = Math.hypot(...tr.way.pts[i - 1]);
+      if ((d > RAD + 5) !== (b > RAD + 5)) plant(s, 0.46);
+    });
+    for (const h of halts) if (h.ti === consists[ti].line) for (const k of [-1, 1]) plant(h.s + k * 2.6, 0.46);
+  });
+  put(T.signal(), semaphores.map((o) => ({ ...o, s: C })), true, true);
+  const flags = moving(T.arm(), semaphores.length, null, true);
+  const moveSignals = (dt) => semaphores.forEach((o, i) => {
+    const { tr } = o, a = tr.s - 0.6, b = tr.s + tr.long + 0.6, far2 = o.s > b ? (tr.dir > 0 ? o.s - b : 99) : o.s < a ? (tr.dir < 0 ? a - o.s : 99) : 0;
+    o.a += ((tr.rest <= 0 && far2 < 13 ? 0.8 : 0) - o.a) * Math.min(1, dt * 3);
+    flags[i].position.set(o.x, 0.62, o.z);
+    flags[i].rotation.set(0, o.ry, o.a);
+  });
+  // los pasos a nivel: quién cruza, con qué ancho, y sus dos barreras
+  const crossings = [];
+  const crossingAt = (x, z, ry, tr, w) => {
+    let c = crossings.find((q) => Math.hypot(q.x - x, q.z - z) < 0.5);
+    if (!c) {
+      const s = tr.way.acc[tr.way.pts.reduce((b, p, i) => (Math.hypot(p[0] - x, p[1] - z) < Math.hypot(tr.way.pts[b][0] - x, tr.way.pts[b][1] - z) ? i : b), 0)];
+      const half = tr === trains[2] && sidings.some((pts) => within(x, z, pts, 1)) ? SIDE * C : 0, slant = 1 / Math.max(0.4, Math.abs(Math.sin(tr.way.at(s).ry - ry))) - 1;
+      // si la calle corta la vía en diagonal, hay que frenar más lejos (`pad`)
+      crossings.push((c = { x, z, ry, tr, w, s, half, slant, pad: half + slant * 0.6, busy: false, soon: false, a: 1.4 }));
+    }
+    return c;
+  };
+  /** Dónde corta las vías un recorrido: ahí hay que frenar si viene un tren. */
+  const railStops = (way, w) => trains.flatMap((tr) => {
+    const list = [];
+    let best = null; // el punto más cercano al eje de la vía, en cada pasada
+    way.pts.forEach(([x, z], i) => {
+      const d = Math.hypot(x, z) < 80 && within(x, z, tr.way.pts, 0.12) ? distToLine(x, z, tr.way.pts) : null;
+      if (d !== null && (!best || d < best.d)) best = { d, x, z, i };
+      if (d === null && best) {
+        list.push({ s: way.acc[best.i], x: best.x, z: best.z, gate: crossingAt(best.x, best.z, way.at(way.acc[best.i]).ry, tr, w) });
+        best = null;
+      }
+    });
+    return list;
+  });
+  const ahead = (from, to, all) => (((to - from) % all) + all) % all;
+  /** ¿Está llegando a una barrera baja? Los carros, que tardan en cruzar, ni entran si hay un tren en camino. */
+  const held = (s, stops, all, slow) => stops?.some((p) => p.gate && (slow ? p.gate.soon : p.gate.busy) && ((g) => g > 0.72 + p.gate.pad && g < 1.1 + p.gate.pad)(ahead(s, p.s, all)));
 
   // los automóviles: cada octante tiene su vuelta (sale por una avenida, sigue el
   // anillo y vuelve por la otra), y el anillo del medio, una en cada sentido
@@ -1243,21 +1430,11 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   loops.push({ ways: [arc(MID - 0.14, 0, TAU).slice(1)], n: LITE ? 6 : 12 }, { ways: [arc(MID + 0.14, TAU, 0).slice(1)], n: LITE ? 6 : 12 });
   const total = loops.reduce((s, l) => s + l.n, 0), PAINT = ['#8c2f2a', '#2f4a68', '#3a5a42', '#34343a', '#c9b78c', '#6d4a2e', '#7a1f3a'];
   const pool = [['cerrado', 0.5], ['abierto', 0.28], ['reparto', 0.22]].flatMap(([k, part]) => moving(G.motorcar(k), Math.ceil(total * part) + 1, PAINT));
-  const rp = rng('el-autos'), crossings = [];
+  const rp = rng('el-autos');
   const drives = loops.map(({ ways, n }, li) => {
-    const pts = soften(ways.flat(), 1), way = track(pts, { closed: true, height: roadY }), stops = [];
+    const pts = soften(ways.flat(), 1), way = track(pts, { closed: true, height: roadY });
     // dónde esperar: en los pasos a nivel y, en el anillo, a quien sale por la avenida
-    rails.forEach((line, ti) => {
-      let was = false;
-      pts.forEach(([x, z], i) => {
-        const now = within(x, z, line, 0.12);
-        if (now && !was) {
-          stops.push({ s: way.acc[i], x, z, tr: trains[ti] });
-          if (!crossings.some((c) => Math.hypot(c[0] - x, c[1] - z) < 0.2)) crossings.push([x, z, way.at(way.acc[i]).ry]);
-        }
-        was = now;
-      });
-    });
+    const stops = railStops(way, li < feeders ? 6 : 5);
     if (li >= feeders) for (const a of AVENUES) {
       const [x, z] = polar(a, MID), i = pts.reduce((b, p, j) => (Math.hypot(p[0] - x, p[1] - z) < Math.hypot(pts[b][0] - x, pts[b][1] - z) ? j : b), 0);
       stops.push({ s: way.acc[i], x, z });
@@ -1265,19 +1442,16 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     return { way, stops, cars: Array.from({ length: n }, (_, i) => ({ s: ((i + rp() * 0.5) / n) * way.total, v: 0.5, o: pool.splice(Math.floor(rp() * pool.length), 1)[0] })) };
   });
   for (const o of pool) o.position.y = -50; // los que sobran
-  for (const [x, z, ry] of crossings) fixed.absorb(new G.Pieza().box('madera', 9, 0.22, 3.2, 0, 1), x, 0, z, ry, C);
-  const SPEED = 0.55, ahead = (from, to, all) => (((to - from) % all) + all) % all;
+  const SPEED = 0.55;
   const moveAutos = (dt) => {
-    for (const { stops } of drives) for (const p of stops) p.busy = p.tr
-      ? p.tr.cars.some((c) => Math.hypot(c.position.x - p.x, c.position.z - p.z) < 1.5)
-      : drives.slice(0, feeders).some((d) => d.cars.some(({ o }) => {
+    for (const { stops } of drives) for (const p of stops) if (!p.gate) p.busy = drives.slice(0, feeders).some((d) => d.cars.some(({ o }) => {
         // el que viene llegando, o el que todavía no terminó de pasar
         const dx = p.x - o.position.x, dz = p.z - o.position.z, to = dx * Math.cos(o.rotation.y) - dz * Math.sin(o.rotation.y);
         return dx * dx + dz * dz < 1.7 && to > -0.45;
       }));
     for (const { way, stops, cars } of drives) cars.forEach((c, i) => {
       const next = cars[(i + 1) % cars.length];
-      const hold = (cars.length > 1 && ahead(c.s, next.s, way.total) < 0.75) || stops.some((p) => p.busy && (([g, m]) => g > m - 0.15 && g < m + 0.2)([ahead(c.s, p.s, way.total), p.tr ? 0.75 : 0.62]));
+      const hold = (cars.length > 1 && ahead(c.s, next.s, way.total) < 0.75) || held(c.s, stops, way.total) || stops.some((p) => p.busy && ((g) => g > 0.47 && g < 0.82)(ahead(c.s, p.s, way.total)));
       c.v = hold ? Math.max(0, c.v - dt * 1.6) : Math.min(SPEED, c.v + dt * 0.5);
       c.s += c.v * dt;
       drop(c.o, way.at(c.s));
@@ -1286,9 +1460,9 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
 
   // barcazas por el río y lanchas por los canales, siempre por su mano
   const fleet = [];
-  const sail = (pts, boats, v, y, height) => {
-    const way = track(soften(pts, 1), { closed: true, height });
-    boats.forEach((o, i) => fleet.push({ way, o, v, y, s: ((i + 0.35) / boats.length) * way.total }));
+  const sail = (pts, boats, v, y, height, road = 0) => {
+    const way = track(soften(pts, 1), { closed: true, height }), stops = road ? railStops(way, road) : null;
+    boats.forEach((o, i) => fleet.push({ way, o, v, y, stops, s: ((i + 0.35) / boats.length) * way.total }));
   };
   const barges = moving(G.barge(), 7);
   const reach = east.filter(([x, z]) => Math.hypot(x, z) > MOAT + 2.4 && x < 62).sort((a, b) => a[0] - b[0]);
@@ -1334,29 +1508,90 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       if (pts.every(([x, z]) => clear(x, z, 0.02) && !wetAt(x, z))) ways.push([pts, 0.012], [pts, 0.012]);
     }
     const n = Math.min(ways.length, LITE ? 30 : 100), COATS = ['#3a3f52', '#5a4636', '#2f2f35', '#4d5a48', '#6b5a44'], GOWNS = ['#8c4a4a', '#3f5f7a', '#e2d6c0', '#6a4a72', '#a98a4e'];
-    const crowd = [moving(G.walker(false), Math.ceil(n / 2), COATS, true), moving(G.walker(true), Math.ceil(n / 2), GOWNS, true)];
+    const crowd = [moving(G.walker(false), Math.ceil(n / 2) + 6, COATS, true), moving(G.walker(true), Math.ceil(n / 2) + 6, GOWNS, true)];
     for (let i = 0; i < n; i++) {
       const [pts, off] = ways.splice(Math.floor(rw() * ways.length), 1)[0], way = track(thereAndBack(pts, () => off), { closed: true });
-      fleet.push({ way, o: crowd[i % 2][i >> 1], v: 0.045 + rw() * 0.03, y: 0.003, s: rw() * way.total });
+      fleet.push({ way, o: crowd[i % 2].pop(), v: 0.045 + rw() * 0.03, y: 0.003, s: rw() * way.total });
     }
+    // y por los andenes de la estación
+    crowd.flat().forEach((o, i) => {
+      const u = (i % 2 ? 1 : -1) * 0.41, way = track(thereAndBack(cutLine(terminal.at(u, 0.4), terminal.at(u, -4.8), 0.3), () => 0.1 + (i % 3) * 0.04), { closed: true });
+      fleet.push({ way, o, v: 0.05 + rw() * 0.03, y: T.PY * C, s: rw() * way.total });
+    });
   }
   // por el campo: automóviles en el camino que rodea la ciudad y carros de heno en los que salen de ella
   {
     const around = Array.from({ length: 700 }, (_, i) => land.ring(land.FROM + 0.03 + (i / 699) * (land.TO - land.FROM - 0.06))), up = (x, z) => roadY(x, z) + 0.002;
-    sail(thereAndBack(around, () => 0.09), moving(G.motorcar('abierto'), LITE ? 5 : 9, PAINT, true), 0.42, 0, up);
+    sail(thereAndBack(around, () => 0.09), moving(G.motorcar('abierto'), LITE ? 5 : 9, PAINT, true), 0.42, 0, up, 3.6);
     const out = AVENUES.filter((a) => outside(...land.radial(a, 44), 0.3)), carts = moving(K.wain(), out.length, null, true);
-    out.forEach((a, i) => sail(thereAndBack(Array.from({ length: 60 }, (_, j) => land.radial(a, RAD + 3.4 + (j / 59) * 19)), () => 0.09), [carts[i]], 0.075 + (i % 3) * 0.012, 0, up));
+    out.forEach((a, i) => sail(thereAndBack(Array.from({ length: 60 }, (_, j) => land.radial(a, RAD + 3.4 + (j / 59) * 19)), () => 0.09), [carts[i]], 0.075 + (i % 3) * 0.012, 0, up, 3));
   }
   const moveBoats = (dt) => {
-
     for (const b of fleet) {
-      b.s += dt * b.v;
+      if (!b.stops || !held(b.s, b.stops, b.way.total, b.v < 0.2)) b.s += dt * b.v;
       drop(b.o, b.way.at(b.s), b.y);
     }
   };
 
-  root.add(condense(fixed).group(mats, { occludes: false }));
-  for (const tr of trains) moveTrain(tr, 0);
+  // los pasos a nivel, con sus barreras
+  {
+    const posts = [];
+    for (const c of crossings) {
+      const { x, z, ry, w, half, pad, slant } = c, fx = Math.cos(ry), fz = -Math.sin(ry);
+      fixed.absorb(T.crossing(w, half / C + slant * 2.9, w < 5 ? 'tierra2' : 'calle'), x, 0, z, ry, C);
+      // cada barrera, a la derecha del que llega; si ahí pasa la vía, enfrente
+      c.arms = [-1, 1].flatMap((k) => [-k, k].map((q) => {
+        const e = q * (w / 2 + 0.7) * C;
+        return { x: x + fx * k * (0.52 + pad) + Math.sin(ry) * e, z: z + fz * k * (0.52 + pad) + Math.cos(ry) * e, ry: ry + (q * Math.PI) / 2, s: C };
+      }).filter((a) => !onRail(a.x, a.z, 0.02) && !hit(a.x, a.z, -0.4)).slice(0, 1));
+      posts.push(...c.arms);
+    }
+    put(T.gatePost(), posts, true, true);
+    const arms = moving(T.gate(), posts.length, null, true);
+    crossings.forEach((c) => {
+      c.arms.forEach((a) => {
+        a.o = arms.pop();
+        a.o.position.set(a.x, 0.17, a.z);
+        a.o.scale.x = (C * (c.w + 0.6)) / 6.6;
+      });
+    });
+  }
+  const moveGates = (dt) => {
+    for (const c of crossings) {
+      const { tr } = c, gap = c.s > tr.s + tr.long ? c.s - tr.s - tr.long : c.s < tr.s ? tr.s - c.s : 0, comes = gap === 0 || c.s > tr.s === tr.dir > 0;
+      c.busy = gap < 1 + c.slant * 0.5 || (comes && tr.rest < 3 && gap < 9.5 + c.slant * 4);
+      c.soon = c.busy || (comes && gap < 40);
+      c.a += ((c.busy ? 0 : 1.4) - c.a) * Math.min(1, dt * 2.4);
+      for (const { o, ry } of c.arms) o.rotation.set(0, ry, c.a);
+    }
+  };
+  // la gente que espera el tren, y los taxis frente a la estación
+  waiting.forEach(([x, z, y, ry], i) => (waiting[i] = { x, z, y, ry, s: C, tint: new THREE.Color(['#3a3f52', '#8c4a4a', '#5a4636', '#e2d6c0', '#2f2f35', '#3f5f7a', '#6b5a44'][i % 7]) }));
+  put(G.walker(false), waiting.filter((_, i) => i % 2), false, true);
+  put(G.walker(true), waiting.filter((_, i) => !(i % 2)), false, true);
+  {
+    const [x, z] = terminal.at(0, 0), a0 = Math.atan2(z, x), taxis = [-0.092, -0.066, -0.04, 0.04, 0.066, 0.092].map((u) => (([p, q]) => ({ x: p, z: q, y: 0.004, ry: -(a0 + u) - Math.PI / 2, s: C, tint: new THREE.Color(u > 0 ? '#2b2b30' : '#5c4a22') }))(polar(a0 + u, MID + 0.5)));
+    put(condense(G.motorcar('cerrado'), TINTED), taxis, true, true);
+  }
+  {
+    const g = condense(props, new Set(['nave'])).group(mats, { occludes: false });
+    for (const o of g.children) {
+      o.castShadow = false;
+      o.userData.small = true;
+    }
+    root.add(g);
+  }
+  {
+    const g = condense(fixed).group(mats, { occludes: false });
+    for (const o of g.children) if (o.material === mats.nave) { // el vidrio de la estación no da sombra, y se dibuja al final
+      o.castShadow = false;
+      o.renderOrder = 2;
+    }
+    root.add(g);
+  }
+  trains.forEach((tr, i) => moveTrain(tr, 0, i));
+  moveSignals(1);
+  moveGates(1);
   moveAutos(0);
   moveBoats(0);
   moved();
@@ -1435,7 +1670,9 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       water.uniforms.uT.value = delta.uniforms.uT.value = still.uniforms.uT.value = t;
       fumes(t);
       steam.update(dt);
-      for (const tr of trains) moveTrain(tr, dt);
+      trains.forEach((tr, i) => moveTrain(tr, dt, i));
+      moveSignals(dt);
+      moveGates(dt);
       moveAutos(dt);
       moveBoats(dt);
       spin(t);

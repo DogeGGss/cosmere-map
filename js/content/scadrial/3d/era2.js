@@ -401,27 +401,6 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
     return p;
   }
 
-  /** Estación: la nave de hierro y vidrio detrás de un frente de ladrillo. */
-  function station() {
-    const p = new Pieza().box('losa', 26, 0.8, 46, 0, 0, -8);
-    const arc = (k, e = 0) => Array.from({ length: 15 }, (_, i) => [Math.cos((i / 14) * Math.PI) * (k + e), Math.sin((i / 14) * Math.PI) * (k + e) * 0.9]);
-    // la bóveda corre hacia el fondo
-    const hall = new Pieza();
-    hall.along('cristal', [...arc(11), ...arc(11, 0.2).reverse()], -20, 20);
-    for (let i = 0; i <= 8; i++) hall.along('hierro', [...arc(11, 0.1), ...arc(11, 0.6).reverse()], -20 + i * 5 - 0.25, -20 + i * 5 + 0.25);
-    hall.box('hierro', 40, 0.4, 1.4, 0, 10.1);
-    p.use(hall, 0, 5, -10, Math.PI / 2);
-    for (const k of [-1, 1]) for (let i = 0; i < 9; i++) p.box('hierro', 0.5, 5, 0.5, k * 11, 0, -29.5 + i * 5);
-    p.box('ladrillo', 26, 12, 6, 0, 0, 12).box('claro', 27, 0.9, 7, 0, 12, 12);
-    p.arches(3, 12, 0, 0.4, 15, 0, 4, 8.4, { fill: 'vidriera', border: 0.5 });
-    p.box('claro', 11, 5, 5, 0, 12.6, 12).add('reloj', new THREE.CircleGeometry(2, 20), place(0, 15.2, 14.6), { own: true });
-    for (const k of [-1, 1]) {
-      p.box('ladrillo', 6, 18, 6.4, k * 11, 0, 12).box('claro', 6.8, 0.8, 7.2, k * 11, 18, 12);
-      p.roof(6, 6.4, 0, 1, 1, 0, 18.8, 5.6, k * 11, 12, { ribs: 0 });
-    }
-    return p;
-  }
-
   /* ---------- fábricas y puerto ---------- */
 
   const STACKS = [[-8, -4, 26], [-3, -5, 21]]; // chimeneas de `factory`: x, z, alto
@@ -552,7 +531,7 @@ export function industrial(THREE, air, { lit = 0.3, glow = 0.5, street = 0 } = {
   return {
     ...street3d,
     Pieza, V, place, mats, homes, decks, tops, towers, STACKS, shade, lam, air, glow,
-    governor, senate, university, manor, station, factory, gasometer,
+    governor, senate, university, manor, factory, gasometer,
     bridge, deck: bridgeDeck, suspension, obelisk, lodge,
     memorial: () => memorial(THREE, { Pieza, place, mats, lam, air, glow }),
   };

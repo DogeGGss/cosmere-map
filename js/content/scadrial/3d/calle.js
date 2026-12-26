@@ -70,7 +70,6 @@ export function street(THREE, { Pieza, place, mats, lam, hull }) {
   mats.flores = foliage(bloom);
   mats.pintura = new THREE.MeshPhongMaterial({ color: '#ffffff', specular: '#8c8c8c', shininess: 60 });
   mats.goma = lam({ color: '#1f1e20' });
-  mats.locomotora = new THREE.MeshPhongMaterial({ color: '#2f3b3a', specular: '#9aa6a4', shininess: 40 });
   mats.vagon = lam({ color: '#7d2b26' });
   mats.crema = lam({ color: '#ead9b4' });
 
@@ -221,64 +220,6 @@ export function street(THREE, { Pieza, place, mats, lam, hull }) {
   mats.cuero = lam({ color: '#6e3f2a' });
   mats.vidrioauto = new THREE.MeshPhongMaterial({ color: '#33424c', specular: '#dfeaf0', shininess: 90 });
 
-  /* ---------- el tren ---------- */
-
-  const roller = (p, mat, x, y, r, l, n = 14, r2 = r) => p.add(mat, new THREE.CylinderGeometry(r2, r, l, n).rotateZ(-Math.PI / 2), place(x, y, 0));
-  const disc = (p, x, z, r, rim = 'vagon') => {
-    p.add('hierro', new THREE.CylinderGeometry(r, r, 0.16, 14).rotateX(Math.PI / 2), place(x, r + 0.12, z));
-    return p.add(rim, new THREE.TorusGeometry(r * 0.8, r * 0.09, 4, 14), place(x, r + 0.12, z + Math.sign(z) * 0.09));
-  };
-  /** Locomotora a vapor con su ténder; 13 m en total. */
-  function engine() {
-    const p = new Pieza();
-    p.box('hierro', 12.6, 0.4, 2.3, 0, 1.15);
-    // caldera, caja de humo, aros y puerta
-    roller(p, 'locomotora', 2.4, 2.75, 1.12, 5.2);
-    roller(p, 'hierro', 5.4, 2.75, 1.18, 0.9);
-    roller(p, 'hierro', 5.95, 2.75, 1.0, 0.25, 14, 0.7);
-    roller(p, 'dorado', 6.1, 2.75, 0.16, 0.12, 8);
-    for (const x of [0.6, 2, 3.4, 4.9]) roller(p, 'dorado', x, 2.75, 1.15, 0.1);
-    p.lathe('hierro', [[0.5, 0], [0.34, 0.25], [0.34, 1.1], [0.52, 1.35], [0.52, 1.5], [0.36, 1.5]], 5.4, 3.75, 0, 12);
-    for (const [x, m] of [[3.9, 'locomotora'], [2.3, 'dorado']]) p.lathe(m, [[0.52, 0], [0.44, 0.15], [0.44, 0.55], [0.28, 0.8], [0, 0.88]], x, 3.72, 0, 10);
-    p.box('hierro', 0.5, 0.55, 0.5, 5.75, 3.85).add('luz', new THREE.CircleGeometry(0.22, 10).rotateY(Math.PI / 2), place(6.02, 4.13, 0));
-    // cabina
-    p.box('locomotora', 2.2, 1.5, 2.7, -1.2, 1.5).box('locomotora', 0.14, 1.5, 2.7, -0.17, 3).box('locomotora', 0.14, 1.5, 2.7, -2.2, 3);
-    for (const x of [-0.2, -1.2, -2.2]) for (const z of [-1.28, 1.28]) p.box('locomotora', 0.16, 1.5, 0.12, x, 3, z);
-    p.box('luz', 1.9, 0.8, 0.8, -1.2, 3.1);
-    p.along('hierro', [[1.6, 0], [0.9, 0.38], [0, 0.5], [-0.9, 0.38], [-1.6, 0], [-1.6, 0.1], [-0.9, 0.5], [0, 0.63], [0.9, 0.5], [1.6, 0.1]], -1.5, 1.35, -1.2, 4.42);
-    p.box('vagon', 2.26, 0.1, 2.76, -1.2, 1.62).box('dorado', 2.26, 0.07, 2.77, -1.2, 2.85);
-    // ruedas, bielas y cilindros
-    for (const z of [-1.05, 1.05]) {
-      for (const x of [0.1, 1.8, 3.5]) disc(p, x, z, 0.78);
-      for (const x of [4.9, 5.9]) disc(p, x, z, 0.42);
-      p.box('dorado', 3.7, 0.15, 0.1, 1.8, 0.72, z * 1.2).box('dorado', 1.5, 0.1, 0.1, 4.2, 0.9, z * 1.24);
-      p.add('locomotora', new THREE.CylinderGeometry(0.36, 0.36, 1.1, 10).rotateZ(Math.PI / 2), place(5.3, 1.15, z * 1.12));
-      p.box('vagon', 6.3, 0.14, 0.4, 2.8, 1.75, z * 1.1);
-    }
-    // el rastrillo de adelante
-    p.box('vagon', 0.25, 0.5, 2.5, 6.35, 0.95);
-    for (let i = -3; i <= 3; i++) p.beam('vagon', [6.4, 1, i * 0.16], [7.1, 0.2, i * 0.34], 0.055);
-    // ténder con carbón
-    p.box('locomotora', 3.5, 1.75, 2.5, -4.45, 1.5).box('dorado', 3.52, 0.07, 2.52, -4.45, 3.0).box('vagon', 3.52, 0.1, 2.52, -4.45, 1.62);
-    const r = rng('carbon');
-    for (let i = 0; i < 16; i++) p.add('goma', new THREE.IcosahedronGeometry(0.3 + r() * 0.2, 0), place(-5.8 + r() * 2.7, 3.2 + r() * 0.15, (r() - 0.5) * 1.8));
-    for (const z of [-1.02, 1.02]) for (const x of [-5.6, -3.4]) disc(p, x, z, 0.46);
-    return p;
-  }
-  /** Vagón de pasajeros; `last`, con la baranda y el farol de cola. */
-  function coach() {
-    const p = new Pieza().box('hierro', 11.2, 0.3, 2.5, 0, 0.95);
-    p.box('vagon', 10, 1.05, 2.8, 0, 1.25).box('crema', 10, 1.2, 2.74, 0, 2.3).box('dorado', 10.02, 0.07, 2.84, 0, 2.27).box('dorado', 10.02, 0.05, 2.83, 0, 1.42);
-    for (let i = 0; i < 7; i++) for (const z of [-1, 1]) p.box('luz', 0.86, 0.78, 0.05, -4.2 + i * 1.4, 2.48, z * 1.38).box('vagon', 0.94, 0.07, 0.09, -4.2 + i * 1.4, 2.42, z * 1.4);
-    // techo curvo con linternón
-    p.along('hierro', [[1.55, 0], [1.2, 0.3], [0.7, 0.42], [-0.7, 0.42], [-1.2, 0.3], [-1.55, 0]], -5.5, 5.5, 0, 3.48);
-    p.box('crema', 8.6, 0.26, 1.2, 0, 3.86).box('hierro', 9, 0.1, 1.45, 0, 4.12);
-    for (const x of [-5.45, 5.45]) for (const z of [-1.15, 1.15]) p.box('hierro', 0.07, 2.4, 0.07, x, 1.2, z).box('hierro', 0.07, 0.07, 1.1, x, 2.05, z * 0.55);
-    for (const x of [-4.1, -3, 3, 4.1]) for (const z of [-1, 1]) p.add('goma', new THREE.CylinderGeometry(0.4, 0.4, 0.16, 9).rotateX(Math.PI / 2), place(x, 0.52, z));
-    for (const x of [-3.55, 3.55]) p.box('goma', 2.3, 0.25, 2.2, x, 0.52);
-    return p;
-  }
-
   /* ---------- barcos de río: bajos, para pasar por los puentes ---------- */
 
   function barge() {
@@ -302,5 +243,5 @@ export function street(THREE, { Pieza, place, mats, lam, hull }) {
   }
   mats.toldo = lam({ color: '#ffffff', side: THREE.DoubleSide });
 
-  return { tree, flowers, bush, lamp, lampDouble, bench, walker, motorcar, engine, coach, barge, launch };
+  return { tree, flowers, bush, lamp, lampDouble, bench, walker, motorcar, barge, launch };
 }
