@@ -23,6 +23,7 @@ import { industrial } from './era2.js';
 import { STREETS, streets, quayTexture } from './suelo.js';
 import { waterfront } from './orilla.js';
 import { port } from './puerto.js';
+import { farmland, markings, rural, hedge } from './campo.js';
 
 const P = ([x, y]) => [(x - 500) / 10, (y - 320) / 10];
 const at = (x, y) => P(E(x, y)); // del marco del plano oficial a la escena
@@ -267,6 +268,12 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     if (!shadow) g.traverse((o) => (o.castShadow = false));
     root.add(g);
   };
+  /** Lo que rodea la ciudad va en seis gajos: el que queda a espaldas de la cámara no se dibuja. */
+  const scatter = (piece, list, shadow, small) => {
+    const parts = Array.from({ length: 6 }, () => []);
+    for (const o of list) parts[Math.floor(((Math.atan2(o.z, o.x) + Math.PI) / TAU) * 5.999)].push(o);
+    for (const part of parts) if (part.length) put(piece, part, shadow, small);
+  };
   /** Junta en un solo material (`pintado`, con el color en los vértices) todo lo que es de un color liso: menos mallas que dibujar. */
   mats.pintado = lam({ vertexColors: true });
   const condense = (piece, keep = new Set()) => {
@@ -276,7 +283,8 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       if (k === 'pintado' || keep.has(k) || !m?.isMeshLambertMaterial || m.map || m.emissive.getHex()) continue;
       for (const g of list) {
         const c = new Float32Array(g.attributes.position.count * 3);
-        for (let i = 0; i < c.length; i += 3) c.set([m.color.r, m.color.g, m.color.b], i);
+        const tone = g.userData.tone; // cuánto más claro u oscuro va cada punto
+        for (let i = 0; i < c.length; i += 3) c.set([m.color.r, m.color.g, m.color.b].map((v) => v * (tone ? tone[i / 3] : 1)), i);
         all.push(g.setAttribute('color', new THREE.BufferAttribute(c, 3)));
       }
       delete piece.parts[k];
@@ -318,6 +326,18 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     const i = Math.max(1, byX.findIndex((p) => p[0] >= x)), [ax, az] = byX[i - 1], [bx, bz] = byX[i];
     return az + (bz - az) * Math.max(0, Math.min(1, (x - ax) / (bx - ax || 1)));
   };
+  // el río entero, hacia el este, y a qué altura está la llanura
+  const eastward = river.filter(([x]) => x > -30).sort((a, b) => a[0] - b[0]), LEVEL = -0.012;
+  const farZ = (x) => {
+    let lo = 1, hi = eastward.length - 1;
+    while (lo < hi) {
+      const m = (lo + hi) >> 1;
+      if (eastward[m][0] < x) lo = m + 1;
+      else hi = m;
+    }
+    const [ax, az] = eastward[lo - 1], [bx, bz] = eastward[lo];
+    return az + (bz - az) * Math.max(0, Math.min(1, (x - ax) / (bx - ax || 1)));
+  };
   // a qué distancia de la costa está cada punto: lo usan el agua (bajíos y espuma) y el suelo (dónde se abre)
   const coast = (() => {
     const n = 192, box = [-62, -36, 50, 86], reach = 4, data = new Uint8Array(n * n);
@@ -339,8 +359,6 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   // la de los canales es más oscura y casi quieta
   const still = waterMaterial(THREE, { ...look, water: look.canal }, sunDir, fog, { scale: 2.4 });
   const wet = (geo, mat = still) => root.add(new THREE.Mesh(geo, mat));
-  /** Cuánto sube el agua del río: hacia el campo queda al ras. */
-  const rise = (x, z) => (0.035 - WATER) * THREE.MathUtils.smoothstep(x, RAD + 3, RAD + 6.8);
   wet(new THREE.ShapeGeometry(new THREE.Shape(bayPts.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, WATER, 0), water);
   wet(new THREE.PlaneGeometry(3.7, 1.86).rotateX(-Math.PI / 2).translate(-23.5, WATER, riverZ(-23.5)), water);
   const quay = lam({ map: quayTexture(THREE) });
@@ -353,8 +371,8 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   ].map((pts) => smooth(THREE, pts, 0.6));
   rails[2].splice(0, rails[2].findIndex(([x, z]) => Math.hypot(x, z) > MID + 1.7)); // la estación, del lado de afuera del anillo
   const banks = (pts, w, open = false, mat = still) => {
-    wet(ribbon(THREE, pts, w + 0.04, open ? () => WATER : (x, z) => WATER + rise(x, z) + (mat === delta ? 0.004 : 0)), mat);
-    const town = pts.filter(([x, z]) => Math.hypot(x, z) < (open ? END - 0.98 : RAD + 7) && Math.hypot(x, z) > MOAT - 0.1 && !inBay(x, z));
+    wet(ribbon(THREE, pts, w + 0.04, WATER + (mat === delta ? 0.004 : 0)), mat);
+    const town = pts.filter(([x, z]) => Math.hypot(x, z) < (open ? END - 0.98 : RAD + 7.6) && Math.hypot(x, z) > MOAT - 0.1 && !inBay(x, z));
     // el borde se corta en la dársena y donde pasan las vías
     const parts = [[]];
     for (const p of town) {
@@ -364,6 +382,23 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     for (const run of parts) for (const k of [-1, 1]) wall(run, k, k * (w / 2));
   };
   banks(east, 1.8);
+  // fuera de la ciudad no hay muros: la orilla baja en barro y pasto
+  for (const k of [-1, 1]) {
+    const run = eastward.slice(eastward.findIndex(([x, z]) => x > 0 && Math.hypot(x, z) >= RAD + 7.6) - 2), pos = []; // arranca donde termina el muro
+    let prev = null;
+    run.forEach(([x, z], i) => {
+      const [ax, az] = run[Math.max(0, i - 1)], [bx, bz] = run[Math.min(run.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az), nx = (-(bz - az) / l) * k, nz = ((bx - ax) / l) * k;
+      const row = [[0.86, WATER - 0.03], [1.03, -0.06], [1.2, LEVEL + 0.004]].map(([o, y]) => [x + nx * o, y, z + nz * o]);
+      if (prev) for (let j = 0; j < 2; j++) {
+        const [a, b] = k > 0 ? [prev, row] : [row, prev]; // la cara buena, hacia arriba en las dos orillas
+        pos.push(...a[j], ...a[j + 1], ...b[j], ...b[j], ...a[j + 1], ...b[j + 1]);
+      }
+      prev = row;
+    });
+    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    lay(geo, lam({ color: '#75704a' }));
+  }
   banks(west, 1.8, false, delta);
   const basins = [];
   for (const a of CANALS) {
@@ -430,28 +465,35 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   /* ---------- el suelo: la Cuenca y la ciudad ---------- */
 
   const flatland = new THREE.Shape([[-2500, -2500], [2500, -2500], [2500, 2500], [-2500, 2500]].map((p) => new THREE.Vector2(...p)));
-  flatland.holes.push(new THREE.Path(bayPts.map(([x, z]) => new THREE.Vector2(x, -z))));
+  {
+    // un solo hueco para la bahía, la ciudad y el río, que se tocan
+    const IN = RAD + 6.9, wideOut = ([x, z]) => Math.hypot(x, z) > IN, up = shore.slice(0, shore.findIndex((p) => !wideOut(p))), down = shore.slice(shore.length - [...shore].reverse().findIndex((p) => !wideOut(p)));
+    const turn = (p) => Math.atan2(p[1], p[0]), arcTo = (a, b) => Array.from({ length: 41 }, (_, i) => polar(a + ((b - a) * i) / 40, IN));
+    const run = eastward.filter(([x, z]) => x > 0 && Math.hypot(x, z) > IN + 0.4), bank = (k) => run.map(([x], i) => {
+      const [ax, az] = run[Math.max(0, i - 1)], [bx, bz] = run[Math.min(run.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az);
+      return [x - ((bz - az) / l) * 1.08 * k, run[i][1] + ((bx - ax) / l) * 1.08 * k];
+    });
+    const north3 = bank(-1), south3 = bank(1), a0 = turn(up[up.length - 1]), a3 = turn(down[0]);
+    const hole = [...up, ...arcTo(a0, turn(north3[0])), ...north3, ...south3.reverse(), ...arcTo(turn(south3[south3.length - 1]), a3), ...down, ...bayPts.slice(shore.length)];
+    flatland.holes.push(new THREE.Path(hole.map(([x, z]) => new THREE.Vector2(x, -z))));
+  }
   const plain = new THREE.ShapeGeometry(flatland).rotateX(-Math.PI / 2);
-  plain.attributes.uv.array.forEach((v, i, a) => (a[i] = v + 2500));
-
   const green = earth(THREE, 'el-cuenca', '#6f7f4c', '#a3a46c');
-  const field = lam({ map: scaled(green, 30), color: look.land }), under = field.onBeforeCompile;
-  field.onBeforeCompile = (s) => { // debajo de la ciudad no hay campo: por ahí pasa el agua
-    under(s);
-    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `if (dot(adPos.xz, adPos.xz) < ${((RAD + 7.3) ** 2).toFixed(1)}) discard;\n#include <map_fragment>`);
-  };
-  field.customProgramCacheKey = () => 'campo-elendel';
-  lay(plain, field).position.y = -0.06;
+  const marks = markings(THREE), land = farmland(THREE, { RAD, avenues: [(-7 * Math.PI) / 8, (5 * Math.PI) / 8], riverZ: (x) => farZ(x), marks });
+  const field = land.dress(lam({ map: green, color: look.land }));
+  const under = (mesh) => ((mesh.renderOrder = 1), mesh); // el suelo se dibuja al final: lo que tapan los edificios no se pinta
+  under(lay(plain, field)).position.y = LEVEL;
+  let groundY;
   {
     // lomas suaves alrededor y montañas al fondo; bajan hacia la bahía y el río
-    const n = makeNoise3('el-lomas'), rings = 30, spokes = 180, pos = [], uv = [], idx = [];
+    const n = makeNoise3('el-lomas'), rings = LITE ? 34 : 50, spokes = LITE ? 180 : 256, pos = [], uv = [], idx = [];
     for (let j = 0; j <= rings; j++) for (let i = 0; i <= spokes; i++) {
       const d = 52 * Math.pow(26, j / rings), [x, z] = polar(((i % spokes) / spokes) * TAU, d), s = 6 + d * 0.05;
       let open = 0;
       for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [-2, 0], [-1.5, 1.5], [-1.5, -1.5]]) if (inBay(x + a * s, z + b * s)) open++;
-      const bank = Math.min(1, Math.max(0, distToLine(x, z, river) - 3) / 24) * Math.max(0, 1 - open / 3);
+      const bank = Math.min(1, Math.max(0, distToLine(x, z, river) - 3) / 24) * Math.max(0, 1 - open / 3) * (d < 330 ? Math.min(1, Math.max(0, Math.min(...rails.map((q) => distToLine(x, z, q))) - 3) / 20) : 1);
       const rise = Math.min(1, (d - 52) / 120), k = fbm(n, x / 46 + 30, z / 46 + 30, 2, 4), far = Math.max(0, d - 420) / 900;
-      pos.push(x, -0.12 - 1.4 * Math.min(1, open) + (Math.max(0, k - 0.36) * 17 * rise + Math.max(0, fbm(n, x / 210, z / 210, 7, 4) - 0.3) * 230 * far) * bank, z);
+      pos.push(x, -0.3 - 1.4 * Math.min(1, open) + (Math.max(0, k - 0.36) * 17 * rise + Math.max(0, fbm(n, x / 210, z / 210, 7, 4) - 0.3) * 230 * far) * bank, z);
       uv.push(x, z);
       if (i < spokes && j < rings) {
         const p = j * (spokes + 1) + i, q = p + spokes + 1;
@@ -463,22 +505,25 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    lay(geo, lam({ map: scaled(green, 30), color: look.land }));
+    under(lay(geo, field));
+    /** La altura del terreno: la llanura, o la loma que la tape. */
+    const across = rings / Math.log(26), high = (j, i) => pos[(j * (spokes + 1) + i) * 3 + 1];
+    groundY = (x, z) => {
+      const d = Math.hypot(x, z);
+      if (d < 52) return LEVEL;
+      const j = Math.min(rings - 1, Math.floor(Math.log(d / 52) * across)), d0 = 52 * Math.exp(j / across), v = (d - d0) / (52 * Math.exp((j + 1) / across) - d0);
+      const s = (((Math.atan2(z, x) / TAU + 1) % 1) * spokes), i = Math.floor(s), u = s - i;
+      return Math.max(LEVEL, (high(j, i) * (1 - u) + high(j, i + 1) * u) * (1 - v) + (high(j + 1, i) * (1 - u) + high(j + 1, i + 1) * u) * v);
+    };
   }
   {
     const plan = {
       RAD, MID, MOAT, ISLE, TURN, END, coast, quays: QUAY, lights: portLamps, street: look.street, canals: CANALS, ends: CANALS.map((a) => !inBay(...polar(a, END))),
-      river: riverZ,
+      river: riverZ, campo: land,
     };
     const geo = new THREE.CircleGeometry(RAD + 7.4, 160).rotateX(-Math.PI / 2);
     for (let i = 1, p = geo.attributes.position; i < p.count; i++) p.setY(i, -0.004);
-    lay(geo, streets(THREE, lam({ map: green, color: look.land }), plan)).position.y = -0.002;
-  }
-
-  const dirt = lam({ color: '#a89a7c' });
-  for (const a of AVENUES) {
-    const out = Array.from({ length: 40 }, (_, i) => polar(a + Math.sin(i * 0.22) * 0.03, RAD + 2 + i * 1.6)).filter(([x, z]) => !inBay(x, z));
-    if (out.length > 3) lay(ribbon(THREE, out, 0.42, 0.006), dirt);
+    under(lay(geo, streets(THREE, lam({ map: green, color: look.land }), plan))).position.y = -0.002;
   }
 
   /* ---------- lo que ocupa lugar ---------- */
@@ -601,7 +646,19 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
     over(spans, x, nz, Math.PI / 2, 34, 8, 5.2);
     taken.push([x, nz - 1.5, 0.45], [x, nz + 1.5, 0.45]);
   }
+  {
+    // el camino que rodea la ciudad cruza el río en el campo
+    let lo = 0, hi = 0.7;
+    for (let i = 0; i < 40; i++) {
+      const m = (lo + hi) / 2, [x, z] = land.ring(m);
+      if (z < farZ(x)) lo = m;
+      else hi = m;
+    }
+    const [x, z] = land.ring(lo), [ux, uz] = land.ring(lo + 0.01);
+    over(spans, x, z, -Math.atan2(uz - z, ux - x), 34, 8, 5.2);
+  }
   put(G.bridge(18, 7, 3.4), small);
+
   put(G.bridge(14, 7, 3.4), moats);
   put(G.bridge(34, 8, 5.2), spans);
   const [ex] = spot('Eastbridge');
@@ -698,7 +755,7 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   const lists = Object.fromEntries(Object.keys(G.homes).map((k) => [k, []]));
   const picks = Object.fromEntries(Object.entries(MIX).map(([z, of]) => [z, Object.entries(of).flatMap(([k, n]) => Array(Math.round(n * 10)).fill(k))]));
   const trees = [], poplars = [], lawns = [], hearths = [];
-  const far = [];
+  const far = [], copse = [];
   const leaf = (x, z, s = 0.09) => (Math.hypot(x, z) > RAD + 3 ? far : trees).push({ x, z, ry: r() * 6, s: s * (0.75 + r() * 0.5), tint: tint(LEAVES) });
   const rows = []; // [radio, hacia afuera, última hilera]
   for (const [from, to, n] of [[MOAT + 0.75, MID - 0.42, 4], [MID + 0.42, RAD - 0.56, 4], [RAD + 0.6, RAD + 2.5, 1]]) {
@@ -787,34 +844,212 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   for (const { x, z } of shoreline.trees) trees.push({ x, z, ry: r() * 6, s: 0.05 + r() * 0.014, tint: tint(LEAVES) });
 
 
-  /* ---------- afuera: campos, quintas y arboledas ---------- */
+  /* ---------- afuera: huertas, chacras, pueblos y arboledas ---------- */
 
-  const rf = rng('el-campos'), farms = [], strips = [];
-  const outside = (x, z, pad) => Math.hypot(x, z) > RAD + 3.6 && !basins.some(([p, q]) => Math.hypot(p - x, q - z) < pad + 1.6) && !nearBay(x, z, pad + 1) && !within(x, z, river, pad + 1.4) && !onRail(x, z, pad);
-  for (let i = 0; i < 3600 && farms.length < 430; i++) {
-    const a = rf() * TAU, d = RAD + 5 + Math.pow(rf(), 0.8) * 46, [x, z] = polar(a, d);
-    if (!outside(x, z, 1.8) || farms.some(([p, q]) => Math.hypot(p - x, q - z) < 3.5)) continue;
-    farms.push([x, z]);
-    const turn = Math.floor(rf() * 3) * 0.5 + 0.2, w = 2.3 + rf() * 1.2, l = 2.4 + rf() * 1.2;
-    const c = new THREE.Color(['#7f9c48', '#d6bd68', '#6a8f45', '#b8ad55', '#8c7450', '#dfca86', '#94a84c'][Math.floor(rf() * 6)]);
-    const n = 5 + Math.floor(rf() * 4);
-    for (let k = 0; k < n; k++) {
-      const u = ((k + 0.5) / n - 0.5) * w;
-      strips.push({ x: x + Math.cos(turn) * u, z: z - Math.sin(turn) * u, ry: turn, s: [(w / n) * 0.96, 1, l], tint: c.clone().multiplyScalar(k % 2 ? 1 : 0.88) });
+  const rf = rng('el-campos'), K = rural(THREE, G), yards = [], farLamps = [], shrubs = new G.Pieza();
+  const outside = (x, z, pad) => Math.hypot(x, z) > RAD + 3 && !basins.some(([p, q]) => Math.hypot(p - x, q - z) < pad + 1.2) && !nearBay(x, z, pad + 1) && Math.abs(z - farZ(x)) > pad + (x > 0 ? 1.4 : -99) && !onRail(x, z, pad);
+  const open = (x, z, pad) => land.toRoad(x, z) > 0.22 + pad && !yards.some(([a, b, q]) => Math.hypot(a - x, b - z) < q + pad) && outside(x, z, pad);
+  const build3 = (piece, x, z, ry, s = C) => solid(piece, x, z, ry, s, groundY(x, z) - 0.006);
+  const plant = (x, z, s, tones = LEAVES, list = far) => list.push({ x, z, y: groundY(x, z) - 0.01, ry: rf() * 6, s: s * (0.75 + rf() * 0.5), tint: new THREE.Color(tones[Math.floor(rf() * tones.length)]) });
+  const facing = (x, z, [tx, tz]) => Math.atan2(tx - x, tz - z);
+  let houses3 = 0;
+  /** Una casa a la vera del camino, con su fondo de césped. */
+  const roadside = (x, z, to) => {
+    if (!open(x, z, 0.34)) return false;
+    const ry = facing(x, z, to), i = houses3++;
+    build3(K.cottage(i), x, z, ry);
+    yards.push([x, z, 0.52]);
+    marks.spot(x - Math.sin(ry) * 0.35, z - Math.cos(ry) * 0.35, 0.85, 'cesped');
+    marks.line([[x, z], to], 'tierra', 0.12, 0.9);
+    if (rf() < 0.6) plant(x - Math.sin(ry) * 0.75 + (rf() - 0.5) * 0.6, z - Math.cos(ry) * 0.75 + (rf() - 0.5) * 0.6, 0.085);
+    if (rf() < 0.3) build3(K.shed(i), x - Math.sin(ry) * 0.72, z - Math.cos(ry) * 0.72, ry, C * 0.8);
+    return true;
+  };
+  for (const pts of rails) marks.line(pts.filter(([x, z]) => Math.hypot(x, z) > RAD + 2 && Math.hypot(x, z) < 130), 'pasto', 1.5);
+  for (const [x, z] of basins) marks.spot(x, z, 2.1, 'cesped');
+  // pueblos, donde el camino de ronda cruza una avenida
+  for (const a of [(-5 * Math.PI) / 8, -Math.PI / 8, (3 * Math.PI) / 8]) {
+    let d0 = 45;
+    for (let i = 0; i < 12; i++) d0 = land.ringAt(a + land.sway(d0));
+    const mid = a + land.sway(d0);
+    build3(K.hall(), ...land.radial(a, d0 + 1.25, 1.35), facing(...land.radial(a, d0 + 1.25, 1.35), land.radial(a, d0 + 1.25)));
+    yards.push([...land.radial(a, d0 + 1.25, 1.35), 0.95]);
+    build3(K.well(), ...land.radial(a, d0 - 0.75, -0.75), 0.4);
+    yards.push([...land.radial(a, d0 - 0.75, -0.75), 0.45]);
+    marks.spot(...land.radial(a, d0), 1.5, 'tierra');
+    marks.spot(...land.radial(a, d0 + 1.2, 1.4), 1.7, 'cesped', 0.8);
+    for (const [u, v] of [[0.55, 0.42], [-0.55, -0.42], [2.6, 0.4], [-2.6, -0.4]]) farLamps.push(land.radial(a, d0 + u, v));
+    for (let s = -4.6; s <= 4.7; s += 1.12) if (Math.abs(s) > 0.8) for (const k of [-1, 1]) {
+      if (rf() < 0.9) roadside(...land.radial(a, d0 + s, k * 0.74), land.radial(a, d0 + s));
+      if (rf() < 0.85) roadside(...land.ring(mid + s / d0, k * 0.72), land.ring(mid + s / d0));
     }
-    for (let k = 0; k < 4; k++) if (rf() < 0.6) leaf(x + Math.cos(turn) * (w / 2 + 0.25) - Math.sin(-turn) * (k - 1.5) * 0.7, z - Math.sin(turn) * (w / 2 + 0.25) + Math.cos(turn) * (k - 1.5) * 0.7, 0.11);
-    if (rf() < 0.3) lists.quinta.push({ x: x - Math.cos(turn) * (w / 2 + 0.7), z: z + Math.sin(turn) * (w / 2 + 0.7), ry: rf() * 6, s: C, tint: tint(TINTS) });
-  }
-  mats.cultivo = lam({ color: night ? '#8a92b8' : '#ffffff', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  put(new G.Pieza().add('cultivo', new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), strips.map((s) => ({ ...s, y: 0.004 })), false);
-  for (let i = 0; i < (LITE ? 60 : 130); i++) {
-    const [cx, cz] = polar(rf() * TAU, RAD + 6 + rf() * 60);
-    if (!outside(cx, cz, 1) || farms.some(([p, q]) => Math.hypot(p - cx, q - cz) < 2.6)) continue;
-    for (let k = 0; k < 7; k++) {
-      const x = cx + (rf() - 0.5) * 2.6, z = cz + (rf() - 0.5) * 2.6;
-      if (outside(x, z, 0.3)) leaf(x, z, 0.13);
+    for (let i = 0; i < 26; i++) {
+      const t = rf() * TAU, q = 1.6 + rf() * 4, [cx, cz] = land.radial(a, d0), x = cx + Math.cos(t) * q, z = cz + Math.sin(t) * q;
+      if (open(x, z, 0.12)) plant(x, z, 0.11);
     }
   }
+  // las últimas casas, a lo largo de las avenidas que salen
+  for (const a of AVENUES) for (let d = RAD + 3.7; d < RAD + 9.5; d += 1.1) for (const k of [-1, 1]) if (rf() < 0.95 - (d - RAD) * 0.05) roadside(...land.radial(a, d, k * 0.72), land.radial(a, d));
+  // huertas: galponcitos, invernaderos y frutales
+  for (let row = 0; row < 4; row++) for (let i = 0; i < land.PLOTS; i++) {
+    const p = land.plot(i, row), [x, z] = p.at(0.5, 0.5), a = -Math.atan2(z, x);
+    if (!p.on || !open(x, z, 0.2)) {
+      if (open(x, z, 0.1) && rf() < 0.4) plant(...p.at(rf(), rf()), 0.09);
+      continue;
+    }
+    const w = rf();
+    if (w < 0.13) build3(K.shed(i), ...p.at(0.27, 0.22), a + Math.PI / 2, C * 0.85);
+    else if (w < 0.19) build3(K.greenhouse(), x, z, a);
+    else if (w < 0.33) for (const [u, v] of [[0.25, 0.25], [0.75, 0.3], [0.3, 0.75], [0.75, 0.75]]) plant(...p.at(u, v), 0.045);
+  }
+  // campo por campo
+  const REACH = LITE ? 84 : 112, EDGE = RAD + 8.4, mills = [], done = new Set(), herd = { cow: [], sheep: [] }, stooks = [], cocks = [], within3 = (b, x, z) => ((q) => q.b.cx === b.cx && q.b.cz === b.cz && q)(land.parcel(x, z));
+  const chores = land.blocks(REACH + 8);
+  for (const b of chores) { // primero lo que ocupa lugar
+    const [x, z] = b.seed;
+    if (!b.tilled || b.wood || b.d < RAD + 10.5 || b.d > 84) continue;
+    const luck = land.hash(b.cx, b.cz, 11);
+    if (luck > 0.72 && mills.length < 7 && b.d < 66 && mills.every((m) => Math.hypot(m.x - x, m.z - z) > 16) && open(x, z, 0.9)) {
+      mills.push({ x, z, y: groundY(x, z), ry: -Math.PI / 2 + (rf() - 0.5) * 0.5 });
+      build3(K.mill(), x, z, mills[mills.length - 1].ry);
+      yards.push([x, z, 0.85]);
+      marks.spot(x, z, 1.25, 'cesped');
+      marks.spot(x, z, 0.75, 'tierra');
+    } else if (luck < 0.4 && open(x, z, 1.9)) {
+      const ry = b.turn + Math.floor(rf() * 4) * (Math.PI / 2), c = Math.cos(ry), s = Math.sin(ry), at = (u, v) => [x + c * u + s * v, z - s * u + c * v], i = Math.floor(rf() * 12);
+      marks.spot(x, z, 2.2, 'cesped');
+      marks.spot(...at(0.1, 0.15), 1.05, 'tierra');
+      build3(K.farmhouse(i), ...at(-0.55, -0.75), ry);
+      build3(K.barn(i), ...at(1.02, -0.25), ry + Math.PI / 2);
+      build3(K.well(), ...at(-0.2, 0.15), ry);
+      build3(K.shed(i), ...at(-1.35, 0.35), ry + Math.PI / 2);
+      build3(K.haystack(), ...at(0.75, 0.98), 0);
+      build3(K.haystack(), ...at(1.2, 0.85), 1, C * 0.8);
+      const pen = new G.Pieza(), [P0, P1, P2, P3] = [[-13, 7], [3, 7], [3, 17], [-13, 17]];
+      for (const [p, q] of [[P0, [-7, 7]], [[-4, 7], P1], [P1, P2], [P2, P3], [P3, P0]]) K.fence(pen, p, q);
+      build3(pen, x, z, ry);
+      for (let k = 0; k < 4; k++) herd[i % 2 ? 'cow' : 'sheep'].push({ x: at(-1.1 + rf() * 1.2, 0.9 + rf() * 0.6), ry: rf() * 6 });
+      yards.push([x, z, 1.75]);
+      for (let k = 0; k < 9; k++) if (rf() < 0.75) plant(...at(-1.7 + k * 0.42, -1.55 - rf() * 0.3), 0.12);
+      if (rf() < 0.4 && b.d < 70) hearths.push([...((q) => [q[0], groundY(...q) + 1.02, q[1]])(at(-0.99, -0.75)), 0.2]);
+      // la huella hasta el camino más cercano
+      let best = [15];
+      for (const a of AVENUES) for (let d = RAD + 4; d < 90; d += 1.5) ((q) => (([dx, dz]) => { const l = Math.hypot(dx, dz); if (l < best[0]) best = [l, q]; })([q[0] - x, q[1] - z]))(land.radial(a, d));
+      for (let a = land.FROM; a < land.TO; a += 0.03) ((q) => (([dx, dz]) => { const l = Math.hypot(dx, dz); if (l < best[0]) best = [l, q]; })([q[0] - x, q[1] - z]))(land.ring(a));
+      if (best[1]) {
+        const [l, [ex2, ez2]] = best, bend = (rf() - 0.5) * 0.25, path = Array.from({ length: 13 }, (_, k) => k / 12).map((t) => [x + (ex2 - x) * t - (ez2 - z) * bend * Math.sin(t * Math.PI), z + (ez2 - z) * t + (ex2 - x) * bend * Math.sin(t * Math.PI)]);
+        if (path.every(([p, q]) => outside(p, q, 0))) {
+          marks.line(path, 'tierra', 0.24);
+          for (let t = 1.8; t < l; t += 0.6) yards.push([...path[Math.round((t / l) * 12)], 0.12]);
+        }
+      }
+    }
+  }
+  for (const b of chores) {
+    const [x0, z0] = b.seed;
+    for (const e of land.edges(b)) {
+      const key = [b.cx, b.cz, ...e.next].join(), back = [...e.next, b.cx, b.cz].join(), o = land.block(...e.next);
+      if (done.has(back) || done.has(key) || (!b.tilled && !o.tilled)) continue;
+      done.add(key);
+      const len = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]), n = Math.max(2, Math.round(len / 1));
+      let run = [];
+      const flush = () => {
+        if (run.length > 1 && e.kind < 0.75) shrubs.add(e.kind < 0.6 ? 'seto' : 'piedra', hedge(THREE, run, e.kind < 0.45 ? { w: 0.062, h: 0.17 } : e.kind < 0.6 ? { w: 0.045, h: 0.11 } : { w: 0.028, h: 0.09, rough: 0.15 }, rf));
+        run = [];
+      };
+      for (let i = 0; i <= n; i++) {
+        const x = e.a[0] + ((e.b[0] - e.a[0]) * i) / n, z = e.a[1] + ((e.b[1] - e.a[1]) * i) / n, d = Math.hypot(x, z);
+        if (d < EDGE || d > REACH || !open(x, z, 0.06)) {
+          flush();
+          continue;
+        }
+        if (d < 80) run.push([x, groundY(x, z), z]);
+        if (rf() < (e.kind < 0.45 ? 0.3 : e.kind > 0.92 ? 0.2 : 0.06)) plant(x + (rf() - 0.5) * 0.1, z + (rf() - 0.5) * 0.1, 0.12);
+      }
+      flush();
+    }
+    if (b.d < RAD + 7 || b.d > REACH) continue;
+    const trees3 = !b.tilled ? 5 : b.wood ? (b.d < 80 ? 46 : 26) : 0;
+    for (let i = 0; i < (LITE ? trees3 / 2 : trees3); i++) {
+      const t = rf() * TAU, q = Math.sqrt(rf()) * 6.4, x = x0 + Math.cos(t) * q, z = z0 + Math.sin(t) * q;
+      if (Math.hypot(x, z) > EDGE && within3(b, x, z) && open(x, z, 0.15)) plant(x, z, b.d < 80 ? 0.15 : 0.19, b.wood ? ['#5c7a3e', '#6a8a44', '#4f6e3a', '#7d9148'] : LEAVES, b.wood && q < 5.4 ? copse : far);
+    }
+    if (!b.tilled || b.wood) continue;
+    // lo que hay en cada parcela
+    const c = Math.cos(b.turn), s = Math.sin(b.turn), spot3 = (qx, v) => [x0 + c * qx - s * v, z0 + s * qx + c * v];
+    for (let i = -3; i <= 3; i++) {
+      const luck = land.hash(b.cx, b.cz, 80 + i), GAP = { trigo: [0.52, 0.62], heno: [1.1, 1.2], pastura: [0.8, 0.8] };
+      const probe = [0, 1.2, -1.2, 2.4, -2.4].map((v) => spot3(i * b.w, v)).map((p) => within3(b, ...p)).find((p) => p && p.i === i), gap = probe && GAP[probe.crop];
+      if (!gap || luck < 0.35) continue;
+      const orchard = probe.crop === 'pastura' && luck > 0.8, kind = luck > 0.58 ? 'cow' : 'sheep';
+      for (let v = -8; v <= 8; v += gap[1]) for (let u = -Math.floor((b.w / 2 - 0.2) / gap[0]); u <= (b.w / 2 - 0.2) / gap[0]; u++) {
+        const [x, z] = spot3(i * b.w + u * gap[0], v), d = Math.hypot(x, z);
+        if (d < EDGE || d > (orchard ? 90 : LITE ? 48 : 60) || !within3(b, x, z) || !open(x, z, 0.15) || land.edges(b).some((e) => distToLine(x, z, [e.a, e.b]) < 0.25)) continue;
+        if (orchard) plant(x, z, 0.07, ['#7f9f4c', '#93ab55']);
+        else if (probe.crop === 'trigo') stooks.push({ x, z, y: groundY(x, z), ry: rf() * 6, s: C * 1.1 });
+        else if (probe.crop === 'heno') rf() < 0.7 && cocks.push({ x, z, y: groundY(x, z), ry: rf() * 6, s: C * 0.55 });
+        else if (rf() < 0.24) herd[kind].push({ x: [x + (rf() - 0.5) * 0.5, z + (rf() - 0.5) * 0.5], ry: rf() * 6 });
+      }
+    }
+  }
+  // la ribera: juncos y sauces
+  for (let x = RAD + 7.6; x < REACH; x += 0.34) for (const k of [-1, 1]) {
+    const z = farZ(x) + k * (1.12 + rf() * 0.14);
+    if (land.toRoad(x, z) < 0.6 || onRail(x, z, 0.1)) continue;
+    if (rf() < 0.62 && x < 75) for (let i = 0; i < 3; i++) shrubs.add('junco', new THREE.ConeGeometry(0.014, 0.12 + rf() * 0.1, 3, 1, true).rotateX((rf() - 0.5) * 0.5).translate(x + (rf() - 0.5) * 0.2, 0.03, z + (rf() - 0.5) * 0.06));
+    if (rf() < 0.2) plant(x, farZ(x) + k * (2 + rf() * 0.5), 0.13, ['#8ba85a', '#9db565', '#7f9f52']);
+  }
+  scatter(condense(K.stook()), stooks, false, true);
+  scatter(condense(K.haystack()), cocks, false, true);
+  for (const [k, list] of Object.entries(herd)) scatter(condense(K[k]()), list.map((o) => ({ x: o.x[0], z: o.x[1], y: groundY(...o.x), ry: o.ry, s: C * 1.1 })), false, true);
+  // las aspas de los molinos
+  const blades = condense(K.sails()).instances(mats, mills.map((m) => ({ x: m.x, z: m.z })));
+  for (const o of blades.children) o.castShadow = o.frustumCulled = false;
+  root.add(blades);
+  const hub = new THREE.Matrix4(), whirl = new THREE.Matrix4();
+  const spin = (time) => {
+    mills.forEach((m, i) => {
+      hub.makeRotationY(m.ry).scale(new THREE.Vector3(C, C, C)).setPosition(m.x + Math.sin(m.ry) * 0.36, m.y + 1.34, m.z + Math.cos(m.ry) * 0.36).multiply(whirl.makeRotationZ(time * (0.5 + (i % 3) * 0.07) + i));
+      for (const o of blades.children) o.setMatrixAt(i, hub);
+    });
+    for (const o of blades.children) o.instanceMatrix.needsUpdate = true;
+  };
+  spin(0);
+  // el telégrafo, al costado de las vías
+  {
+    const poles = [], wires = [];
+    for (const pts of rails) {
+      let last = null, left = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, az] = pts[i - 1], [bx, bz] = pts[i], l = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / l, nz = (bx - ax) / l, x = bx + nx * 0.5, z = bz + nz * 0.5, d = Math.hypot(x, z);
+        left -= l;
+        if (left > 0) continue;
+        if (d < RAD + 3.4 || d > 96 || nearBay(x, z, 0.6) || basins.some(([p, q]) => Math.hypot(p - x, q - z) < 1.3)) {
+          last = null;
+          continue;
+        }
+        left = 2.5;
+        const y = groundY(x, z), now = { x, z, y, nx, nz };
+        poles.push({ x, z, y, ry: -Math.atan2(bz - az, bx - ax), s: C });
+        if (last) for (const k of [-0.085, 0.085]) for (let j = 0; j < 5; j++) for (const t of [j / 5, (j + 1) / 5]) wires.push(last.x + last.nx * k + (x + nx * k - last.x - last.nx * k) * t, last.y + 0.67 + (y - last.y) * t - Math.sin(t * Math.PI) * 0.07, last.z + last.nz * k + (z + nz * k - last.z - last.nz * k) * t);
+        last = now;
+      }
+    }
+    put(condense(K.pole()), poles, false, true);
+    const lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)), new THREE.LineBasicMaterial({ color: '#2c2a2a', transparent: true, opacity: 0.6 }));
+    lines.userData.small = true;
+    root.add(lines);
+  }
+  marks.texture.needsUpdate = true;
+  condense(shrubs);
+  // de lejos alcanza con el cerco pintado en el suelo
+  const green3 = shrubs.group(mats, { occludes: false });
+  for (const o of green3.children) {
+    o.userData.small = true;
+    o.castShadow = false;
+  }
+  root.add(green3);
+
   // arriba de cada azotea, dos cosas al azar: tanques, claraboyas, huertas, ropa tendida…
   {
     const rt = rng('el-azoteas'), up = Object.fromEntries(Object.keys(G.tops).map((k) => [k, []]));
@@ -870,14 +1105,20 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   }
   for (const l of shoreline.lamps) lamps.push({ ...l, s: C * 0.85 });
   for (const [x, z, ry] of portLamps) lamps.push({ x, z, ry, s: C });
+  for (const [x, z] of farLamps) lamps.push({ x, z, ry: 0, s: C });
   for (const [kind, x, z, ry, i, y] of goods) {
     if (kind === 'farol') lamps.push({ x, z, y, ry, s: C * 0.85 });
     else shoreline.thing(kind, x, z, ry, y, i);
   }
   put(G.bench(), shoreline.benches.map((b) => ({ ...b, s: C })), false, true);
-  put(G.tree('roble'), trees);
-  put(G.tree('lejos'), far);
-  put(G.tree('tilo'), poplars);
+  put(G.tree('roble'), trees, true, true);
+  // de lejos, los árboles de la ciudad son más simples
+  const plainTrees = G.tree('lejos').instances(mats, [...trees.map((o) => ({ ...o, s: o.s * 1.2 })), ...poplars.map((o) => ({ ...o, s: [o.s * 0.85, o.s * 1.3, o.s * 0.85] }))]);
+  for (const o of plainTrees.children) o.castShadow = o.visible = false;
+  root.add(plainTrees);
+  scatter(G.tree('lejos'), far);
+  scatter(G.tree('monte'), copse, false);
+  put(G.tree('tilo'), poplars, true, true);
   put(G.lamp(), lamps.filter((l) => !l.two), false);
   put(G.lampDouble(), lamps.filter((l) => l.two), false);
   const halo = canvasTexture(THREE, 64, 64, (g) => {
@@ -1051,10 +1292,10 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
   };
   const barges = moving(G.barge(), 7);
   const reach = east.filter(([x, z]) => Math.hypot(x, z) > MOAT + 2.4 && x < 62).sort((a, b) => a[0] - b[0]);
-  sail(thereAndBack(reach, () => 0.34), barges.splice(0, 4), 0.32, WATER - 0.005, rise);
+  sail(thereAndBack(reach, () => 0.34), barges.splice(0, 4), 0.32, WATER - 0.005);
   const mouth = west.filter(([x, z]) => Math.hypot(x, z) > MOAT + 2.4).sort((a, b) => b[0] - a[0]), [wx, wz] = mouth[mouth.length - 1];
   const bayRun = [...mouth, ...Array.from({ length: 14 }, (_, i) => [wx - (i + 1) * 0.4, wz])];
-  sail(thereAndBack(bayRun, (i) => 0.34 + THREE.MathUtils.smoothstep(i, bayRun.length - 14, bayRun.length - 1) * 0.75), barges, 0.32, WATER - 0.005, rise);
+  sail(thereAndBack(bayRun, (i) => 0.34 + THREE.MathUtils.smoothstep(i, bayRun.length - 14, bayRun.length - 1) * 0.75), barges, 0.32, WATER - 0.005);
   {
     // las lanchas recorren uno por uno los canales, pasando por el foso
     const order = [...CANALS].sort((a, b) => b - a), k = 0.13, moat = (ISLE + MOAT) / 2, tour = [];
@@ -1099,7 +1340,15 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       fleet.push({ way, o: crowd[i % 2][i >> 1], v: 0.045 + rw() * 0.03, y: 0.003, s: rw() * way.total });
     }
   }
+  // por el campo: automóviles en el camino que rodea la ciudad y carros de heno en los que salen de ella
+  {
+    const around = Array.from({ length: 700 }, (_, i) => land.ring(land.FROM + 0.03 + (i / 699) * (land.TO - land.FROM - 0.06))), up = (x, z) => roadY(x, z) + 0.002;
+    sail(thereAndBack(around, () => 0.09), moving(G.motorcar('abierto'), LITE ? 5 : 9, PAINT, true), 0.42, 0, up);
+    const out = AVENUES.filter((a) => outside(...land.radial(a, 44), 0.3)), carts = moving(K.wain(), out.length, null, true);
+    out.forEach((a, i) => sail(thereAndBack(Array.from({ length: 60 }, (_, j) => land.radial(a, RAD + 3.4 + (j / 59) * 19)), () => 0.09), [carts[i]], 0.075 + (i % 3) * 0.012, 0, up));
+  }
   const moveBoats = (dt) => {
+
     for (const b of fleet) {
       b.s += dt * b.v;
       drop(b.o, b.way.at(b.s), b.y);
@@ -1175,17 +1424,21 @@ export function build(THREE, { look: name = 'atardecer' } = {}) {
       if (beam) beam.rotation.y = t * 0.5;
       if (cam && t > 31) { // el primer cuadro las necesita: ahí se calculan las sombras
         const { x, y, z } = cam.position, near = Math.hypot(Math.max(0, Math.hypot(x, z) - RAD), y) < CLOSE;
-        if (near !== fine.near) for (const o of fine.list) o.visible = near;
+        if (near !== fine.near) {
+          for (const o of fine.list) o.visible = near;
+          for (const o of plainTrees.children) o.visible = !near;
+        }
         fine.near = near;
       }
       t += dt;
       air.time.value = t;
-      water.uniforms.uT.value = still.uniforms.uT.value = t;
+      water.uniforms.uT.value = delta.uniforms.uT.value = still.uniforms.uT.value = t;
       fumes(t);
       steam.update(dt);
       for (const tr of trains) moveTrain(tr, dt);
       moveAutos(dt);
       moveBoats(dt);
+      spin(t);
       moved();
     },
   };

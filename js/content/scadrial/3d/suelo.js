@@ -136,12 +136,12 @@ const f = (v) => Number(v).toFixed(5);
 export const STREETS = { avenue: 0.27, outer: 0.3, middle: 0.25, inner: 0.2, walk: 0.15 };
 
 export function streets(THREE, mat, plan) {
-  const { RAD, MID, MOAT, ISLE, TURN, END, canals, ends, street, coast, quays, lights } = plan, W = 512, X = 33;
+  const { RAD, MID, MOAT, ISLE, TURN, END, canals, ends, street, coast, quays, lights, campo: land } = plan, W = 512, X = 33;
   const line = new Float32Array(W);
   for (let i = 0; i < W; i++) line[i] = plan.river(((i + 0.5) / W) * 2 * X - X);
   const river = new THREE.DataTexture(line, W, 1, THREE.RedFormat, THREE.FloatType);
   river.needsUpdate = true;
-  const uniforms = { eRiver: { value: river }, ePisos: { value: pavingAtlas(THREE) }, eLamp: { value: street }, eCoast: { value: coast.map } };
+  const uniforms = { eRiver: { value: river }, ePisos: { value: pavingAtlas(THREE) }, eLamp: { value: street }, eCoast: { value: coast.map }, ...land.uniforms };
   const v2 = ([x, z]) => `vec2(${f(x)}, ${f(z)})`;
   const base = mat.onBeforeCompile, n = canals.length, S = STREETS;
   mat.onBeforeCompile = (s) => {
@@ -150,6 +150,7 @@ export function streets(THREE, mat, plan) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D eRiver, ePisos, eCoast; uniform float eLamp;
+        ${land.glsl}
         const vec2 CANAL[${n}] = vec2[${n}](${canals.map((a) => `vec2(${f(Math.cos(a))}, ${f(Math.sin(a))})`).join(', ')});
         const float FIN[${n}] = float[${n}](${ends.map((e) => (e ? '1.0' : '0.0')).join(', ')});
         // distancia al agua (negativa adentro); en \`side\`, a lo largo del canal más cercano
@@ -199,8 +200,7 @@ export function streets(THREE, mat, plan) {
         vec2 eQd = vec2(1.0, 0.0), eQ = toQuay(eP, eQd);
         float puerto = step(eP.x, -20.0) * step(-8.3, eP.y) * step(eP.y, 12.1) * smoothstep(2.5, 2.3, eQ.y);
         // el campo
-        vec2 eG = vec2(eP.x + 2500.0, 2500.0 - eP.y);
-        vec3 campo = textureGrad(map, eG / 30.0, vec2(eDx.x, -eDx.y) / 30.0, vec2(eDy.x, -eDy.y) / 30.0).rgb;
+        vec3 campo = eD > ${f(RAD + 1.8)} ? campoDe(map, eP, eDx, eDy) : vec3(0.0);
         vec3 suelo = campo;
         float orilla = ${f(RAD + 2.55)} + 0.28 * sin(eA * 23.0) + 0.2 * sin(eA * 57.0 + 1.0) + 0.12 * sin(eP.x * 9.0 + eP.y * 7.0);
         float ciudad = max(smoothstep(orilla + 0.35, orilla - 0.1, eD), puerto);
@@ -279,7 +279,7 @@ export function streets(THREE, mat, plan) {
             if (puerto > 0.0) for (int j = 0; j < ${lights.length}; j++) { vec2 l = eP - FAROL[j]; g += exp(-dot(l, l) / 0.09); }
             eGlow = suelo * vec3(1.0, 0.62, 0.27) * (min(g, 1.3) * 5.2 + 0.32) * ciudad * eLamp;
           }
-        } else if (costa < 0.42) suelo = mix(vec3(0.46, 0.39, 0.29), campo, smoothstep(0.2, 0.42, costa)); // el camino de sirga
+        } else if (costa < 0.42 && cAgua(eP) > 1.6) suelo = mix(vec3(0.46, 0.39, 0.29), campo, smoothstep(0.2, 0.42, costa)); // el camino de sirga
         diffuseColor.rgb *= suelo;`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += eGlow;');
   };

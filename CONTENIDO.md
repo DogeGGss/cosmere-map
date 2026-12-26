@@ -243,6 +243,12 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   elige adoquín, vereda, cordón, ladrillo de costanera o patio según la
   distancia. También abre el suelo sobre el agua, que corre a `WATER`. Los
   anchos están en `STREETS`: quien ponga algo en la calle tiene que usarlos.
+- `js/content/scadrial/3d/campo.js` son las afueras de Elendel. `farmland`
+  reparte el campo en parcelas y las pinta la placa de video (surcos, trigo,
+  pasturas, caminos, huertas, ribera); `parcel(x, z)` dice en JavaScript qué hay
+  en cada punto, para poner las cosas donde corresponde. `marks` agrega sendas y
+  patios de tierra, y `rural` tiene las casas, galpones, molinos y animales. Lo
+  suelto se reparte con `scatter`, en gajos, para no dibujar lo que queda atrás.
 - `js/content/scadrial/3d/orilla.js` arma las costaneras (escaleras, barandas,
   amarres, puestos, canteros) y los puentes del tren. Todo va junto en una malla
   por material que sólo se dibuja de cerca.

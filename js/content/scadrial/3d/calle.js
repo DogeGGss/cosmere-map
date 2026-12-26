@@ -117,6 +117,7 @@ export function street(THREE, { Pieza, place, mats, lam, hull }) {
     if (kind === 'cipres') return crown(trunk(p, 1.4, 0.3), 'cipres', [[0, 2.6, 0, 1.25, 2], [0, 5.2, 0, 1.12, 2.4], [0, 8.2, 0, 0.62, 2.2]], LITE ? 26 : 48, 0.72, 0.5);
     if (kind === 'tilo') return crown(trunk(p, 3.2, 0.24), 'tilo', [[0, 4.6, 0, 1.75, 1.7], [0.2, 6.2, 0.1, 1.3, 1.5]], LITE ? 15 : 26, 1.0);
     if (kind === 'lejos') return crown(trunk(p, 2.2, 0.3), 'lejos', [[0, 4, 0, 2.3, 2]], 9, 1.6);
+    if (kind === 'monte') return crown(new Pieza(), 'lejos', [[0, 3.4, 0, 2.5, 2.3]], 3, 1.7); // en el bosque, el tronco no se ve
     trunk(p, 3, 0.36).beam('tronco', [0, 2.2, 0], [1.2, 4, 0.5], 0.14).beam('tronco', [0, 2.2, 0], [-1.1, 4, -0.5], 0.14);
     return crown(p, 'roble', [[0, 5.3, 0, 2.1, 1.8], [1.5, 4.3, 0.7, 1.5, 1.3], [-1.4, 4.4, -0.6, 1.6, 1.35], [0.2, 4.2, -1.5, 1.35, 1.2], [-0.3, 4.1, 1.5, 1.35, 1.2]], LITE ? 26 : 46, 1.05);
   }
