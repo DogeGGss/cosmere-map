@@ -225,11 +225,14 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   el mapa plano y el modelo 3D usan las mismas mesetas. Si cambia, hay que
   volver a pintar el relieve. En el modelo, `rockBuilder` levanta cualquier
   contorno como meseta y `stormWall` pone una tormenta en el horizonte.
+  `3d/llanuras-narak.js` es el pueblo de los oyentes y la crisálida,
+  `3d/llanuras-abismoide.js` el abismoide, y `3d/llanuras-avios.js` la gente,
+  las carpas y las cosas chicas, que comparten una sola lámina de muestras.
 - `js/content/scadrial/3d/gotico.js` son las piezas del Imperio Final (casas,
   fortalezas, cantones, muralla, fundiciones y el palacio), que comparten
   Luthadel y Kredik Shaw. También siguen una lámina hecha para el proyecto.
 - `js/content/scadrial/3d/era2.js` son las piezas de la Era 2 (casas de
-  ladrillo, oficinas, rascacielos, fábricas, trenes y puentes). Las usa
+  ladrillo, oficinas, rascacielos, fábricas y puentes). Las usa
   Elendel y sirven para Bilming o Nueva Seran. `lit` y `glow` dicen cuántas
   ventanas hay encendidas y cuánto brillan.
 - `js/content/scadrial/3d/fachadas.js` pinta los muros: cada material es una
@@ -265,7 +268,7 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   `crossings` son los pasos a nivel: todo lo que ande por un camino que corte las
   vías tiene que pedir sus frenadas con `railStops` (en `sail`, el último dato).
 - `js/content/scadrial/3d/calle.js` es lo que le da vida a esas calles: árboles,
-  flores, faroles, gente, autos, trenes y lanchas. `renacimiento.js` es el
+  flores, faroles, gente, autos y lanchas. `renacimiento.js` es el
   mausoleo del Campo del Renacimiento, con las estatuas de Vin y Elend.
 - `js/art/escultura.js` sirve para esculpir figuras: se describe la forma con una
   función (`limb`, `egg`, `smin` para fundir las partes) y `sculpt` arma la malla.

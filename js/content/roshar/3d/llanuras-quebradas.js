@@ -8,7 +8,10 @@
 import { canvasTexture, skyDome, LITE } from '../../../views/scene3d.js';
 import { rng, makeNoise3, fbm } from '../../../art/random.js';
 import { roughen, circlePts } from '../../../art/svg.js';
-import { toolkit, ngon, earth, blocks, flagstones, scaled, rockMaterial } from '../../../art/piezas3d.js';
+import { toolkit, ngon, oct, earth, blocks, flagstones, scaled, rockMaterial } from '../../../art/piezas3d.js';
+import { chasmfiend } from './llanuras-abismoide.js';
+import { kitMaterial, people, tentPiece, lean } from './llanuras-avios.js';
+import { settlement, chrysalis } from './llanuras-narak.js';
 import { C, PLATEAUS, isPillar, TORRE, CRATERS } from '../llanuras-plano.js';
 
 const S = 0.32; // unidades por punto del mapa plano
@@ -177,7 +180,7 @@ function outside(THREE) {
     return -DEPTH * east + hill * (1 - east * 0.75) + bumps - 1.5 * (1 - smooth(3, 9, bank)) * (1 - east);
   };
   // anillos cada vez más separados que salen del borde
-  const N = EDGE.length, J = LITE ? 34 : 52, pos = [], idx = [];
+  const N = EDGE.length, J = LITE ? 34 : 46, pos = [], idx = [];
   for (let j = 0; j <= J; j++) for (let i = 0; i <= N; i++) {
     const [ex, ez] = EDGE[i % N], r0 = Math.hypot(ex, ez), r = lerp(r0, 760, Math.pow(j / J, 2.3)), x = (ex / r0) * r, z = (ez / r0) * r;
     pos.push(x, j ? height(x, z) : height(ex, ez), z);
@@ -272,6 +275,57 @@ function stormWall(THREE, root, { at, dark, light, bolt, rim }) {
 
 /* ---------- la escena ---------- */
 
+/** Tablas viejas, atravesadas al largo del puente. */
+const planks = (THREE) => canvasTexture(THREE, 128, 128, (g, w, h) => {
+  const r = rng('tablas');
+  for (let i = 0; i < 4; i++) {
+    const k = 0.82 + r() * 0.36;
+    g.fillStyle = `rgb(${[122, 92, 62].map((c) => Math.round(c * k))})`;
+    g.fillRect(i * 32, 0, 32, h);
+    for (let j = 0; j < 26; j++) {
+      g.fillStyle = `rgba(${r() < 0.5 ? '34,22,12' : '196,164,120'},${r() * 0.2})`;
+      g.fillRect(i * 32 + r() * 30, r() * h, 1 + r() * 2, 20 + r() * 70);
+    }
+    g.fillStyle = 'rgba(26,16,9,0.75)';
+    g.fillRect(i * 32, 0, 2.5, h);
+  }
+}, { repeat: [1, 1] });
+/** La piel de los rocabrotes: costillas de arriba abajo, el pie oscuro y la punta clara. Tiñe cada planta con su color. */
+const budSkin = (THREE) => canvasTexture(THREE, 128, 64, (g, w, h) => {
+  const r = rng('rocabrotes');
+  g.fillStyle = '#d8d8d8';
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 7; i++) {
+    const x = (i / 7) * w, k = g.createLinearGradient(x, 0, x + w / 7, 0);
+    [[0, '#4c4c4c'], [0.16, '#b9b9b9'], [0.5, '#ffffff'], [0.84, '#b0b0b0'], [1, '#4c4c4c']].forEach(([t, c]) => k.addColorStop(t, c));
+    g.fillStyle = k;
+    g.fillRect(x, 0, w / 7 + 1, h);
+  }
+  const foot = g.createLinearGradient(0, 0, 0, h);
+  [[0, 'rgba(255,240,215,0.45)'], [0.35, 'rgba(255,240,215,0)'], [0.7, 'rgba(30,20,14,0)'], [1, 'rgba(30,20,14,0.7)']].forEach(([t, c]) => foot.addColorStop(t, c));
+  g.fillStyle = foot;
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 160; i++) {
+    g.fillStyle = `rgba(${r() < 0.5 ? '255,250,235' : '30,22,14'},${r() * 0.16})`;
+    g.fillRect(r() * w, r() * h, 1 + r() * 5, 1);
+  }
+});
+/** Deja una forma de un solo tono (el del medio de una costilla). */
+const plain = (geo) => {
+  geo.attributes.uv.array.fill(0.5);
+  return geo;
+};
+
+/** Una mota redonda y difusa, para vidaspren y humo. */
+const glowDot = (THREE) => canvasTexture(THREE, 32, 32, (g) => {
+  const k = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  k.addColorStop(0, '#ffffff');
+  k.addColorStop(0.3, 'rgba(255,255,255,0.4)');
+  k.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = k;
+  g.fillRect(0, 0, 32, 32);
+});
+
 export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   const look = LOOKS[lookName];
   const war = lookName === 'guerra', nation = lookName === 'libre', after = lookName === 'tormenta' || nation;
@@ -284,25 +338,19 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     return p;
   };
   const std = (o) => new THREE.MeshLambertMaterial(o);
-  const rock = plainsMaterial(THREE, look, 'll-roca');
+  const rock = plainsMaterial(THREE, look, 'll-roca'), grain = earth(THREE, 'll-grano', '#000000', '#ffffff');
   const mats = {
-    crem: std({ map: scaled(earth(THREE, 'll-crem', '#8d7759', '#c9ae87'), 5) }),
     piedra: std({ map: scaled(blocks(THREE, '#b3a187', 'll-piedra', { size: 192 }), 1.6) }),
-    claro: std({ color: '#cbbba0' }),
+    claro: std({ map: scaled(earth(THREE, 'll-claro', '#a6957a', '#dfd1b5'), 2.6) }),
     losa: std({ map: scaled(flagstones(THREE, '#b9a688', 'll-losa', 8), 5) }),
-    madera: std({ color: '#7b5735' }),
+    madera: std({ map: scaled(planks(THREE), 0.3) }),
     tela: std({ color: '#ffffff', side: THREE.DoubleSide }),
-    gente: std({ color: '#ffffff' }),
-    concha: std({ color: '#5b3438' }),
-    caparazon: std({ color: '#4a3a40' }),
-    borde: std({ color: '#8f7468' }),
-    ojo: new THREE.MeshBasicMaterial({ color: '#8dffb0' }),
-    crisalida: std({ map: scaled(earth(THREE, 'll-crisalida', '#2f3a2c', '#7a7f56', { layers: 6 }), 3), emissive: '#1d3a20', emissiveIntensity: 0.5 }),
+    avios: kitMaterial(THREE),
     fuego: new THREE.MeshBasicMaterial({ color: '#ffb052' }),
-    bulbo: std({ color: '#ffffff' }),
+    bulbo: std({ map: budSkin(THREE) }),
     hoja: std({ color: '#ffffff', side: THREE.DoubleSide }),
     agua: std({ color: after ? '#5d5a68' : '#7f9c9c' }),
-    cristal: std({ color: '#c8f4ff', emissive: '#6fdcff', emissiveIntensity: 1.2 }),
+    cristal: nation ? std({ color: '#8fa3a8' }) : std({ color: '#c8f4ff', emissive: '#6fdcff', emissiveIntensity: 1.2 }),
   };
   const tints = (list) => list.map((c) => new THREE.Color(c));
   const pick = (list) => list[Math.floor(r() * list.length)];
@@ -335,6 +383,8 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     return d > 126 && d < 184 && a > -0.235 && a < 0.195;
   };
   const mesas = [];
+  // donde el abismo es angosto el fondo no se ve: la pared lleva menos filas
+  const DEEP = [[0, -0.16], [0.012, 0], [0.32, 0.06], [1, 0.6]], DIM = [[0, -0.16], [0.012, 0], [0.2, 0.12], [0.5, -0.1], [1, 0.75]];
   for (const p of PLATEAUS) {
     const east = 1 - smooth(0.7, 1.5, Math.abs(p.angle));
     if (isPillar(p)) {
@@ -346,7 +396,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     const pts = turn(roughen(p.pts, { seed: p.seed, depth: 2, amount: 0.2 }).map(here));
     if (pts.some(([x, z]) => inTorre(x, z))) continue;
     const h = (r() - 0.5) * (0.5 + east * 2.2);
-    mesas.push({ pts, h, k: p.k, angle: p.angle, x: (p.cx - C.x) * S, z: (p.cy - C.y) * S, faces: stone.mesa(pts, h, { inset: 0.12 + Math.min(0.34, p.k * 0.05) + east * 0.3, shade: r() * 2 - 1 }), size: Math.abs(area(pts)) });
+    mesas.push({ pts, h, k: p.k, angle: p.angle, x: (p.cx - C.x) * S, z: (p.cy - C.y) * S, faces: stone.mesa(pts, h, { rows: p.k < 8 && Math.abs(p.angle) > 0.95 || p.k < 5 ? DEEP : Math.abs(p.angle) > 0.95 ? DIM : undefined, inset: 0.12 + Math.min(0.34, p.k * 0.05) + east * 0.3, shade: r() * 2 - 1 }), size: Math.abs(area(pts)) });
   }
   const torreFaces = stone.mesa(torre, torreTop);
   const narak = turn(roughen(ngon(NARAK_R, 14), { seed: 'narak', depth: 2, amount: 0.12 }));
@@ -365,7 +415,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     return { name, i, a, x: Math.cos(a) * CAMP.r, z: Math.sin(a) * CAMP.r };
   });
   const rough = makeNoise3('crateres');
-  const rimPos = [];
+  const rimPos = [], rimIdx = [];
   for (const { x, z, a, i } of camps) {
     const N = 56, prof = [[1.62, -0.3], [1.4, 0.35], [1.2, 1.5], [1.04, 2.5], [0.95, 2.4], [0.88, 1.1], [0.8, 0.05]];
     const ring = prof.map(([q, y]) => Array.from({ length: N }, (_, k) => {
@@ -376,12 +426,16 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       const d = q * CAMP.size * (0.93 + v * 0.14) + (w - 0.5) * 0.7;
       return [x + c * d, y <= 0.05 ? y : y * gap * (0.5 + v * 0.75 + w * 0.3), z + s * d];
     }));
+    // vértices compartidos: la loma queda lisa, sin caras marcadas
+    const v0 = rimPos.length / 3;
+    for (const p of ring.flat()) rimPos.push(...p);
     for (let j = 0; j < ring.length - 1; j++) for (let k = 0; k < N; k++) {
-      const m = (k + 1) % N;
-      rimPos.push(...ring[j][k], ...ring[j + 1][k], ...ring[j][m], ...ring[j][m], ...ring[j + 1][k], ...ring[j + 1][m]);
+      const p = v0 + j * N + k, q = v0 + j * N + ((k + 1) % N);
+      rimIdx.push(p, p + N, q, q, p + N, q + N);
     }
   }
   const rimGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(rimPos, 3));
+  rimGeo.setIndex(rimIdx);
   rimGeo.computeVertexNormals();
   const rims = new THREE.Mesh(rimGeo, rock);
   rims.castShadow = rims.receiveShadow = true;
@@ -429,7 +483,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     const [x, y, z] = onMesa(west);
     grass.push({ x, y, z, ry: r() * 6, s: 0.3 + r() * 0.4, tint: pick(grassTints) });
   }
-  for (let i = 0; i < 700 * wild; i++) {
+  for (let i = 0; i < 520 * wild; i++) {
     const [x, y, z] = onMesa(big);
     stones.push({ x, y: y - 0.05, z, ry: r() * 6, s: [0.1 + r() * 0.4, 0.1 + r() * 0.35, 0.1 + r() * 0.4], tint: pick(rockTints) });
   }
@@ -445,28 +499,26 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     g.traverse((o) => (o.castShadow = false));
     return g;
   };
+  const own = { own: true };
   root.add(
-    piece((p) => p.add('bulbo', new THREE.SphereGeometry(1, 7, 4, 0, TAU, 0, Math.PI * 0.55).scale(1, 0.95, 1))).instances(mats, buds),
+    // rocabrotes: valvas cerradas, con el pie más oscuro
+    piece((p) => p.add('bulbo', lean(THREE, new THREE.LatheGeometry([[0.78, 0], [1.04, 0.4], [0.66, 0.86], [0, 0.98]].map(([a, b]) => new THREE.Vector2(a, b)), LITE ? 5 : 6)), null, own)).instances(mats, buds),
     noShadow(piece((p) => {
       for (let k = 0; k < 5; k++) p.add('hoja', new THREE.ConeGeometry(0.16, 1.1, 3, 1, true).translate(0, 0.5, 0).rotateX((k % 2 ? 1 : -1) * 0.3).rotateZ((k - 2) * 0.25).translate((k - 2) * 0.2, 0, (k % 3) * 0.22 - 0.2));
     }).instances(mats, grass)),
-    piece((p) => p.add('bulbo', new THREE.DodecahedronGeometry(1, 0))).instances(mats, stones),
+    piece((p) => p.add('bulbo', plain(new THREE.IcosahedronGeometry(1, 0)), null, own)).instances(mats, stones),
     // árboles bajos de copa chata, como los que aguantan las tormentas
     piece((p) => {
       p.box('madera', 0.16, 1, 0.16);
-      for (const [x, y, z, s] of [[0, 1.05, 0, 0.8], [0.45, 0.85, 0.2, 0.5], [-0.4, 0.9, -0.25, 0.55]]) p.add('bulbo', new THREE.IcosahedronGeometry(s, 0).scale(1, 0.5, 1).translate(x, y, z));
+      for (const [x, y, z, s] of [[0, 1.05, 0, 0.8], [0.45, 0.85, 0.2, 0.5], [-0.4, 0.9, -0.25, 0.55]]) p.add('bulbo', plain(new THREE.IcosahedronGeometry(s, 0).scale(1, 0.5, 1).translate(x, y, z)), null, own);
     }).instances(mats, trees),
   );
 
   /* ---- gente ---- */
-  const person = (spear) => piece((p) => {
-    p.loft('gente', ngon(0.13, 5), 0, ngon(0.09, 5), 0.36);
-    p.add('gente', new THREE.IcosahedronGeometry(0.075, 0).translate(0, 0.43, 0));
-    if (spear) p.box('gente', 0.02, 0.8, 0.02, 0.14, 0);
-  });
+  const folk = people(THREE, Pieza);
   const alezi = tints(['#2f55a0', '#3a63b4', '#28478a', '#2f6b43', '#6d7f8e']);
-  const singers = tints(['#8a2f2c', '#a4483a', '#3a2226', '#6e2a2e', '#d0b7a4']);
-  const crowd = [], soldiers = [];
+  const hides = tints(['#c9a06a', '#a8583a', '#7d5a44', '#d8c6a0', '#8f3f34', '#b98a4a']); // la ropa de los oyentes
+  const crowd = [], soldiers = [], warriors = [], singers = [], sitters = [];
 
   /* ---- los campamentos ---- */
   const barracks = [], tents = [], halls = [], flags = [], fires = [];
@@ -511,26 +563,73 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     p.along('claro', [[0.42, 0], [0.42, 0.38], [0.3, 0.58], [0, 0.68], [-0.3, 0.58], [-0.55, 0.38], [-0.55, 0]], -0.72, 0.72);
     p.box('madera', 0.02, 0.36, 0.22, 0.73, 0, 0);
     p.box('madera', 0.02, 0.36, 0.22, -0.73, 0, 0);
-    for (const s of [-1, 1]) for (const x of [-0.4, 0, 0.4]) p.box('madera', 0.14, 0.12, 0.02, x, 0.2, s * 0.425);
+    for (const s of [-1, 1]) for (const x of [-0.4, 0, 0.4]) p.add('madera', new THREE.PlaneGeometry(0.14, 0.12).rotateY(s > 0 ? 0 : Math.PI).translate(x, 0.26, s * 0.425));
   });
-  const tent = piece((p) => p.along('tela', [[0.62, 0], [0.4, 0.55], [0, 0.95], [-0.4, 0.55], [-0.62, 0]], -0.7, 0.7));
+  const tent = tentPiece(THREE, Pieza);
+  // estandarte: el paño ondea y termina en dos puntas
   const flag = piece((p) => {
-    p.box('madera', 0.05, 2.3, 0.05);
-    p.box('tela', 0.85, 0.5, 0.02, 0.45, 1.72);
+    p.lathe('madera', [[0.07, 0], [0.04, 0.1], [0.028, 2.45]], 0, 0, 0, 6).lathe('claro', [[0.03, 2.42], [0.075, 2.5], [0.03, 2.6], [0, 2.74]], 0, 0, 0, 6);
+    const wave = (x, y) => Math.sin(x * 6.4 + y * 1.6) * 0.085 * Math.min(1, x * 2.2), n = 7;
+    const strip = (mat, y0, y1, x1, tail = 0) => {
+      const pos = [], at = (i, y) => {
+        const k = (y - 1.98) / 0.36, x = 0.03 + (i / n) * (x1 - tail * (1 - Math.abs(k)));
+        return [x, y - x * 0.07, wave(x, y)];
+      };
+      for (let i = 0; i < n; i++) pos.push(...at(i, y0), ...at(i + 1, y0), ...at(i + 1, y1), ...at(i, y0), ...at(i + 1, y1), ...at(i, y1));
+      const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.computeVertexNormals();
+      p.add(mat, g);
+    };
+    strip('tela', 1.98, 2.34, 1.12, 0.34);
+    strip('tela', 1.62, 1.98, 1.12, 0.34);
+    for (const [a, b] of [[2.34, 2.385], [1.575, 1.62]]) strip('claro', a, b, 1.12);
   });
-  root.add(
-    barrack.instances(mats, barracks),
-    tent.instances(mats, tents),
-    flag.instances(mats, flags),
-    // el complejo del alto príncipe
-    piece((p) => {
-      p.box('claro', 1.7, 0.7, 1.3);
-      p.along('tela', [[0.78, 0.68], [0.4, 1.02], [0, 1.18], [-0.4, 1.02], [-0.78, 0.68]], -0.95, 0.95);
-      p.prism('claro', ngon(0.42, 10), 0, 1.35, 0.95, 0.75);
-      p.lathe('tela', [[0.55, 1.35], [0.3, 1.62], [0.01, 2.05]], 0.95, 0, 0.75, 10);
-      p.box('madera', 0.36, 0.5, 0.02, 0, 0, 0.66);
-    }).instances(mats, halls),
-  );
+  /** El complejo del alto príncipe, de piedra moldeada: el salón, una torre, dos alas y su patio con toldos. */
+  const hall = piece((p) => {
+    const door = (x, y, z, ry, w, h) => p.arch(x, y, z, ry, w, h, { fill: 'madera', border: 0.035, mullion: false });
+    const slits = (n, span, x, y, z, ry) => p.arches(n, span, x, y, z, ry, 0.1, 0.22, { fill: 'madera', border: 0.025, mullion: false });
+    // el salón, de dos pisos, con contrafuertes y techo a cuatro aguas
+    p.box('losa', 2.3, 0.06, 3.9);
+    p.loft('piedra', oct(1.34, 1.9, 0.1), 0.04, oct(1.24, 1.8, 0.1), 1.06, -0.36, 0).prism('claro', oct(1.42, 1.98, 0.12), 1.04, 0.07, -0.36, 0).prism('claro', oct(1.34, 1.9, 0.1), 0.52, 0.04, -0.36, 0);
+    p.loft('tela', oct(1.4, 1.96, 0.1), 1.1, oct(0.5, 1.1, 0.04), 1.52, -0.36, 0).loft('claro', oct(0.56, 1.16, 0.05), 1.5, oct(0.4, 1, 0.04), 1.6, -0.36, 0);
+    for (const z of [-0.94, -0.32, 0.32, 0.94]) for (const s of [-1, 1]) p.loft('claro', ngon(0.1, 4), 0, ngon(0.05, 4), 1.0, -0.36 + s * 0.68, z);
+    door(0.31, 0.06, 0, Math.PI / 2, 0.3, 0.46);
+    slits(2, 1.24, 0.31, 0.16, 0, Math.PI / 2);
+    slits(3, 1.24, 0.29, 0.66, 0, Math.PI / 2);
+    slits(3, 1.24, -1.01, 0.66, 0, -Math.PI / 2);
+    for (const s of [-1, 1]) slits(2, 0.56, -0.36, 0.66, s * 0.93, s > 0 ? 0 : Math.PI);
+    // la torre redonda, almenada, con su capuchón
+    p.lathe('piedra', [[0.46, 0], [0.4, 0.3], [0.38, 1.72], [0.47, 1.82], [0.47, 1.98], [0.36, 1.98], [0.36, 1.86], [0, 1.86]], -0.62, 0, 1.3, 14);
+    for (let i = 0; i < 8; i++) p.box('piedra', 0.17, 0.13, 0.1, -0.62 + Math.sin((i / 8) * TAU) * 0.42, 1.97, 1.3 + Math.cos((i / 8) * TAU) * 0.42, (i / 8) * TAU);
+    p.lathe('tela', [[0.4, 2.06], [0.26, 2.3], [0.1, 2.62], [0, 2.86]], -0.62, 0, 1.3, 12).lathe('claro', [[0.03, 2.8], [0.06, 2.9], [0, 3.05]], -0.62, 0, 1.3, 6);
+    for (const [a, y] of [[0.4, 0.9], [1.9, 1.35], [-0.8, 1.35], [2.9, 0.8]]) p.arch(-0.62 + Math.sin(a) * 0.38, y, 1.3 + Math.cos(a) * 0.38, a, 0.09, 0.24, { fill: 'madera', border: 0.025, mullion: false });
+    // las alas, de un piso, con el techo curvo del moldeado de almas
+    for (const s of [-1, 1]) {
+      p.along('claro', [[0.3, 0], [0.3, 0.42], [0.2, 0.6], [0, 0.67], [-0.2, 0.6], [-0.3, 0.42], [-0.3, 0]], -0.5, 0.62, 0.42, 0.04, s * 1.62);
+      slits(3, 0.72, 0.48, 0.2, s * 1.32, s > 0 ? Math.PI : 0);
+      door(1.04, 0.06, s * 1.62, Math.PI / 2, 0.2, 0.36);
+    }
+    // el muro del patio y su portón
+    for (const s of [-1, 1]) {
+      p.box('piedra', 0.1, 0.36, 0.92, 1.05, 0.04, s * 0.84).box('claro', 0.14, 0.05, 0.96, 1.05, 0.4, s * 0.84);
+      p.box('claro', 0.17, 0.62, 0.17, 1.05, 0, s * 0.34).lathe('claro', [[0.05, 0.6], [0.09, 0.68], [0, 0.8]], 1.05, 0, s * 0.34, 6);
+    }
+    // toldos sobre el patio
+    for (const s of [-1, 1]) {
+      const pos = [], at = (i, j) => [0.32 + (j / 3) * 0.44, 0.66 - (j / 3) * 0.16 - Math.sin((j / 3) * Math.PI) * 0.05, s * (0.3 + (i / 4) * 0.66)];
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) pos.push(...at(i, j), ...at(i, j + 1), ...at(i + 1, j + 1), ...at(i, j), ...at(i + 1, j + 1), ...at(i + 1, j));
+      const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.computeVertexNormals();
+      p.add('tela', g);
+      for (const z of [0.3, 0.96]) p.box('madera', 0.03, 0.5, 0.03, 0.76, 0, s * z);
+    }
+  });
+  /** El color de cada casa va sólo en las telas: la piedra y la madera quedan como son. */
+  const onlyCloth = (g) => {
+    for (const o of g.children) if (o.material !== mats.tela) o.instanceColor = null;
+    return g;
+  };
+  root.add(onlyCloth(hall.instances(mats, halls)));
 
   /* ---- puentes fijos, del borde hacia adentro ---- */
   const spans = [], routes = [];
@@ -570,7 +669,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       p.box('madera', 1, 0.1, 0.85);
       for (const s of [-1, 1]) {
         p.box('madera', 1, 0.05, 0.05, 0, 0.36, s * 0.4);
-        for (const x of [-0.45, -0.15, 0.15, 0.45]) p.box('madera', 0.03, 0.4, 0.06, x, 0, s * 0.4);
+        for (const x of [-0.45, -0.15, 0.15, 0.45]) p.loft('madera', oct(0.03, 0.06), 0, oct(0.03, 0.06), 0.4, x, s * 0.4, { cap: false });
       }
     }).instances(mats, spans));
     // caminos para las cuadrillas: de una meseta lejana hasta el borde
@@ -595,8 +694,8 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     const g = piece((p) => {
       p.box('madera', 2.1, 0.08, 0.66, 0, 0.5);
       for (const s of [-1, 1]) p.box('madera', 2.1, 0.08, 0.06, 0, 0.58, s * 0.3);
-      for (let k = 0; k < 6; k++) for (const s of [-1, 1]) p.use(person(false), -0.9 + k * 0.36, 0, s * 0.27);
-    }).group({ ...mats, gente: std({ color: '#b8a184' }) }, { occludes: false });
+      for (let k = 0; k < 6; k++) for (const s of [-1, 1]) p.use(folk.bridgeman, -0.9 + k * 0.36, 0, s * 0.27);
+    }).group(mats, { occludes: false });
     root.add(noShadow(g));
     const cum = [0];
     for (let k = 1; k < path.length; k++) cum.push(cum[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][2] - path[k - 1][2]));
@@ -616,20 +715,22 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   };
   if (war) {
     // los alezi suben desde el oeste, en bloques; los parshendi, en parejas
-    for (let i = 0; i < 620; i++) {
+    const ranks = new Set();
+    for (let i = 0; i < 520; i++) {
       const [x, , z] = inFaces(torreFaces);
       const front = 49 + Math.sin(z * 0.9) * 1.6, mine = x < front;
-      if (Math.hypot(x - 53.4, z + 1.5) < 2.4) continue;
+      if (Math.hypot(x - 53.4, z + 1.5) < 2.9) continue;
       const near = Math.abs(x - front) < 2;
       const gx = mine && !near ? Math.round(x / 0.42) * 0.42 : x, gz = mine && !near ? Math.round(z / 0.42) * 0.42 : z;
-      soldiers.push({ x: gx, y: torreTop(gx, gz) - 0.02, z: gz, ry: r() * 0.6 + (mine ? 0 : Math.PI), s: 0.95 + r() * 0.2, tint: pick(mine === (near ? r() < 0.75 : true) ? alezi : singers) });
+      if (ranks.has(`${gx},${gz}`)) continue;
+      ranks.add(`${gx},${gz}`);
+      const ours = mine === (near ? r() < 0.75 : true);
+      (ours ? soldiers : warriors).push({ x: gx, y: torreTop(gx, gz) - 0.02, z: gz, ry: r() * 0.6 + (mine ? 0 : Math.PI), s: 0.95 + r() * 0.2, tint: pick(ours ? alezi : hides) });
     }
     // la crisálida, con su corazón gema adentro
-    const shell = piece((p) => {
-      p.add('crisalida', new THREE.SphereGeometry(1, 12, 9).scale(1.7, 1.9, 1.35).translate(0, 1.4, 0));
-      for (let k = 0; k < 7; k++) p.beam('caparazon', [Math.cos(k * 0.9) * 2.5, 0, Math.sin(k * 0.9) * 2.1], [Math.cos(k * 0.9) * 0.9, 2.2, Math.sin(k * 0.9) * 0.7], 0.12);
-    });
-    root.add(shell.instances(mats, [{ x: 53.4, y: torreTop(53.4, -1.5) - 0.2, z: -1.5 }]));
+    const cocoon = chrysalis(THREE, { Pieza, grain });
+    cocoon.position.set(53.4, torreTop(53.4, -1.5) - 0.12, -1.5);
+    root.add(cocoon);
     // puentes portátiles tendidos hacia La Torre
     const portable = piece((p) => {
       p.box('madera', 1, 0.12, 0.95);
@@ -654,58 +755,53 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
   }
 
   /* ---- Narak ---- */
-  const onNarak = (d0, d1) => {
-    const a = r() * TAU, d = lerp(d0, d1, Math.sqrt(r()));
-    return { x: Math.cos(a) * d, y: 0.35, z: Math.sin(a) * d, ry: r() * 6 };
+  const town = settlement(THREE, { Pieza, grain, r, plan: lookName, avios: mats.avios, moss: look.green });
+  root.add(town.group);
+  /** Un lugar libre en Narak, entre dos distancias del centro. */
+  const onNarak = (d0, d1, room = 0.14) => {
+    for (let k = 0; ; k++) {
+      const a = r() * TAU, d = lerp(d0, d1, Math.sqrt(r())), x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (k > 30 || town.free(x, z, room)) return { x, y: 0.35, z, ry: r() * 6 };
+    }
   };
-  const ruins = [], shells = [], spikes = [];
-  for (const [d, n] of [[3.3, 9], [5.2, 14], [7, 19]]) {
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * TAU + d;
-      if (r() < 0.2 || (after && d < 4)) continue;
-      const o = { x: Math.cos(a) * d, y: 0.3, z: Math.sin(a) * d, ry: -a, s: [0.7 + r() * 0.5, 0.6 + r() * 0.9, 0.7 + r() * 0.4] };
-      if (after ? r() < 0.4 : true) ruins.push(o);
-      if (!after && r() < 0.6) shells.push({ ...o, y: 0.3 + o.s[1] * 0.92, s: [o.s[0] * 1.05, 0.8, o.s[2] * 1.05] });
+  // alrededor de cada fogón, una ronda sentada
+  for (const f of town.fires) {
+    fires.push({ ...f, y: f.y + 0.06, s: 0.8 });
+    for (let k = 0, n = 3 + Math.floor(r() * 4), a = r() * 6; k < n; k++) {
+      const b = a + (k / n) * TAU;
+      sitters.push({ x: f.x + Math.cos(b) * 0.55, y: 0.35, z: f.z + Math.sin(b) * 0.55, ry: Math.PI - b, s: 1.1, tint: pick(hides) });
     }
   }
-  root.add(
-    // edificios de una ciudad antiquísima, redondeados por siglos de crem
-    piece((p) => {
-      p.loft('crem', ngon(0.86, 9), 0, ngon(0.74, 9), 0.62, 0, 0, { cap: false });
-      p.loft('crem', ngon(0.74, 9), 0.62, ngon(0.4, 9), 0.95);
-      p.box('madera', 0.3, 0.4, 0.05, 0, 0, 0.8);
-    }).instances(mats, ruins),
-    // techos de caparazón
-    piece((p) => p.add('concha', new THREE.SphereGeometry(0.85, 9, 4, 0, TAU, 0, Math.PI / 2).scale(1, 0.55, 1))).instances(mats, shells),
-  );
+  const settle = (list, n, d0, d1) => {
+    for (let k = 0; k < n; k++) list.push({ ...onNarak(d0, d1), s: 1.05 + r() * 0.15, tint: pick(hides) });
+  };
   if (!after) {
-    for (let k = 0; k < (war ? 200 : 90); k++) (war ? soldiers : crowd).push({ ...onNarak(0.6, 8), s: 1, tint: pick(singers) });
-    for (let k = 0; k < 6; k++) fires.push({ ...onNarak(1.5, 6.5) });
-    // el centro: un montículo cubierto de crem que nadie sabe qué esconde
-    root.add(piece((p) => {
-      p.loft('crem', ngon(2.5, 20), 0.3, ngon(2.1, 20), 0.75);
-      p.loft('crem', ngon(0.95, 12), 0.75, ngon(0.6, 12), 1.7);
-    }).group(mats, { occludes: false }));
+    settle(singers, war ? 60 : 80, 2.9, 7.8);
     if (war) {
-      for (let k = 0; k < 64; k++) {
-        const a = (k / 64) * TAU;
-        if (k % 16 < 2) continue;
-        spikes.push({ x: Math.cos(a) * 8.1, y: 0.3, z: Math.sin(a) * 8.1, ry: -a, s: 0.8 + r() * 0.5 });
+      settle(warriors, 60, 2.9, 7.8);
+      // y tres cuadros formados en las calles, listos para salir
+      for (const a of [0.5, 0.5 + Math.PI / 2, 0.5 - Math.PI / 2]) for (let i = 0; i < 6; i++) for (let j = -1; j <= 1; j++) {
+        const d = 5.1 + i * 0.4, x = Math.cos(a) * d - Math.sin(a) * j * 0.3, z = Math.sin(a) * d + Math.cos(a) * j * 0.3;
+        if (town.free(x, z, 0.08)) warriors.push({ x, y: 0.35, z, ry: -a, s: 1.12, tint: hides[1] });
       }
-      root.add(piece((p) => p.add('concha', new THREE.ConeGeometry(0.16, 1.5, 5).translate(0, 0.65, 0).rotateZ(-0.45))).instances(mats, spikes));
     }
   }
   let halo = null;
   if (after) {
     const wall = piece((p) => {
       p.rim('piedra', ngon(8.1, 40), ngon(7.65, 40), 0.3, 1.05);
+      for (let k = 0; k < 80; k++) { // almenas
+        const a = ((k + 0.5) / 80) * TAU;
+        if (k % 2) p.box('piedra', 0.4, 0.22, 0.16, Math.cos(a) * 7.99, 1.35, Math.sin(a) * 7.99, Math.PI / 2 - a);
+      }
       for (let k = 0; k < 8; k++) {
         const a = (k / 8) * TAU + 0.2, x = Math.cos(a) * 7.9, z = Math.sin(a) * 7.9;
-        p.prism('piedra', ngon(0.62, 10), 0.3, 1.9, x, z);
-        p.prism('claro', ngon(0.78, 10), 2.2, 0.25, x, z);
+        p.loft('piedra', ngon(0.7, 12), 0.3, ngon(0.58, 12), 2.1, x, z, { cap: false });
+        p.loft('claro', ngon(0.6, 12), 2.05, ngon(0.76, 12), 2.25, x, z);
+        p.rim('piedra', ngon(0.76, 12), ngon(0.6, 12), 2.25, 0.2, x, z);
       }
       // la Puerta Juramentada
-      p.prism('claro', ngon(3.2, 36), 0.3, 0.55);
+      p.prism('losa', ngon(3.2, 36), 0.3, 0.55);
       p.rim('claro', ngon(3.35, 36), ngon(3.1, 36), 0.8, 0.16);
       p.prism('claro', ngon(0.95, 14), 0.85, 0.16);
       p.prism('piedra', ngon(0.72, 14), 1, 0.95);
@@ -713,75 +809,82 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       p.dome('claro', 0.76, 2.1, 0.7, 0, 0, { ribs: 0 });
       for (let k = 0; k < 10; k++) {
         const a = (k / 10) * TAU;
-        p.lathe('cristal', [[0.02, 0], [0.13, 0.22], [0.02, 0.5]], Math.cos(a) * 3.2, 0.98, Math.sin(a) * 3.2, 5);
+        p.prism('claro', ngon(0.17, 6), 0.9, 0.12, Math.cos(a) * 3.2, Math.sin(a) * 3.2);
+        p.lathe('cristal', [[0.02, 0], [0.13, 0.22], [0.02, 0.5]], Math.cos(a) * 3.2, 1.02, Math.sin(a) * 3.2, 5);
       }
     });
     root.add(wall.group(mats, { occludes: false }));
-    halo = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.3, 3.4, 48, 1, true).translate(0, 2.5, 0), new THREE.MeshBasicMaterial({ color: '#a8ecff', transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
-    if (!nation) root.add(halo); // sin luz tormentosa, la Puerta está apagada
-    const blue = tints(nation ? ['#b8552f', '#d9b98a', '#c79a62', '#7d2f2a', '#e0a63a'] : ['#2f55a0', '#d9cba8', '#c7b58e', '#8c2f3a', '#e0c04a']);
-    const base = [], quarters = [];
-    for (let k = 0; k < 34; k++) base.push({ ...onNarak(4, 7.1), s: 0.42 + r() * 0.2, tint: pick(blue) });
-    for (let k = 0; k < 9; k++) {
-      const a = (k / 9) * TAU + 0.3;
-      quarters.push({ x: Math.cos(a) * 5.5, y: 0.33, z: Math.sin(a) * 5.5, ry: -a + Math.PI / 2, s: 0.95 });
+    if (!nation) { // sin luz tormentosa, la Puerta está apagada
+      halo = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.3, 3.4, 48, 1, true).translate(0, 2.5, 0), new THREE.MeshBasicMaterial({ color: '#a8ecff', transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
+      root.add(halo);
     }
-    root.add(tent.instances(mats, base), barrack.instances(mats, quarters));
-    for (let k = 0; k < (nation ? 170 : 90); k++) crowd.push({ ...onNarak(3.6, 7.4), s: 1, tint: pick(nation ? singers : alezi) });
-    if (nation) for (let k = 0; k < 7; k++) fires.push(onNarak(4, 7));
-    for (let k = 0; k < 10; k++) root.add(flag.instances(mats, [{ x: Math.cos(k * 0.628) * 7.9, y: 1.2, z: Math.sin(k * 0.628) * 7.9, ry: 0.6, s: 0.8, tint: blue[k % 2 ? 0 : 3] }]));
+    const blue = tints(nation ? ['#b8552f', '#d9b98a', '#c79a62', '#7d2f2a', '#e0a63a'] : ['#2f55a0', '#d9cba8', '#c7b58e', '#8c2f3a', '#e0c04a']);
+    // lo que dejó, o tiene, la coalición: cuarteles y carpas entre las ruinas
+    const apart = (list, o, d) => list.every((b) => Math.hypot(b.x - o.x, b.z - o.z) > d);
+    for (let k = 0; k < (nation ? 3 : 14); k++) {
+      const o = onNarak(4.9, 6.5, 0.8);
+      if (town.free(o.x, o.z, 0.75) && apart(barracks, o, 1.75)) barracks.push({ ...o, ry: -Math.atan2(o.z, o.x) + Math.PI / 2, y: 0.33, s: 0.95 });
+    }
+    const clear = (o) => apart(barracks, o, 1.05);
+    for (let k = 0; k < (nation ? 6 : 34); k++) {
+      const o = onNarak(4.2, 7.1, 0.3);
+      if (clear(o) && apart(tents, o, 0.8)) tents.push({ ...o, s: 0.42 + r() * 0.2, tint: pick(blue) });
+    }
+    for (let k = 0; k < (nation ? 120 : 110); k++) {
+      const o = { ...onNarak(3.6, 7.4), s: 1, tint: nation ? pick(hides) : pick(alezi) };
+      if (clear(o)) (nation ? (k % 5 ? singers : warriors) : k % 3 ? soldiers : crowd).push(o);
+    }
+    for (let k = 0; k < 8; k++) flags.push({ x: Math.cos((k / 8) * TAU + 0.2) * 7.9, y: 2.2, z: Math.sin((k / 8) * TAU + 0.2) * 7.9, ry: 0.6, s: 0.8, tint: blue[k % 2 ? 0 : 3] });
   }
 
   root.add(
-    noShadow(person(true).instances(mats, soldiers)),
-    noShadow(person(false).instances(mats, crowd)),
+    barrack.instances(mats, barracks),
+    tent.instances(mats, tents),
+    onlyCloth(flag.instances(mats, flags)),
+    noShadow(folk.soldier.instances(mats, soldiers)),
+    noShadow(folk.camper.instances(mats, crowd)),
+    noShadow(folk.warrior.instances(mats, warriors)),
+    noShadow(folk.singer.instances(mats, singers)),
+    noShadow(folk.sitter.instances(mats, sitters)),
     noShadow(piece((p) => {
-      p.add('fuego', new THREE.ConeGeometry(0.12, 0.42, 5).translate(0, 0.24, 0));
+      p.lathe('fuego', [[0.09, 0], [0.13, 0.1], [0.08, 0.24], [0.001, 0.46]], 0, 0.05, 0, 6);
       p.box('madera', 0.36, 0.07, 0.08);
       p.box('madera', 0.08, 0.07, 0.36);
     }).instances(mats, fires)),
   );
 
-  /* ---- un demonio del abismo, trepando a una meseta ---- */
-  const beast = piece((p) => {
-    // el cuerpo sigue una curva que sale del abismo y se arquea sobre el borde
-    const spine = (t) => [lerp(-1.2, 4.4, smooth(0.35, 1, t)), lerp(-9, 0, t) + Math.sin(t * Math.PI * 0.72) * 6.6, 0];
-    const M = 17;
-    for (let k = 0; k < M; k++) {
-      const t = k / (M - 1), [x, y] = spine(t), [x2, y2] = spine(t + 0.02), tilt = Math.atan2(y2 - y, x2 - x);
-      const w = 0.75 + Math.sin(Math.min(1, t * 1.1) * Math.PI * 0.82) * 1.05;
-      const plate = (mat, g, dx, dy) => p.add(mat, g.translate(dx, dy, 0).rotateZ(tilt).translate(x, y, 0));
-      // placas que se montan unas sobre otras, más claras en el borde
-      plate('caparazon', new THREE.SphereGeometry(1, 10, 6).scale(0.95, w * 0.6, w), 0, 0);
-      plate('borde', new THREE.SphereGeometry(1, 10, 3, 0, TAU, 0, Math.PI * 0.42).scale(0.62, w * 0.62, w * 0.98).rotateZ(0.34), -0.12, w * 0.07);
-      if (k % 2) plate('borde', new THREE.ConeGeometry(0.17, 0.8, 4).rotateZ(0.5), -0.2, w * 0.8);
-      if (k > 3 && k < M - 2) for (const s of [-1, 1]) {
-        const knee = [x + 0.35, y + 0.1, s * (w + 0.8)], foot = [x + 0.7 + (k % 2) * 0.4, y - 1.5, s * (w + 1)];
-        p.beam('caparazon', [x, y - 0.1, s * w * 0.8], knee, 0.12);
-        p.beam('caparazon', knee, foot, 0.07);
+  /* ---- humo de los fogones de Narak ---- */
+  const PUFFS = LITE ? 5 : 9, smoke = town.fires.length ? new THREE.Points(
+    new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(town.fires.length * PUFFS * 3), 3)),
+    new THREE.PointsMaterial({ color: after ? '#a08c8c' : '#c9c2b4', size: 1.15, transparent: true, opacity: 0.16, depthWrite: false, map: glowDot(THREE) }),
+  ) : null;
+  const drift = (t) => {
+    const p = smoke.geometry.attributes.position;
+    town.fires.forEach((f, i) => {
+      for (let k = 0; k < PUFFS; k++) {
+        const h = ((k + t * 0.55 + i * 0.37) % PUFFS) / PUFFS;
+        p.setXYZ(i * PUFFS + k, f.x + (look.from[0] > 0 ? 1 : -1) * h * h * 1.6 + Math.sin(h * 9 + i) * 0.12, f.y + 0.6 + h * 3.4, f.z + Math.sin(h * 7 + i * 2) * 0.16);
       }
-    }
-    const [hx, hy] = spine(1);
-    p.add('caparazon', new THREE.ConeGeometry(1.15, 2.7, 8).scale(1, 1, 1.1).rotateZ(-Math.PI / 2 - 0.45).translate(hx + 1, hy - 0.2, 0));
-    p.add('borde', new THREE.ConeGeometry(0.8, 2, 6).scale(1, 1, 1.2).rotateZ(-Math.PI / 2 - 0.4).translate(hx + 0.7, hy + 0.35, 0));
-    for (const s of [-1, 1]) {
-      p.add('ojo', new THREE.SphereGeometry(0.2, 6, 5).translate(hx + 1, hy + 0.3, s * 0.72));
-      p.beam('borde', [hx + 1.6, hy - 0.7, s * 0.35], [hx + 2.4, hy - 1.7, s * 0.12], 0.12);
-      // las pinzas
-      const el = [hx - 0.1, hy + 0.3, s * 3], hand = [hx + 2.2, hy - 0.9, s * 2.7];
-      p.beam('caparazon', [hx - 1.4, hy + 0.3, s * 1.1], el, 0.34);
-      p.beam('caparazon', el, hand, 0.4);
-      p.add('borde', new THREE.SphereGeometry(0.55, 7, 5).translate(...el));
-      p.add('caparazon', new THREE.SphereGeometry(0.75, 8, 6).scale(1.2, 0.8, 0.7).translate(...hand));
-      for (const q of [-1, 1]) p.add(q > 0 ? 'borde' : 'caparazon', new THREE.ConeGeometry(0.36, 2, 6).rotateZ(-Math.PI / 2 - 0.35 + q * 0.24).translate(hand[0] + 1.3, hand[1] - 0.45 + q * 0.33, hand[2]));
-    }
-  });
+    });
+    p.needsUpdate = true;
+  };
+  if (smoke) {
+    smoke.frustumCulled = false;
+    root.add(smoke);
+  }
+
+  /* ---- un abismoide, trepando a una meseta ---- */
   // sale por uno de los abismos radiales del noroeste
   const lair = mesas.filter((m) => m.k === 6 || m.k === 7).reduce((a, b) => (Math.hypot(b.x + 38, b.z + 34) < Math.hypot(a.x + 38, a.z + 34) ? b : a));
   const edgePt = lair.pts.reduce((a, b) => (b[0] * 0.5 - b[1] < a[0] * 0.5 - a[1] ? b : a));
   const heading = Math.atan2(lair.z - edgePt[1], lair.x - edgePt[0]);
-  const den = { x: edgePt[0] - Math.cos(heading) * 1.4, y: lair.h, z: edgePt[1] - Math.sin(heading) * 1.4, ry: -heading, s: 0.95 };
-  if (!after || nation) root.add(beast.instances(mats, [den]));
+  const den = { x: edgePt[0] - Math.cos(heading) * 1.4, y: lair.h, z: edgePt[1] - Math.sin(heading) * 1.4 };
+  const beast = !after || nation ? chasmfiend(THREE, { Pieza, grain }) : null;
+  if (beast) {
+    beast.group.position.set(den.x, den.y, den.z);
+    beast.group.rotation.y = -heading;
+    root.add(beast.group);
+  }
 
   /* ---- vidaspren: motas verdes que flotan sobre lo que vive ---- */
   const dots = [];
@@ -793,14 +896,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
     new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(dots, 3)),
     new THREE.PointsMaterial({
       color: '#9dff9a', size: 0.85, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6,
-      map: canvasTexture(THREE, 32, 32, (g) => {
-        const k = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-        k.addColorStop(0, '#ffffff');
-        k.addColorStop(0.3, 'rgba(255,255,255,0.4)');
-        k.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = k;
-        g.fillRect(0, 0, 32, 32);
-      }),
+      map: glowDot(THREE),
     }),
   );
   root.add(spren);
@@ -819,7 +915,7 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       : camps.map((c) => ({ at: [c.x, 4, c.z], text: c.name, kind: war ? 'small' : 'note' }))),
     ...(war ? [
       { at: [-123, 1, 8], text: 'Campamentos de guerra', sub: 'uno por alto príncipe', kind: 'major' },
-      { at: [53.4, torreTop(53.4, -1.5) + 2.6, -1.5], text: 'Crisálida', sub: 'guarda un corazón gema', kind: 'note' },
+      { at: [53.4, torreTop(53.4, -1.5) + 2.6, -1.5], text: 'Crisálida', sub: 'guarda una gema corazón', kind: 'note' },
       { at: [265, 16, -50], text: 'Alta tormenta', sub: 'llega desde el Origen', kind: 'note' },
       { at: [-74, 2.4, 34], text: 'Puentes fijos', kind: 'note' },
     ] : []),
@@ -827,10 +923,11 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       { at: [-CAMP.r - 16, 7, -14], text: 'Antiguos campamentos', sub: nation ? 'abandonados' : 'casi todos abandonados', kind: 'small' },
       { at: [-235, 34, 40], text: 'Tormenta Eterna', sub: nation ? 'ya no se va' : 'sopla al revés, desde el oeste', kind: 'small' },
     ] : []),
-    ...(!after || nation ? [{ at: [den.x, den.y + 7.5, den.z], text: 'Demonio del abismo', sub: nation ? 'aliado de los oyentes' : undefined, kind: 'small' }] : []),
+    ...(beast ? [{ at: [den.x, den.y + 9.5, den.z], text: 'Abismoide', sub: nation ? 'aliado de los oyentes' : 'crustáceo gigante de los abismos', kind: 'small' }] : []),
   ];
 
   let t = 0;
+  if (smoke) drift(0);
   crews.forEach((c) => walk(c, 0));
   return {
     root,
@@ -847,6 +944,8 @@ export function build(THREE, { look: lookName = 'guerra', links = [] } = {}) {
       t += dt;
       crews.forEach((c) => walk(c, dt));
       storm?.(dt, t);
+      beast?.update(t);
+      if (smoke) drift(t);
       spren.position.y = Math.sin(t * 0.6) * 0.35;
       spren.material.opacity = 0.5 + Math.sin(t * 1.1) * 0.18;
       if (halo) halo.material.opacity = 0.22 + Math.sin(t * 1.6) * 0.09;

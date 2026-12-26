@@ -84,8 +84,8 @@ export default {
   view: 'map',
   name: 'Llanuras Quebradas',
   summary:
-    'Una vasta extensión de mesetas separadas por abismos profundos, al este de Alezkar. Vistas desde arriba forman un patrón simétrico que irradia desde Narak, en el centro. En los abismos viven los demonios del abismo, cuyos corazones gema son un tesoro.',
-  facts: ['Patrón simétrico alrededor de Narak', 'Diez cráteres en el borde oeste', 'Demonios del abismo y sus corazones gema', 'Al este, sólo pilares de roca'],
+    'Una vasta extensión de mesetas separadas por abismos profundos, al este de Alezkar. Vistas desde arriba forman un patrón simétrico que irradia desde Narak, en el centro. En los abismos viven los abismoides, crustáceos gigantescos cuyas gemas corazón son un tesoro.',
+  facts: ['Patrón simétrico alrededor de Narak', 'Diez cráteres en el borde oeste', 'Abismoides y sus gemas corazón', 'Al este, sólo pilares de roca'],
   books: ['El Archivo de las Tormentas'],
   map: { ...base, theme: THEMES.rosharTerrain, art: () => art({ era: 'guerra' }), scene: scene({ look: 'guerra' }) },
   states: [
@@ -98,7 +98,7 @@ export default {
       from: 'guerra-venganza',
       to: 'guerra-venganza',
       summary:
-        'La Guerra de la Venganza: los diez altos príncipes acampan en los cráteres del borde oeste y compiten por los corazones gema en carreras de mesetas, cruzando los abismos con puentes.',
+        'La Guerra de la Venganza: los diez altos príncipes acampan en los cráteres del borde oeste y compiten por las gemas corazón en carreras de mesetas, cruzando los abismos con puentes.',
       facts: ['Diez campamentos de guerra, uno por alto príncipe', 'Cuadrillas de puentes, como el Puente Cuatro', 'Narak, bastión de los parshendi', 'La Torre, una meseta enorme del lado este'],
     },
     {
@@ -116,8 +116,8 @@ export default {
     {
       from: 'viento-verdad',
       summary:
-        'Sigzil y los Corredores del Viento defienden Narak, pero el noveno día la pierden. Venli y los oyentes, con los demonios del abismo de su lado, se quedan con el centro y firman la paz con los humanos: las Llanuras son ahora su propia nación.',
-      facts: ['Nación soberana de los oyentes', 'Los demonios del abismo, aliados de los oyentes', 'La Puerta Juramentada dejó de funcionar'],
+        'Sigzil y los Corredores del Viento defienden Narak, pero el noveno día la pierden. Venli y los oyentes, con los abismoides de su lado, se quedan con el centro y firman la paz con los humanos: las Llanuras son ahora su propia nación.',
+      facts: ['Nación soberana de los oyentes', 'Los abismoides, aliados de los oyentes', 'La Puerta Juramentada dejó de funcionar'],
       map: { ...base, theme: THEMES.rosharTerrain, art: () => art({ era: 'libre' }), scene: scene({ look: 'libre' }) },
     },
   ],
