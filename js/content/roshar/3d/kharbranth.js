@@ -547,8 +547,8 @@ export function build(THREE, { look = 'dia' } = {}) {
   const at = (k, u, up) => [u * halfWidth(k), levelOf(k) + up, front(k, u * halfWidth(k))];
   const bell = towers[7] ?? { x: 0, y: 40, z: -50 };
   const labels = [
-    { at: [0, crown[1] + 54, crown[2]], text: 'Kharbranth', sub: ruined ? 'destruida por Odium' : 'la Ciudad de las Campanas', kind: 'title' },
-    { at: [0, crown[1] + 41, crown[2]], text: 'Cónclave', sub: ruined ? 'en ruinas' : 'palacio y biblioteca', kind: 'major' },
+    { at: [0, crown[1] + 48.5, crown[2]], text: 'Kharbranth', sub: ruined ? 'destruida por Odium' : 'la Ciudad de las Campanas', kind: 'title' },
+    { at: [0, crown[1] + 38, crown[2]], text: 'Cónclave', sub: ruined ? 'en ruinas' : 'palacio y biblioteca', kind: 'major' },
     { at: at(9, 0.12, 5.5), text: 'La Ralinsa', sub: 'del puerto al Cónclave', kind: 'small' },
     { at: [LIGHTHOUSE.x, 50, LIGHTHOUSE.z], text: 'Faro', kind: 'small' },
     { at: [-28, 4.5, 20], text: 'Puerto', kind: 'major' },
