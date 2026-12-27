@@ -10,6 +10,7 @@
  */
 import { skyTexture, LITE } from '../../../views/scene3d.js';
 import { rng } from '../../../art/random.js';
+import { quilt } from '../../../art/piezas3d.js';
 import { PLAN } from '../kholinar.js';
 import { createKit, LOOKS, RIM, PH, DAIS, within } from './kholinar-piezas.js';
 
@@ -44,31 +45,42 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
 
   /* el terreno: pasto y roca, cultivos junto al río, y la ciudad empedrada */
   const flat = (pts) => kit.mapUv(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2));
-  add(kit.mapUv(new THREE.CircleGeometry(320, 64).rotateX(-Math.PI / 2)), mats.campo, -0.05);
-  for (const f of FIELDS) add(flat(f.map(U)), mats.cultivo, -0.03);
+  const floor = (geo, most) => quilt(THREE, geo, most); // en triángulos chicos: en uno enorme, lo pintado salta
+  add(floor(new THREE.CircleGeometry(320, 64).rotateX(-Math.PI / 2), (x, z) => Math.max(8, Math.hypot(x, z) * 0.3)), mats.campo, -0.16);
+  for (const f of FIELDS) add(flat(f.map(U)), mats.cultivo, -0.11);
   const wall = WALL.map(U);
-  add(flat(wall), mats.tierra);
+  add(floor(flat(wall), () => 5), mats.tierra);
+  /**
+   * Todo lo empedrado va a la misma altura, con las lajas ubicadas por su lugar
+   * en el mundo: donde una calle cruza a otra o a una plaza, las dos dibujan
+   * exactamente lo mismo.
+   */
+  const pave = (geo) => {
+    const { position: p, uv } = geo.attributes;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * 1.7, -p.getZ(i) * 1.7);
+    return add(geo, mats.losa, 0.04);
+  };
   const smooth = (pts, n) => new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))).getPoints(n).map((p) => [p.x, p.z]);
   const water = mats.agua.clone();
   if (look.void) water.color.set('#5a6484');
-  add(kit.ribbon(smooth([[1900, 420], [1300, 250], ...RIVER, [700, -160], [560, -700]].map(U), 90), 1.6, 0), water, -0.01);
+  add(kit.ribbon(smooth([[1900, 420], [1300, 250], ...RIVER, [700, -160], [560, -700]].map(U), 90), 1.6, 0), water, -0.04);
 
   // peñascos y matas de plantas de roca, desperdigados por el campo
   const rock = kit.piece((p) => p.add('roca', new THREE.IcosahedronGeometry(1, 0).scale(1, 0.42, 0.75)));
   const bush = kit.piece((p) => p.add('hoja', new THREE.IcosahedronGeometry(0.4, 1).scale(1, 0.6, 1)));
   const wild = (count, s0, s1) => Array.from({ length: count }, () => {
     const a = r() * 6.3, d = 33 + Math.pow(r(), 1.5) * 90;
-    return { x: Math.cos(a) * d, y: -0.1, z: Math.sin(a) * d, ry: r() * 6, s: s0 + r() * r() * s1 };
+    return { x: Math.cos(a) * d, y: -0.18, z: Math.sin(a) * d, ry: r() * 6, s: s0 + r() * r() * s1 };
   });
   root.add(rock.instances(mats, wild(190, 0.15, 1.7)), bush.instances(mats, wild(260, 0.5, 1.4)));
 
   /* calles, y los caminos que salen de las puertas */
-  for (const a of AVENUES) add(kit.ribbon(a.map(U), 0.62, 0), mats.losa, 0.03);
+  for (const a of AVENUES) pave(kit.ribbon(a.map(U), 0.62, 0));
   for (const { a, p } of GATES) {
     const [x, z] = U(p);
-    add(kit.ribbon(smooth([[x, z], [x + Math.cos(a) * 14, z + Math.sin(a) * 14], [x + Math.cos(a + 0.25) * 60, z + Math.sin(a + 0.25) * 60]], 20), 0.9, 0), mats.tierra, -0.02);
+    add(kit.ribbon(smooth([[x, z], [x + Math.cos(a) * 14, z + Math.sin(a) * 14], [x + Math.cos(a + 0.25) * 60, z + Math.sin(a + 0.25) * 60]], 20), 0.9, 0), mats.tierra, -0.07);
   }
-  const disc = (x, z, rad, mat = mats.losa, y = 0.04) => add(kit.mapUv(new THREE.CircleGeometry(rad, 40).rotateX(-Math.PI / 2)), mat, y).position.set(x, y, z);
+  const disc = (x, z, rad) => new THREE.CircleGeometry(rad, 40).rotateX(-Math.PI / 2).translate(x, 0, z);
 
   /* la muralla: tramos entre puertas (y la brecha, si la ciudad cayó) */
   const gates = GATES.map(({ a, p, plaza }) => ({ a, p: U(p), plaza: U(plaza) }));
@@ -105,7 +117,7 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
   BLADES.forEach(([x, y, l, w, a], i) => {
     const L = (l / 10) * 1.02, b = kit.blade(L, L * (i < BLADES.length - 5 ? 0.56 : 0.46), (w / 10) * 1.8, `kh-cuchilla${i}`).group(mats);
     const [px, pz] = U([x, y]);
-    b.position.set(px, -0.05, pz);
+    b.position.set(px, -0.2, pz);
     b.rotation.y = -a + (Math.cos(a) > 0 ? Math.PI : 0);
     root.add(b);
   });
@@ -119,13 +131,13 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
   palace.position.set(px + 6 * PS, 0, pz);
   root.add(palace);
   const onPlateau = (x, z) => within(((x - palace.position.x) / PS) * 0.87, ((z - pz) / PS) * 0.84, RIM);
-  add(kit.ribbon([[px, pz + 4.6], [px, pz + 9]], 0.8, 0), mats.losa, 0.05);
+  pave(kit.ribbon([[px, pz + 4.6], [px, pz + 9]], 0.8, 0));
 
   /* parque, plazas, cataratas y monumento */
   const park = [U([PARK.x, PARK.y])[0] - 2.2, U([PARK.x, PARK.y])[1]], PR = PARK.r / 10;
-  disc(...park, PR + 0.16);
-  disc(...park, PR, mats.pasto, 0.06);
-  disc(0, 0, 1.75);
+  pave(disc(...park, PR + 0.16));
+  add(kit.mapUv(disc(...park, PR)), mats.pasto, 0.07);
+  pave(disc(0, 0, 1.75));
   const spot = (piece, [x, z], s, ry = 0) => {
     const g = piece.group(mats);
     g.position.set(x, 0.05, z);
@@ -135,14 +147,14 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
   };
   spot(kit.fountain(), [0, 0], 0.42);
   const falls = U([FALLS.x, FALLS.y]), lanacin = U([LANACIN.x, LANACIN.y]);
-  disc(...falls, 1.95);
+  pave(disc(...falls, 1.95));
   spot(kit.falls(), falls, 0.58);
-  disc(...lanacin, 1.2);
+  pave(disc(...lanacin, 1.2));
   spot(kit.monument(), lanacin, 0.62, -0.5);
   // las plazas de las puertas, con sus puestos de mercado
   const stalls = [];
   for (const { plaza: [x, z] } of gates) {
-    disc(x, z, 1.95);
+    pave(disc(x, z, 1.95));
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2;
       stalls.push({ x: x + Math.cos(a) * 1.35, y: 0.05, z: z + Math.sin(a) * 1.35, ry: -a + Math.PI / 2, tint: new THREE.Color(['#ffffff', '#f2d9a0', '#a9c4e0'][i % 3]) });
@@ -211,6 +223,7 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
   ];
 
   let t = 0;
+  const reach = Math.max(...wall.map(([x, z]) => Math.hypot(x, z))) + 3, high = Math.max(...BLADES.map(([, , l]) => l)) * 0.058;
   return {
     root,
     target: new THREE.Vector3(0, 0.5, -1),
@@ -223,6 +236,8 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
     toneMapping: THREE.NeutralToneMapping,
     stillShadows: true,
     labels,
+    /** Cuánto lugar libre hay alrededor de la cámara: cuanto más, mejor distingue lo que está casi en el mismo plano. */
+    clearance: ({ x, y, z }) => 0.9 * Math.min(Math.hypot(Math.max(0, Math.hypot(x, z) - reach), Math.max(0, y - high)), Math.max(0, y - 1.4)),
     update(dt) {
       t += dt;
       glows.forEach(([light, haze, power], i) => {

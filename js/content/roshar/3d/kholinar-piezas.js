@@ -8,7 +8,7 @@
  * Unidades del palacio: una unidad = 10 del plano del palacio. Todas las
  * piezas tienen la base en y = 0 y el frente hacia +z (el sur).
  */
-import { toolkit, oct, ngon, kholinarMaterials } from '../../../art/piezas3d.js';
+import { toolkit, oct, ngon, kholinarMaterials, soften } from '../../../art/piezas3d.js';
 import { canvasTexture } from '../../../views/scene3d.js';
 import { rng, makeNoise3 } from '../../../art/random.js';
 import { roughen } from '../../../art/svg.js';
@@ -204,8 +204,8 @@ export function createKit(THREE) {
 
   const sunwalk = (len) => piece((p) => {
     const D = 3, H = 2.9, base = 1.8, n = Math.max(3, Math.round(len / 1.9)), step = len / n;
-    p.box('piedra', len, base, D + 0.5);
-    p.box('losa', len, 0.12, D, 0, base, 0);
+    p.box('piedra', len, base - 0.06, D + 0.5);
+    p.box('losa', len - 0.1, 0.18, D, 0, base - 0.06, 0);
     for (const s of [-1, 1]) {
       const wall = new THREE.Shape([new THREE.Vector2(-len / 2, 0), new THREE.Vector2(len / 2, 0), new THREE.Vector2(len / 2, H), new THREE.Vector2(-len / 2, H)]);
       for (let i = 0; i < n; i++) {
@@ -220,7 +220,7 @@ export function createKit(THREE) {
       for (let i = 0; i <= n; i++) {
         const x = (i - n / 2) * step;
         p.box('bronce', 0.58, 0.13, 0.52, x, base + H - 0.5 - (step / 2 - 0.24), s * (D / 2));
-        p.box('piedra', 0.55, base, 0.7, x, 0, s * (D / 2 + 0.2));
+        p.box('piedra', 0.55, base - 0.06, 0.7, x, 0, s * (D / 2 + 0.2));
       }
     }
     p.box('claro', len, 0.3, D + 0.6, 0, base + H, 0);
@@ -260,7 +260,7 @@ export function createKit(THREE) {
       const b = a + Math.PI / 8;
       p.column(Math.cos(b) * 2.9, T + 0.5, Math.sin(b) * 2.9, 3.4, 0.22);
     }
-    p.lathe('claro', [[2.75, 0], [3.25, 0.2], [3.25, 0.5], [2.9, 0.55], [2.9, 0.8]], 0, T + 3.9, 0, 40);
+    p.lathe('claro', [[2.75, 0], [3.25, 0.2], [3.25, 0.5], [2.98, 0.55], [2.98, 0.8], [2.7, 0.84]], 0, T + 3.9, 0, 40);
     p.dome('pizarra', 2.9, T + 4.6, 0.82);
     p.finial(0, T + 6.9, 0, 1.1);
   });
@@ -273,7 +273,7 @@ export function createKit(THREE) {
     p.lathe('claro', [[0.55, 0], [0.4, 0.5], [0.26, 0.7], [0.26, 1.1], [0.5, 1.2], [1.15, 1.45], [1.2, 1.55], [1.05, 1.55], [0.9, 1.45]], 0, 0.6, 0, 24);
     p.lathe('agua', [[1.05, 0], [0, 0.001]], 0, 2.1, 0, 24);
     p.lathe('claro', [[0.2, 0], [0.16, 0.6], [0.5, 0.85], [0.6, 0.92], [0.5, 0.92]], 0, 2.05, 0, 18);
-    p.lathe('agua', [[0.52, 0], [0, 0.001]], 0, 2.94, 0, 18);
+    p.lathe('agua', [[0.5, 0], [0, 0.001]], 0, 2.9, 0, 18);
   });
 
   /** Plantas de un mundo de tormentas: corales, abanicos, platos y brotes de piedra. */
@@ -357,21 +357,48 @@ export function createKit(THREE) {
   /* ---------- 12, 13 y 14 · muralla, torre y puerta (en unidades de la ciudad) ---------- */
 
   const WALL_H = 1.5, WALL_T = 0.7;
-  /** La muralla entera a lo largo de una línea de puntos [x, z]. */
+  /**
+   * La muralla entera a lo largo de una línea de puntos [x, z]. Es de una sola
+   * pieza: en cada quiebre los dos tramos comparten el borde, así no se enciman.
+   */
   const rampart = (pts) => piece((p) => {
-    for (let i = 1; i < pts.length; i++) {
-      const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
-      const len = Math.hypot(bx - ax, bz - az) + 0.12, ry = -Math.atan2(bz - az, bx - ax);
-      const s = piece((q) => {
-        const T = WALL_T;
-        q.along('piedra', [[-T / 2 - 0.12, 0], [T / 2 + 0.12, 0], [T / 2, WALL_H], [-T / 2, WALL_H]], -len / 2, len / 2);
-        q.box('claro', len, 0.09, T + 0.14, 0, WALL_H * 0.8, 0);
-        q.box('losa', len, 0.05, T, 0, WALL_H, 0);
-        for (const k of [-1, 1]) q.box('claro', len, 0.2, 0.12, 0, WALL_H, k * (T / 2 - 0.04));
-        const n = Math.max(1, Math.round(len / 1.5));
-        for (let j = 0; j < n; j++) q.box('piedra', 0.22, WALL_H + 0.24, T + 0.3, ((j + 0.5) / n - 0.5) * len, 0, 0);
-      });
-      p.use(s, (ax + bx) / 2, 0, (az + bz) / 2, ry);
+    const T = WALL_T, H = WALL_H, last = pts.length - 1;
+    const dir = (i) => {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], l = Math.hypot(bx - ax, bz - az);
+      return [(bx - ax) / l, (bz - az) / l];
+    };
+    // hacia dónde se corre cada punto para quedar a una unidad de los dos tramos que junta
+    const side = pts.map((_, i) => {
+      const [ax, az] = dir(Math.max(0, i - 1)), [bx, bz] = dir(Math.min(last - 1, i)), k = 1 + ax * bx + az * bz;
+      return [-(az + bz) / k, (ax + bx) / k];
+    });
+    const at = (i, [o, y]) => [pts[i][0] + side[i][0] * o, y, pts[i][1] + side[i][1] * o];
+    const mesh = (mat, pos) => p.add(mat, new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)));
+    // un perfil [lado, alto] llevado a lo largo de la línea; subiendo por el lado positivo, mira hacia afuera
+    const run = (mat, prof) => {
+      const pos = [];
+      for (let i = 0; i < last; i++) for (let j = 1; j < prof.length; j++) {
+        const a = at(i, prof[j - 1]), b = at(i + 1, prof[j - 1]), c = at(i + 1, prof[j]), d = at(i, prof[j]);
+        pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+      }
+      mesh(mat, pos);
+    };
+    const both = (mat, prof) => {
+      run(mat, prof);
+      run(mat, prof.map(([o, y]) => [-o, y]).reverse());
+    };
+    both('piedra', [[T / 2 + 0.12, 0], [T / 2, H]]);
+    both('claro', [[T / 2 + 0.02, H * 0.8], [T / 2 + 0.09, H * 0.8], [T / 2 + 0.09, H * 0.8 + 0.09], [T / 2 + 0.01, H * 0.8 + 0.09]]);
+    both('claro', [[T / 2 - 0.02, H - 0.03], [T / 2 + 0.03, H - 0.03], [T / 2 + 0.03, H + 0.2], [T / 2 - 0.1, H + 0.2], [T / 2 - 0.1, H + 0.04]]);
+    run('losa', [[T / 2 - 0.1, H + 0.04], [0, H + 0.04], [0.1 - T / 2, H + 0.04]]);
+    // las puntas, que se ven en la brecha
+    for (const [i, flip] of [[0, false], [last, true]]) {
+      const [a, b, c, d] = [[T / 2 + 0.12, 0], [T / 2, H + 0.03], [-T / 2, H + 0.03], [-T / 2 - 0.12, 0]].map((q) => at(i, q));
+      mesh('piedra', (flip ? [a, c, b, a, d, c] : [a, b, c, a, c, d]).flat());
+    }
+    for (let i = 0; i < last; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az), ry = -Math.atan2(bz - az, bx - ax), n = Math.max(1, Math.round(len / 1.5));
+      for (let j = 0; j < n; j++) p.box('piedra', 0.22, H + 0.24, T + 0.32, ax + ((bx - ax) * (j + 0.5)) / n, 0, az + ((bz - az) * (j + 0.5)) / n, ry);
     }
   });
 
@@ -441,7 +468,7 @@ export function createKit(THREE) {
       };
       draw(win, door, g);
     });
-    return new THREE.MeshStandardMaterial({ map, roughness: 0.92 });
+    return soften(new THREE.MeshStandardMaterial({ map, roughness: 0.92 }));
   }
   /** Un bloque con el frente en +z y los costados repartidos en la fachada pintada. */
   function walls(p, mat, w, h, d) {
@@ -593,12 +620,12 @@ export function createKit(THREE) {
     p.use(dais(), DAIS.x, y, DAIS.z);
     // explanada, patios y caminos de losa
     p.box('losa', 13, 0.12, 9, MAIN.x, y - 0.02, 15.6);
-    p.box('losa', 46, 0.08, 3.4, -6, y - 0.02, 9.9);
+    p.box('losa', 46, 0.09, 3.4, -6, y - 0.02, 9.9);
     p.box('losa', 6, 0.08, 4, -26.5, y - 0.02, 0.4);
     // el jardín norte
     p.box('pasto', 41, 0.1, 7.4, MAIN.x, y - 0.02, -20.2);
-    p.box('losa', 41, 0.13, 1.1, MAIN.x, y - 0.02, -20.2);
-    for (const x of [-20.5, -6, 8.5]) p.box('losa', 1.2, 0.13, 7.4, x, y - 0.02, -20.2);
+    p.box('losa', 40.9, 0.14, 1.1, MAIN.x, y - 0.02, -20.2);
+    for (const x of [-20.5, -6, 8.5]) p.box('losa', 1.28, 0.14, 7.3, x, y - 0.02, -20.2);
     p.use(fountain(), MAIN.x, y + 0.1, -20.2, 0, 1.15);
     if (!lite) {
       const beds = ['uno', 'dos', 'tres'].map((s) => planter(`cantero-${s}`));

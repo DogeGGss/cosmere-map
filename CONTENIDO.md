@@ -225,7 +225,10 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   estar separadas al menos dos centímetros o no superponerse, y un piso pintado
   no puede tener triángulos de cientos de metros (`quilt`, en `piezas3d.js`, los
   parte). `clearance(cámara)` en un modelo dice cuánto aire hay hasta lo más
-  cercano: con eso la vista afina la precisión de la profundidad.
+  cercano: con eso la vista afina la precisión de la profundidad. Si varias calles
+  se cruzan, conviene pintarlas según su lugar en el mundo (`pave`, en `kholinar.js`):
+  donde se enciman dibujan lo mismo. `soften(material)` (en `piezas3d.js`) lee la
+  textura más borrosa de lejos, para que juntas y ventanas no chispeen.
 - El relieve de una roca tiene que salir de una textura que guarde la pendiente
   (`rockReliefs`, en `llanuras-roca.js`), que de lejos se promedia sola. Si se
   calcula en pantalla con `dFdx` de un dibujo fino, como hace `rockMaterial`,

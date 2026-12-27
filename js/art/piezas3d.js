@@ -343,9 +343,26 @@ export const scaled = (t, k) => {
   return t;
 };
 
+/**
+ * De lejos, cuando varios puntos de la textura caen en un solo píxel, la lee
+ * un nivel más borrosa: las juntas y las ventanas chicas no chispean. De cerca no cambia nada.
+ */
+export function soften(mat) {
+  mat.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `
+      vec2 sfStep = fwidth(vMapUv) * vec2(textureSize(map, 0));
+      diffuseColor *= texture2D(map, vMapUv, clamp(log2(max(max(sfStep.x, sfStep.y), 1.0)), 0.0, 1.1));`);
+  };
+  mat.customProgramCacheKey = () => 'suave';
+  return mat;
+}
+
 /** Los materiales de Kholinar: la piedra clara, la pizarra azul y el bronce de la lámina de referencia. */
 export function kholinarMaterials(THREE) {
-  const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.88, ...o });
+  const std = (o) => {
+    const mat = new THREE.MeshStandardMaterial({ roughness: 0.88, ...o });
+    return o.map ? soften(mat) : mat;
+  };
   return {
     piedra: std({ map: scaled(blocks(THREE, '#ccb28c', 'kh-piedra'), 3.6) }),
     claro: std({ map: scaled(blocks(THREE, '#e2cfac', 'kh-claro', { rows: 3, cols: 2, vary: 0.03, gap: 2, size: 256 }), 4) }),

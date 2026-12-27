@@ -11,6 +11,7 @@
  */
 import { skyTexture, LITE } from '../../../views/scene3d.js';
 import { rng, makeNoise3 } from '../../../art/random.js';
+import { quilt } from '../../../art/piezas3d.js';
 import { createKit, LOOKS, RIM, PH, DAIS, within } from './kholinar-piezas.js';
 
 export function build(THREE, { look: lookName = 'peace' } = {}) {
@@ -37,13 +38,9 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
   root.add(meseta.group(mats, { occludes: false }), edificios.group(mats));
 
   /* la ciudad, abajo */
-  const circle = (rad) => {
-    const g = new THREE.CircleGeometry(rad, 64).rotateX(-Math.PI / 2);
-    kit.mapUv(g);
-    return g;
-  };
+  const circle = (rad) => quilt(THREE, new THREE.CircleGeometry(rad, 64).rotateX(-Math.PI / 2), (x, z) => Math.max(14, Math.hypot(x, z) * 0.3));
   const ground = new THREE.Mesh(circle(520), mats.campo);
-  ground.position.y = -0.06;
+  ground.position.y = -0.2;
   const streets = new THREE.Mesh(circle(118), mats.tierra);
   ground.receiveShadow = streets.receiveShadow = true;
   root.add(ground, streets);
@@ -68,12 +65,14 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
   kinds.forEach((h, i) => root.add(h.piece.instances(mats, lists[i])));
 
   /* cuchillas de viento alrededor */
+  const fins = [];
   for (let i = 0; i < 6; i++) {
     const a = -0.4 + i * 1.05 + r() * 0.3, d = 128 + r() * 24;
     const b = kit.blade(70 + r() * 20, 36 + r() * 12, 20, `pal-cuchilla${i}`).group(mats, { occludes: false });
     b.position.set(Math.cos(a) * d, -1, Math.sin(a) * d * 0.9);
     b.rotation.y = -a + Math.PI / 2 + (r() - 0.5) * 0.5;
     root.add(b);
+    fins.push([b.position.x, b.position.z]);
   }
 
   /* la ocupación: la sombra violeta del Deshecho sobre el palacio */
@@ -116,6 +115,12 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
     stillShadows: true,
     exposure: look.exposure,
     labels,
+    /** Cuánto lugar libre hay alrededor de la cámara: cuanto más, mejor distingue lo que está casi en el mismo plano. */
+    clearance({ x, y, z }) {
+      const d = Math.hypot(x, z);
+      const free = Math.min(Math.hypot(Math.max(0, d - 47), Math.max(0, y - PH - 28)), Math.hypot(Math.max(0, d - 116), Math.max(0, y - 6)), Math.max(0, y));
+      return 0.8 * fins.reduce((f, [bx, bz]) => Math.min(f, Math.hypot(Math.max(0, Math.hypot(x - bx, z - bz) - 62), Math.max(0, y - 50))), free);
+    },
     update(dt) {
       t += dt;
       if (glow) glow.intensity = 400 + Math.sin(t * 1.1) * 120;
