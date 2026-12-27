@@ -10,6 +10,7 @@ import { canvasTexture, skyDome, LITE } from '../../../views/scene3d.js';
 import { rng, makeNoise3 } from '../../../art/random.js';
 import { toolkit, ngon, blocks, flagstones, strata, scaled, earth } from '../../../art/piezas3d.js';
 import { towerRock } from './urithiru-roca.js';
+import { snowfall, spindrift, halos as gemHalos, frost } from './urithiru-nieve.js';
 import { kitMaterial, people, tentPiece, hearth, stores, Kit } from './llanuras-avios.js';
 import { TIERS, TIER_H, EAST, PIERS, GATES, GATE_R, PLATEAU, arc } from '../urithiru-plano.js';
 
@@ -32,13 +33,20 @@ const lerp = (a, b, t) => a + (b - a) * t;
 /** Hacia dónde mira una pieza apoyada en la torre, a un ángulo dado desde el oeste. */
 const facing = (a) => Math.atan2(-Math.cos(a), Math.sin(a));
 
-/** Momentos: abandonada (frío y nublado), habitada (día claro) u ocupada (crepúsculo violeta). */
+/** Hacia dónde sopla: del oeste, y por eso la nieve pasa por delante de la torre y no de frente. */
+const WIND = [4.2, -3.4, 1.5];
+/**
+ * Momentos: abandonada (frío y nublado), habitada (día claro) u ocupada (crepúsculo violeta).
+ * `snow`: cuántos copos caen y cuánta nieve se junta en la piedra. Las montañas
+ * de Ur están nevadas siempre; lo que cambia es la torre: abandonada, nadie
+ * barre; ocupada, tampoco; con el Hermano despierto, su luz no la deja caer.
+ */
 const LOOKS = {
-  abandoned: { sky: ['#3d5878', '#8a9fb6', '#c3ccd6'], fog: '#bcc6d1', sun: 2.3, sunColor: '#f4f4ff', hemi: ['#dfe8f5', '#6a6258', 1.2], windows: 0, field: 'dead' },
-  inhabited: { sky: ['#1f4a82', '#6f9cc9', '#cfdcea'], fog: '#c6d4e3', sun: 2.9, sunColor: '#ffeccd', hemi: ['#e4edff', '#7a6c5a', 1.2], windows: 0.2, windowColor: '#ffc987', lamp: 0.75, field: 'green' },
-  occupied: { sky: ['#140f26', '#3e2f5c', '#7a6488'], fog: '#5d4d70', sun: 1.4, sunColor: '#ffc3ac', hemi: ['#a99fce', '#443a4c', 1.05], windows: 0.16, windowColor: '#c48cff', field: 'dead', void: true },
+  abandoned: { sky: ['#3d5878', '#8a9fb6', '#c3ccd6'], fog: '#bcc6d1', sun: 2.2, sunColor: '#fff3e2', hemi: ['#d3e2f8', '#655f5c', 1.1], windows: 0, field: 'dead', air: [120, 560], snow: { count: 12000, color: '#ffffff', stone: 0.82, line: -30 } },
+  inhabited: { sky: ['#1f4a82', '#6f9cc9', '#cfdcea'], fog: '#c6d4e3', sun: 2.8, sunColor: '#ffe9ca', hemi: ['#d6e4ff', '#7a6c5e', 1.3], snow: { count: 7500, color: '#ffffff', stone: 0.62, line: 5 }, halo: 0.3, windows: 0.2, windowColor: '#ffc987', lamp: 0.75, field: 'green' },
+  occupied: { sky: ['#140f26', '#3e2f5c', '#7a6488'], fog: '#5d4d70', sun: 1.4, sunColor: '#ffc3ac', hemi: ['#a99fce', '#443a4c', 0.95], air: [120, 560], snow: { count: 8000, color: '#d9cdf0', stone: 0.66, line: -30 }, halo: 0.6, windows: 0.16, windowColor: '#c48cff', field: 'dead', void: true },
   // sin altas tormentas: la torre y su pilar de luz en medio de la Tormenta Eterna
-  beacon: { sky: ['#120d1f', '#372a45', '#6d4a58'], fog: '#4a3b4e', sun: 1.7, sunColor: '#ffd2b8', hemi: ['#b6b4dc', '#4a4048', 1.2], windows: 0.55, windowColor: '#ffd08a', field: 'green', storm: true },
+  beacon: { sky: ['#120d1f', '#372a45', '#6d4a58'], fog: '#4a3b4e', sun: 1.7, sunColor: '#ffd2b8', hemi: ['#b6b4dc', '#4a4048', 1.1], air: [130, 580], snow: { count: 8000, color: '#dfe6f6', stone: 0, line: 2, speed: 2.1, dry: TIERS[0] + 13 }, halo: 0.45, windows: 0.55, windowColor: '#ffd08a', field: 'green', storm: true },
 };
 
 /* ---------- texturas ---------- */
@@ -297,7 +305,7 @@ function terrain(THREE, look, n, mist) {
     pos.setXYZ(i, x, heightAt(n, x, z), z);
   }
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, towerRock(THREE, 'ur-monte', { dark: '#5b5a5e', light: '#c6c3c1', tones: ROCK, bands: 0.2, layer: 60, snow: look.field === 'dead' ? -30 : 12, mist }));
+  const mesh = new THREE.Mesh(geo, towerRock(THREE, 'ur-monte', { dark: '#5b5a5e', light: '#c6c3c1', tones: ROCK, bands: 0.2, layer: 60, snow: look.snow.line, mist }));
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
@@ -409,6 +417,9 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
     tronco: std({ color: '#6a5644' }),
     avios: kitMaterial(THREE),
   };
+
+  // la nieve que se junta: mucha en cornisas y cúpulas, menos donde se pisa
+  for (const [name, k] of [['piedra', 1], ['claro', 0.94], ['cupula', 0.9], ['losa', 0.72], ['campo', 0.8], ['hoja', 0.9], ['avios', 0.8]]) frost(THREE, mats[name], look.snow.stone * k);
 
   /* luz de la tarde, desde el sudoeste */
   root.add(new THREE.HemisphereLight(...look.hemi));
@@ -698,6 +709,22 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
     p.box('bronce', 0.16, 2.2, 0.16);
     p.lathe('gema', [[0.02, 2.1], [0.34, 2.6], [0.02, 3.2]], 0, 0, 0, 6);
   }).instances(mats, lamps));
+  /* el invierno: copos, velos de nieve que el viento saca de las cumbres y el halo de las gemas */
+  const wind = WIND.map((v) => v * (look.snow.speed ?? 1)), crests = [];
+  for (const s of [-1, 1]) for (let x = -14; x <= 58; x += LITE ? 12 : 7) {
+    let best = [x, -99, 0];
+    for (let z = 12; z < 96; z += 3) {
+      const h = heightAt(relief, x, s * z);
+      if (h > best[1]) best = [x, h, s * z];
+    }
+    if (best[1] > 28) crests.push([...best, 0.7 + r() * 0.6]);
+  }
+  const winter = [
+    snowfall(THREE, root, { ...look.snow, wind }),
+    spindrift(THREE, root, crests, { wind, color: look.void ? '#b9a8d6' : look.storm ? '#a894b0' : '#f4f8ff', alpha: 0.26 }),
+  ];
+  if (look.halo) winter.push(gemHalos(THREE, root, [...lamps.map(({ x, z }) => [x, 2.65, z, 1.5]), ...outer.map(([x, z]) => [x, PH + 1.55, z, 1.9])], { color: glow, alpha: look.halo }));
+
   const walkers = peopled(THREE, { Pieza, mats, root, r, roads, lived, look });
 
   /* el mar de nubes, abajo y a lo lejos */
@@ -738,7 +765,7 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
   }
 
   const labels = [
-    { at: [-1, top + 11, 0], text: 'Urithiru', sub: look.void ? 'Ocupada por los Fusionados' : beacon ? 'Refugio de los Radiantes, dentro de un pilar de luz' : lived ? 'Sede de los Caballeros Radiantes' : 'Abandonada desde hace milenios', kind: 'title' },
+    { at: [-1, top + 11, 0], text: 'Urithiru', sub: look.void ? 'Ocupada por los Fusionados' : beacon ? 'Dentro de un pilar de luz' : lived ? 'Sede de los Caballeros Radiantes' : 'Abandonada desde hace milenios', kind: 'title' },
     { at: [-15, TIER_H * 6.5, 9], text: 'Diez niveles', sub: '18 pisos cada uno', kind: 'small' },
     { at: [EAST + 2, TIER_H * 5, 0], text: 'Pared este', sub: 'lisa, con el ventanal del atrio', kind: 'small' },
     { at: [-20, TIER_H * 2 + 2, 20], text: 'Terrazas de cultivo', sub: lived ? 'vuelven a sembrarse' : 'heladas y vacías', kind: 'note' },
@@ -758,7 +785,7 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
     target: new THREE.Vector3(-30, 33, 0),
     radius: 70,
     view: [-1, 0.52, 0.86],
-    fog: new THREE.Fog(look.fog, 190, 640),
+    fog: new THREE.Fog(look.fog, ...(look.air ?? [190, 640])),
     exposure: look.void ? 1.1 : 0.95,
     toneMapping: THREE.NeutralToneMapping,
     stillShadows: true,
@@ -777,6 +804,7 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
     update(dt) {
       t += dt;
       walkers(t);
+      for (const move of winter) move(t);
       sea.rotation.y += dt * 0.003;
       wisps.rotation.y -= dt * 0.006;
       halos.forEach((h, i) => (h.material.opacity = 0.26 + Math.sin(t * 1.6 + i) * 0.1));

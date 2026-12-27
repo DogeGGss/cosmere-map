@@ -229,6 +229,11 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   calcula en pantalla con `dFdx` de un dibujo fino, como hace `rockMaterial`,
   la piedra hierve al mover la cámara. `towerRock` (en `urithiru-roca.js`) es la
   roca de Urithiru, que además se pierde en la niebla del mar de nubes.
+- `js/content/roshar/3d/urithiru-nieve.js` es el invierno de Urithiru: los copos
+  (`snowfall`), la nieve que el viento saca de las cumbres (`spindrift`), la que
+  se junta en la piedra (`frost`) y el halo de las gemas. Cuánta hay en cada
+  época se decide en `snow`, dentro de `LOOKS`. Un copo lejano no se achica
+  por debajo de dos píxeles: se vuelve transparente, y así no titila.
 - `js/content/roshar/urithiru-plano.js` son las medidas de Urithiru: las usan
   el plano y el modelo 3D. Si se cambian, hay que volver a pintar el relieve.
 - `js/content/roshar/llanuras-plano.js` es el plano de las Llanuras Quebradas:

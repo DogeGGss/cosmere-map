@@ -155,7 +155,7 @@ export function ashHills(THREE, root, air, { from = 66, scale = 1, valley = null
 }
 
 /** Puntos que se dibujan con un programa propio; `px` es el tamaño en pantalla de una unidad a distancia 1. */
-function points(THREE, geo, uniforms, vertex, fragment, before) {
+export function points(THREE, geo, uniforms, vertex, fragment, before) {
   const mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uPx: { value: 600 }, ...uniforms }, vertexShader: vertex, fragmentShader: fragment, transparent: true, depthWrite: false });
   const pts = new THREE.Points(geo, mat);
   pts.frustumCulled = false;
