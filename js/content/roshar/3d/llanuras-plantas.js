@@ -16,7 +16,7 @@ const TAU = PI * 2;
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /** Va juntando triángulos con su normal y su color. */
-class Sprout {
+export class Sprout {
   constructor(THREE, seed) {
     Object.assign(this, { THREE, r: rng(seed), pos: [], nor: [], col: [] });
     this.hex = {};
@@ -150,7 +150,7 @@ function shell(k, { lobes = 6, open = 0, base = '#6d5c42', skin = '#a89468' }) {
   }
 }
 
-const PLANTS = {
+export const PLANTS = {
   bud: (k) => shell(k, {}),
   budWide: (k) => shell(k, { lobes: 5, base: '#5c5236', skin: '#8f9860' }),
   /** Abierto: las valvas separadas, la mata adentro y las enredaderas que salen por el suelo. */
@@ -228,7 +228,7 @@ function arbor(k, tops, dark, light) {
 }
 
 /** Color en los vértices, sin que se apague el revés de las hojas; `sway`: cuánto se mece con el viento. */
-function leafMaterial(THREE, clock, sway) {
+export function leafMaterial(THREE, clock, sway) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   mat.onBeforeCompile = (s) => {
     s.uniforms.uTime = clock;

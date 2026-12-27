@@ -191,7 +191,7 @@ const ZONES = [
 ### Estructuras en 3D
 
 Algunos lugares importantes (Urithiru, Kholinar y su palacio, las Llanuras
-Quebradas, Luthadel, Kredik Shaw, Elendel y la Corte de los Dioses) se entienden mejor en volumen que desde arriba. Para esas, el mapa lleva un
+Quebradas, Kharbranth, Luthadel, Kredik Shaw, Elendel y la Corte de los Dioses) se entienden mejor en volumen que desde arriba. Para esas, el mapa lleva un
 modelo 3D que se abre primero; el botón **2D / 3D** pasa al plano y vuelve.
 
 ```js
@@ -226,7 +226,14 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   `js/content/nalthis/corte-plano.js`. Lo verde (follaje, plantas, selva) está en `corte-verde.js`: las
   copas llevan las normales de una bola, así no se les ven los triángulos, y la
   textura separa hojas de flores para que el color de cada planta tiña sólo las flores.
-- `js/art/agua3d.js` es el agua animada, que usan Elendel y la Corte.
+- `js/content/roshar/kharbranth-plano.js` es la planta de Kharbranth: las terrazas,
+  la Ralinsa, las escalinatas y la montaña. Un lugar se nombra por su terraza
+  (`front(k, x)`, `levelOf(k)`), y `floorAt` da la altura del piso ya cortado por el
+  camino: lo que se apoye en la ciudad tiene que pedirla ahí. En `3d/kharbranth.js`
+  las casas se acomodan solas y dejan libres camino, escalinatas y campanarios;
+  `3d/kharbranth-piezas.js` tiene las casas, el Cónclave, el puerto y los barcos, y
+  también sus versiones destruidas (`look: 'ruina'`).
+- `js/art/agua3d.js` es el agua animada, que usan Elendel, la Corte y Kharbranth.
 - `rockMaterial` (en `piezas3d.js`) pinta roca según su lugar en el mundo, con
   vetas y nieve, sin estirarse en las paredes verticales. `skyDome` (en
   `js/views/scene3d.js`) es un cielo que en el horizonte tiene el color de la
@@ -243,7 +250,8 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   (`rockReliefs`, en `llanuras-roca.js`), que de lejos se promedia sola. Si se
   calcula en pantalla con `dFdx` de un dibujo fino, como hace `rockMaterial`,
   la piedra hierve al mover la cámara. `towerRock` (en `urithiru-roca.js`) es la
-  roca de Urithiru, que además se pierde en la niebla del mar de nubes.
+  roca de Urithiru, que además se pierde en la niebla del mar de nubes. También la usa
+  Kharbranth: con `hold` se elige qué tan llana tiene que ser para que prenda el pasto.
 - `js/content/roshar/3d/urithiru-nieve.js` es el invierno de Urithiru: los copos
   (`snowfall`), la nieve que el viento saca de las cumbres (`spindrift`), la que
   se junta en la piedra (`frost`) y el halo de las gemas. Cuánta hay en cada

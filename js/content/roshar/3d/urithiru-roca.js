@@ -23,7 +23,7 @@ const MIST = [-40, -16];
  * @param reach hasta dónde se ve lo chico: 1, una montaña; en una ciudad, menos.
  * @param beds las capas no son horizontales: las trae cada malla en su `uv` (v cruza las capas; u, de a diez, elige el tono).
  */
-export function towerRock(THREE, seed, { dark, light, tones, bands, layer, scale = 1, relief = 1, snow = null, mist, cover = null, beds = false, warp = 26, reach = 1 }) {
+export function towerRock(THREE, seed, { dark, light, tones, bands, layer, scale = 1, relief = 1, snow = null, mist, cover = null, beds = false, warp = 26, reach = 1, hold = null }) {
   const mat = new THREE.MeshLambertMaterial();
   const { top, wall } = rockReliefs(THREE), veins = strata(THREE, `${seed}-vetas`, tones);
   mat.addEventListener('dispose', () => [top, wall, veins].forEach((t) => t.dispose()));
@@ -91,7 +91,7 @@ export function towerRock(THREE, seed, { dark, light, tones, bands, layer, scale
         ${beds ? 'vein *= mix(vec3(1.06, 0.93, 0.86), vec3(0.99, 1.02, 1.02), fract(rkTone * 0.37)) * (0.9 + 0.2 * fract(rkTone * 0.61));' : ''}
         rock = mix(rock, vein * (0.7 + tono * 0.55), rkBands * (1.0 - 0.35 * rkW.y)) * clamp(0.42 + hueco, 0.45, 1.2);
         // la nieve se apoya en las cornisas y en lo que no es tan empinado
-        float snowy = smoothstep(rkSnow - 14.0, rkSnow + 26.0, rkPos.y + mancha.b * 46.0 + (gA.b * 46.0 + gB.b * 16.0) * rkW.y) * smoothstep(0.27, 0.56, rkTilt.y * 0.42 + rkN.y * 0.58 + mancha.b * 0.6 + gA.b * 0.25);
+        float snowy = smoothstep(rkSnow - 14.0, rkSnow + 26.0, rkPos.y + mancha.b * 46.0 + (gA.b * 46.0 + gB.b * 16.0) * rkW.y) * smoothstep(${hold ? hold.map((v) => v.toFixed(2)).join(', ') : '0.27, 0.56'}, rkTilt.y * 0.42 + rkN.y * 0.58 + mancha.b * 0.6 + gA.b * 0.25);
         diffuseColor.rgb = mix(rock, rkCover * (1.0 + pB.a * 0.25 + gA.a * 0.3), snowy);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize((viewMatrix * vec4(normalize(mix(rkTilt, rkN, snowy * 0.55)), 0.0)).xyz);`)
@@ -99,6 +99,6 @@ export function towerRock(THREE, seed, { dark, light, tones, bands, layer, scale
         gl_FragColor.rgb = mix(rkMist, gl_FragColor.rgb, smoothstep(${MIST[0].toFixed(1)}, ${MIST[1].toFixed(1)}, rkPos.y + mancha.b * 22.0 - 2.0));
         #include <tonemapping_fragment>`);
   };
-  mat.customProgramCacheKey = () => `urithiru-roca${beds ? '-capas' : ''}${reach === 1 ? '' : '-chica'}`;
+  mat.customProgramCacheKey = () => `urithiru-roca${beds ? '-capas' : ''}${reach === 1 ? '' : '-chica'}${hold ? `-${hold.join('-')}` : ''}`;
   return mat;
 }

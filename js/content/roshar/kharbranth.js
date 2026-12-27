@@ -335,7 +335,7 @@ export default {
   summary:
     'Ciudad-estado independiente, la "Ciudad de las Campanas", en una bahía resguardada de las tormentas. Famosa por sus hospitales y por el Palanaeum, la biblioteca más grande de Roshar.',
   books: ['El camino de los reyes', 'Palabras radiantes', 'Viento y verdad'],
-  map: { width: 1000, height: 640, maxZoom: 8, theme: THEMES.rosharTerrain, art: () => art(), hotspots: [] },
+  map: { width: 1000, height: 640, maxZoom: 8, theme: THEMES.rosharTerrain, art: () => art(), hotspots: [], scene: { load: () => import('./3d/kharbranth.js') } },
   states: [
     {
       from: 'guerra-venganza',
@@ -352,7 +352,7 @@ export default {
       from: 'viento-verdad',
       summary:
         'El sexto de los diez días, Odium destruye la ciudad. Es la que Taravangian gobernó, y por la que dijo hacer todo, antes de convertirse en el Recipiente de Odium.',
-      map: { width: 1000, height: 640, maxZoom: 8, theme: THEMES.rosharTerrain, art: () => art({ destroyed: true }), hotspots: [] },
+      map: { width: 1000, height: 640, maxZoom: 8, theme: THEMES.rosharTerrain, art: () => art({ destroyed: true }), hotspots: [], scene: { load: () => import('./3d/kharbranth.js'), options: { look: 'ruina' } } },
     },
   ],
 };
