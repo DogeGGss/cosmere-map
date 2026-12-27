@@ -213,7 +213,9 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
 - `js/content/nalthis/3d/corte-piezas.js` son las de la Corte de los Dioses. Los
   colores planos (cúpulas, telas) salen de una sola textura, la paleta: `tone(dios, tono)`
   elige el color, así todos los palacios comparten material. La planta está en
-  `js/content/nalthis/corte-plano.js`.
+  `js/content/nalthis/corte-plano.js`. Lo verde (follaje, plantas, selva) está en `corte-verde.js`: las
+  copas llevan las normales de una bola, así no se les ven los triángulos, y la
+  textura separa hojas de flores para que el color de cada planta tiña sólo las flores.
 - `js/art/agua3d.js` es el agua animada, que usan Elendel y la Corte.
 - `rockMaterial` (en `piezas3d.js`) pinta roca según su lugar en el mundo, con
   vetas y nieve, sin estirarse en las paredes verticales. `skyDome` (en
@@ -221,7 +223,7 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   niebla. `stillShadows: true` en un modelo calcula las sombras una sola vez.
 - Para que nada titile al mover la cámara: dos caras en el mismo plano tienen que
   estar separadas al menos dos centímetros o no superponerse, y un piso pintado
-  no puede tener triángulos de cientos de metros (`quilt`, en `elendel.js`, los
+  no puede tener triángulos de cientos de metros (`quilt`, en `piezas3d.js`, los
   parte). `clearance(cámara)` en un modelo dice cuánto aire hay hasta lo más
   cercano: con eso la vista afina la precisión de la profundidad.
 - El relieve de una roca tiene que salir de una textura que guarde la pendiente

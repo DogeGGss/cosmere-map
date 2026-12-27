@@ -18,8 +18,9 @@ const MIST = [-40, -16];
  * @param relief cuánto sobresalen las capas.
  * @param snow altura desde la que se junta nieve (o null).
  * @param mist color del mar de nubes.
+ * @param cover color de lo que se junta en las cornisas, si no es nieve: musgo, pasto.
  */
-export function towerRock(THREE, seed, { dark, light, tones, bands, layer, scale = 1, relief = 1, snow = null, mist }) {
+export function towerRock(THREE, seed, { dark, light, tones, bands, layer, scale = 1, relief = 1, snow = null, mist, cover = null }) {
   const mat = new THREE.MeshLambertMaterial();
   const { top, wall } = rockReliefs(THREE), veins = strata(THREE, `${seed}-vetas`, tones);
   mat.addEventListener('dispose', () => [top, wall, veins].forEach((t) => t.dispose()));
@@ -27,6 +28,7 @@ export function towerRock(THREE, seed, { dark, light, tones, bands, layer, scale
     Object.assign(s.uniforms, {
       rkTop: { value: top }, rkWall: { value: wall }, rkVeins: { value: veins }, rkDark: { value: new THREE.Color(dark) }, rkLight: { value: new THREE.Color(light) },
       rkBands: { value: bands }, rkLayer: { value: layer }, rkScale: { value: scale }, rkRelief: { value: relief }, rkSnow: { value: snow ?? 1e6 }, rkMist: { value: new THREE.Color(mist) },
+      rkCover: { value: cover ? new THREE.Color(cover) : new THREE.Color(0.86, 0.905, 0.965) },
     });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 rkPos, rkNor;')
@@ -34,7 +36,7 @@ export function towerRock(THREE, seed, { dark, light, tones, bands, layer, scale
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 rkPos, rkNor;
-        uniform sampler2D rkTop, rkWall, rkVeins; uniform vec3 rkDark, rkLight, rkMist; uniform float rkBands, rkLayer, rkScale, rkSnow, rkRelief;
+        uniform sampler2D rkTop, rkWall, rkVeins; uniform vec3 rkDark, rkLight, rkMist, rkCover; uniform float rkBands, rkLayer, rkScale, rkSnow, rkRelief;
         vec4 rkRead(sampler2D t, vec2 p, vec2 x, vec2 y, float s) { return textureGrad(t, p / s, x / s, y / s) - 0.5; }`)
       .replace('#include <color_fragment>', `
         vec3 rkN = normalize(rkNor), rkW = pow(abs(rkN), vec3(5.0)); rkW /= rkW.x + rkW.y + rkW.z;
@@ -77,7 +79,7 @@ export function towerRock(THREE, seed, { dark, light, tones, bands, layer, scale
         rock = mix(rock, vein * (0.7 + tono * 0.55), rkBands * (1.0 - 0.35 * rkW.y)) * clamp(0.42 + hueco, 0.45, 1.2);
         // la nieve se apoya en las cornisas y en lo que no es tan empinado
         float snowy = smoothstep(rkSnow - 14.0, rkSnow + 26.0, rkPos.y + mancha.b * 46.0 + (gA.b * 46.0 + gB.b * 16.0) * rkW.y) * smoothstep(0.27, 0.56, rkTilt.y * 0.42 + rkN.y * 0.58 + mancha.b * 0.6 + gA.b * 0.25);
-        diffuseColor.rgb = mix(rock, vec3(0.86, 0.905, 0.965) * (1.0 + pB.a * 0.25 + gA.a * 0.3), snowy);`)
+        diffuseColor.rgb = mix(rock, rkCover * (1.0 + pB.a * 0.25 + gA.a * 0.3), snowy);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize((viewMatrix * vec4(normalize(mix(rkTilt, rkN, snowy * 0.55)), 0.0)).xyz);`)
       .replace('#include <tonemapping_fragment>', `

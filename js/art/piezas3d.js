@@ -416,3 +416,41 @@ export function rockMaterial(THREE, seed, { dark, light, tones, bands = 0.5, lay
   };
   return mat;
 }
+
+/**
+ * Parte los triángulos de un piso hasta que ningún lado pase de `most(x, z)`.
+ * En uno de miles de metros la placa de video calcula mal en qué punto está, y
+ * lo pintado encima salta cuando se mueve la cámara. Cada lado se corta siempre
+ * por el medio, igual para los dos triángulos que lo comparten: no quedan rendijas.
+ */
+export function quilt(THREE, geo, most) {
+  const pos = [...geo.attributes.position.array], idx = [], halves = new Map(), todo = [];
+  const over = (a, b) => {
+    const ax = pos[a * 3], az = pos[a * 3 + 2], bx = pos[b * 3], bz = pos[b * 3 + 2], l = Math.hypot(ax - bx, az - bz);
+    return l > most((ax + bx) / 2, (az + bz) / 2) ? l : 0;
+  };
+  const half = (a, b) => {
+    const key = a < b ? a * 1e6 + b : b * 1e6 + a;
+    if (!halves.has(key)) {
+      halves.set(key, pos.length / 3);
+      for (let i = 0; i < 3; i++) pos.push((pos[a * 3 + i] + pos[b * 3 + i]) / 2);
+    }
+    return halves.get(key);
+  };
+  for (let i = 0; i < geo.index.count; i += 3) todo.push([0, 1, 2].map((k) => geo.index.getX(i + k)));
+  while (todo.length) {
+    const [a, b, c] = todo.pop(), l = [over(a, b), over(b, c), over(c, a)], m = Math.max(...l);
+    if (!m) idx.push(a, b, c);
+    else {
+      const [p, q, s] = m === l[0] ? [a, b, c] : m === l[1] ? [b, c, a] : [c, a, b], h = half(p, q);
+      todo.push([p, h, s], [h, q, s]);
+    }
+  }
+  const out = new THREE.BufferGeometry(), n = pos.length / 3;
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: n * 2 }, (_, i) => pos[(i >> 1) * 3 + (i % 2) * 2]), 2));
+  out.setIndex(idx);
+  geo.dispose();
+  return out;
+}

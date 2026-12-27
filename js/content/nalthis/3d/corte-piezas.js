@@ -11,6 +11,8 @@ import { toolkit, oct, ngon, blocks, flagstones, earth, scaled } from '../../../
 import { canvasTexture } from '../../../views/scene3d.js';
 import { rng } from '../../../art/random.js';
 import { GODS } from '../corte-plano.js';
+import { foliage, jungle, plants } from './corte-verde.js';
+import { kitMaterial, Kit } from '../../roshar/3d/llanuras-avios.js';
 
 const TAU = Math.PI * 2;
 /* La paleta: tres tonos por Retornado y algunos sueltos. */
@@ -65,33 +67,65 @@ export function courtKit(THREE, air, time) {
       g.stroke();
     }
   }, { repeat: [1, 1] });
-  /** Follaje: pinceladas claras y oscuras; el color lo pone cada planta. */
-  const leaves = (seed, spots) => canvasTexture(THREE, 128, 128, (g) => {
-    const r = rng(seed);
-    g.fillStyle = '#b4b4b4';
-    g.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 620; i++) {
-      const v = Math.round(130 + (i / 620) * 125 * (0.5 + r() * 0.5)), x = r() * 128, y = r() * 128, s = 2 + r() * 5, a = r() * TAU;
-      g.fillStyle = spots && r() < 0.42 ? `rgb(${spots})` : `rgb(${v},${v},${v})`;
-      for (const dx of [0, -128, 128]) for (const dy of [0, -128, 128]) {
-        g.beginPath();
-        g.ellipse(x + dx, y + dy, s, s * 0.5, a, 0, TAU);
+  /** Fachadas de la ciudad: revoque gastado y ventanas de arco distintas, con postigos, toldos o macetas. Cuatro por cuatro. */
+  const facade = canvasTexture(THREE, 512, 512, (g) => {
+    const r = rng('co-fachadas'), S = 128;
+    g.fillStyle = '#f2e6cd';
+    g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 420; i++) {
+      g.fillStyle = `rgba(${r() < 0.5 ? '255,250,236' : '168,128,92'},${0.03 + r() * 0.05})`;
+      const x = r() * 512, y = r() * 512, w = 20 + r() * 80, h = 8 + r() * 50;
+      for (const dx of [0, -512]) for (const dy of [0, -512]) g.fillRect(x + dx, y + dy, w, h);
+    }
+    const arc = (x, y, w, h) => {
+      g.beginPath();
+      g.arc(x, y + w, w, Math.PI, 0);
+      g.lineTo(x + w, y + h);
+      g.lineTo(x - w, y + h);
+      g.closePath();
+    };
+    const shades = ['#4f8f94', '#6f9a5c', '#b4604a', '#7f6aa0', '#c79a4c'];
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      const x = i * S + 64, y = j * S, kind = Math.floor(r() * 5), c = shades[Math.floor(r() * shades.length)];
+      // la línea de cada piso
+      g.fillStyle = 'rgba(176,128,88,0.4)';
+      g.fillRect(i * S, y + 118, S, 6);
+      g.fillStyle = 'rgba(255,252,240,0.6)';
+      g.fillRect(i * S, y + 112, S, 6);
+      const at = kind === 3 ? [[x - 24, 13], [x + 24, 13]] : [[x, 20]];
+      for (const [cx, w] of at) {
+        const top = y + (kind === 3 ? 36 : 26);
+        g.fillStyle = '#d3b58c';
+        arc(cx, top - 6, w + 6, 74);
         g.fill();
+        const gr = g.createLinearGradient(0, top, 0, top + 66);
+        gr.addColorStop(0, '#6d4a3c');
+        gr.addColorStop(1, '#94705a');
+        g.fillStyle = gr;
+        arc(cx, top, w, 66);
+        g.fill();
+        if (kind === 1) for (const s of [-1, 1]) { // postigos abiertos
+          g.fillStyle = c;
+          g.fillRect(cx + s * (w + 12) - 7, top + 14, 14, 52);
+          g.fillStyle = 'rgba(255,255,255,0.25)';
+          for (let k = 0; k < 5; k++) g.fillRect(cx + s * (w + 12) - 7, top + 18 + k * 10, 14, 3);
+        }
+        if (kind === 2) { // un toldito
+          for (let k = 0; k < 6; k++) {
+            g.fillStyle = k % 2 ? '#f4e8cc' : c;
+            g.fillRect(cx - 30 + k * 10, top + 4, 10, 20);
+          }
+        }
+        if (kind === 4) { // macetas en el alféizar
+          g.fillStyle = '#5f8f46';
+          g.fillRect(cx - w - 4, top + 52, w * 2 + 8, 12);
+          for (let k = 0; k < 9; k++) {
+            g.fillStyle = ['#e0607f', '#f0b84c', '#c84f8f'][k % 3];
+            g.fillRect(cx - w - 2 + k * 5, top + 50 + (k % 2) * 6, 5, 5);
+          }
+        }
       }
     }
-  }, { repeat: [1, 1] });
-  /** Fachada de las casas de la ciudad: revoque con una ventana de arco. */
-  const facade = canvasTexture(THREE, 64, 64, (g) => {
-    g.fillStyle = '#f0dfbd';
-    g.fillRect(0, 0, 64, 64);
-    g.fillStyle = 'rgba(120,80,50,0.25)';
-    g.fillRect(0, 60, 64, 4);
-    g.fillStyle = '#5a3a30';
-    g.beginPath();
-    g.arc(32, 26, 9, Math.PI, 0);
-    g.lineTo(41, 48);
-    g.lineTo(23, 48);
-    g.fill();
   }, { repeat: [1, 1] });
 
   const cloth = lam({ map: palette, side: THREE.DoubleSide });
@@ -107,7 +141,7 @@ export function courtKit(THREE, air, time) {
           wQ += instanceMatrix[3].xyz;
         #endif
         float wA = 1.0 - uv.y, wP = uWind * 1.9 + wQ.x * 0.55 + wQ.z * 0.7 - wA * 3.4;
-        transformed += normal * (sin(wP) * 0.6 + sin(wP * 2.3 + 1.0) * 0.25) * wA * wA * 0.75;
+        transformed += normal * (0.5 + sin(wP) * 0.34 + sin(wP * 2.3 + 1.0) * 0.16) * wA * wA * 0.8; // sólo hacia afuera: no se meten en la pared
         #include <project_vertex>`);
     };
   }
@@ -124,19 +158,19 @@ export function courtKit(THREE, air, time) {
     celosia: lam({ map: scaled(lattice, 1.5) }),
     madera: lam({ color: '#8a6040' }),
     tronco: lam({ color: '#a58466' }),
-    follaje: lam({ map: scaled(leaves('co-hojas'), 1.7) }),
-    flor: lam({ map: scaled(leaves('co-flores', '46,120,52'), 1.5) }),
+    follaje: foliage(THREE, lam, 'co-hojas', 1),
+    flor: foliage(THREE, lam, 'co-flores', 0.6),
     palma: lam({ color: '#ffffff', side: THREE.DoubleSide }),
     losa: lam({ map: scaled(flagstones(THREE, '#ecd6ac', 'co-losa', 8), 5) }),
     calle: lam({ map: scaled(flagstones(THREE, '#d2b288', 'co-calle', 8), 9) }),
     pasto: lam({ map: scaled(earth(THREE, 'co-pasto', '#4f8f35', '#86bd4b'), 13) }),
-    selva: lam({ map: scaled(earth(THREE, 'co-selva', '#3a6a45', '#6f9a5c'), 70) }),
+    selva: jungle(THREE, lam),
     arena: lam({ map: scaled(earth(THREE, 'co-arena', '#dcb67c', '#f3dca8'), 11) }),
     agua: lam({ color: '#3fc3cf', emissive: '#0c5f6c', emissiveIntensity: 0.4 }),
-    negro: std({ map: scaled(blocks(THREE, '#3a3742', 'co-negro', { rows: 5, cols: 3, vary: 0.12, gap: 2, size: 256 }), 4.4), roughness: 0.52, metalness: 0.15 }),
-    negroBorde: std({ color: '#565162', roughness: 0.4, metalness: 0.25 }),
+    negro: std({ map: scaled(blocks(THREE, '#45414f', 'co-negro', { rows: 5, cols: 3, vary: 0.16, gap: 2, size: 256 }), 4.4), roughness: 0.6, metalness: 0.12 }),
+    negroBorde: std({ color: '#625c71', roughness: 0.58, metalness: 0.16 }),
     brasa: lam({ color: '#ffcf7a', emissive: '#ff9a35', emissiveIntensity: 1.1 }),
-    fachada: lam({ map: scaled(facade, 1.25) }),
+    fachada: lam({ map: scaled(facade, 5) }),
     techo: lam({ map: scaled(blocks(THREE, '#ffffff', 'co-techo', { rows: 7, cols: 6, vary: 0.1, slate: true, size: 192 }), 1.3), side: THREE.DoubleSide }),
   };
 
@@ -201,9 +235,9 @@ export function courtKit(THREE, air, time) {
     flag(cell, x, y, z, ry, w = 0.9, h = 3) {
       const shape = (hw, hh) => new THREE.ShapeGeometry(new THREE.Shape([V(-hw, 0), V(-hw, -hh), V(0, -hh + hw * 0.9), V(hw, -hh), V(hw, 0)]));
       const m = place(x, y, z, ry), fall = (_, py) => 1 + py / h;
-      this.tint(X.oro, shape(w / 2, h).translate(0, 0, 0.12), m, 'tela', fall);
-      this.tint(cell, shape(w / 2 - w * 0.11, h - w * 0.2).translate(0, 0, 0.16), m, 'tela', fall);
-      return this.box('bronce', w + 0.25, 0.1, 0.16, x + Math.sin(ry) * 0.12, y - 0.03, z + Math.cos(ry) * 0.12, ry);
+      this.tint(X.oro, shape(w / 2, h).translate(0, 0, 0.25), m, 'tela', fall);
+      this.tint(cell, shape(w / 2 - w * 0.11, h - w * 0.2).translate(0, 0, 0.29), m, 'tela', fall);
+      return this.box('bronce', w + 0.25, 0.1, 0.32, x + Math.sin(ry) * 0.17, y - 0.03, z + Math.cos(ry) * 0.17, ry);
     }
 
     /** Banderín triangular en su mástil. */
@@ -257,13 +291,14 @@ export function courtKit(THREE, air, time) {
 
     /** Pared con `n` arcos abiertos de lado a lado. */
     arcade(mat, w, h, n, aw, ah, d, x, y, z, ry = 0) {
-      const s = new THREE.Shape([V(-w / 2, 0), V(w / 2, 0), V(w / 2, h), V(-w / 2, h)]);
+      // los pies van hundidos: el umbral no queda en el mismo plano que el piso
+      const s = new THREE.Shape([V(-w / 2, -0.06), V(w / 2, -0.06), V(w / 2, h), V(-w / 2, h)]);
       for (let i = 0; i < n; i++) {
         const cx = ((i + 0.5) / n - 0.5) * w, hole = new THREE.Path();
-        hole.moveTo(cx - aw / 2, 0.001);
+        hole.moveTo(cx - aw / 2, -0.059);
         hole.lineTo(cx - aw / 2, ah - aw / 2);
         hole.absarc(cx, ah - aw / 2, aw / 2, Math.PI, 0, true);
-        hole.lineTo(cx + aw / 2, 0.001);
+        hole.lineTo(cx + aw / 2, -0.059);
         s.holes.push(hole);
       }
       return this.add(mat, new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 5 }).translate(0, 0, -d / 2), place(x, y, z, ry));
@@ -302,7 +337,7 @@ export function courtKit(THREE, air, time) {
 
     steps(w, rise, run, n, x, y, z, ry = 0) {
       const s = new Pieza();
-      for (let i = 0; i < n; i++) s.box('claro', w, rise * (1 - i / n), run / n, 0, 0, (run / n) * (i + 0.5));
+      for (let i = 0; i < n; i++) s.box('claro', w, (rise - 0.05) * (1 - i / n), run / n, 0, 0, (run / n) * (i + 0.5));
       for (const k of [-1, 1]) s.along('claro', [[0, 0], [run, 0], [run, 0.3], [0.3, rise + 0.32], [0, rise + 0.32]], -0.16, 0.16, k * (w / 2 + 0.14));
       return this.use(s, x, y, z, ry);
     }
@@ -326,7 +361,7 @@ export function courtKit(THREE, air, time) {
   };
   /** La base de cada palacio, con macetas y canteros. */
   const podium = (w = 12, d = 9, h = 0.8) => {
-    const p = new Pieza().prism('piedra', oct(w, d, 0.7), 0, h).prism('claro', oct(w + 0.3, d + 0.3, 0.8), h - 0.14, 0.14);
+    const p = new Pieza().prism('piedra', oct(w, d, 0.7), 0, h - 0.07).prism('claro', oct(w + 0.3, d + 0.3, 0.8), h - 0.14, 0.14);
     p.plant('palma', -w / 2 + 0.2, 0, d / 2 + 0.9, 0.85).plant('palma', w / 2 - 0.1, 0, -d / 2 - 0.9, 1);
     for (const [x, z] of [[-w * 0.3, d / 2 + 0.7], [w * 0.32, d / 2 + 0.7], [-w / 2 - 0.7, 0], [w / 2 + 0.7, 1], [0.6, -d / 2 - 0.8], [-w * 0.35, -d / 2 - 0.7]]) p.plant('mata', x, 0, z, 1.1);
     return p;
@@ -367,14 +402,14 @@ export function courtKit(THREE, air, time) {
         p.box('claro', 1.8, 0.2, 1.8, s * 4.5, 5.1, 2.4).cupola(g, 0.85, 5.3, s * 4.5, 2.4, { drum: 0, fine: false });
         p.flag(tone(g), s * 5.75, 3, 1.9, (s * Math.PI) / 2, 0.9, 2.3).flag(tone(g), s * 2.1, 3, 3.75, 0, 0.7, 2);
       }
-      p.steps(2.5, 3, 2.7, 11, 0, 0.2, 3.6);
+      p.steps(2.5, 3, 2.75, 11, 0, 0.2, 3.55);
       p.body('coral', 8, 2.6, 5, 0, 3.5, -1.3, { rail: 0.4, lid: tone(g, 1), frieze: 0.45 });
       p.arcade('claro', 7.4, 2.4, 5, 1.05, 1.9, 0.4, 0, 3.6, 1.5);
       windows(p, 5, 6, 0, 3.7, -3.8, Math.PI, 0.8, 1.6);
       p.body('claro', 5, 2.2, 3.6, 0, 6.3, -1.6, { rail: 0.3 });
       windows(p, 3, 3.2, 0, 6.5, 0.2, 0, 0.7, 1.4);
       windows(p, 3, 3.2, 0, 6.5, -3.4, Math.PI, 0.7, 1.4);
-      p.cupola(g, 1.95, 8.5, 0, -1.6, { drum: 1, arcs: 9 });
+      p.cupola(g, 1.95, 8.56, 0, -1.6, { drum: 1, arcs: 9 });
       return p.plant('palma', -3.2, 3.4, 2.5, 0.55).plant('palma', 3.2, 3.4, 2.5, 0.55).plant('mata', -2.4, 6.2, 0.7, 0.7).plant('mata', 2.4, 6.2, 0.7, 0.7).plant('enredadera', 3, 3.5, -4.1, 1, Math.PI);
     },
 
@@ -406,7 +441,7 @@ export function courtKit(THREE, air, time) {
       p.body('claro', 11.8, 4.2, 3, 0, 0.7, -2.9, { lid: tone(g), frieze: 0.5 });
       windows(p, 7, 9.6, 0, 1, -4.4, Math.PI, 0.8, 2.1);
       for (const s of [-1, 1]) {
-        p.body('coral', 2.8, 4.2, 5.4, s * 4.5, 0.7, 1.3, { lid: tone(g), frieze: 0.5 });
+        p.body('coral', 2.8, 4.12, 5.4, s * 4.5, 0.7, 1.3, { lid: tone(g), frieze: 0.5 });
         windows(p, 4, 4.2, s * 5.9, 1, 1.3, (s * Math.PI) / 2, 0.75, 2.1);
         windows(p, 1, 0, s * 4.5, 1, 4, 0, 1, 2.3);
         windows(p, 3, 3, s * 3.1, 1, 1.4, (-s * Math.PI) / 2, 0.8, 2);
@@ -441,7 +476,7 @@ export function courtKit(THREE, air, time) {
       p.prism('claro', ngon(3.3, 12), 5, 0.7, 0, -0.5).cupola(g, 3, 5.7, 0, -0.5, { drum: 1.4, arcs: 12 });
       // pórtico
       p.arcade('coral', 5.4, 3.7, 3, 1.3, 2.8, 0.5, 0, 0.8, 4).box('claro', 5.8, 0.35, 1.6, 0, 4.5, 3.5).band('friso', 5.2, 0.5, 0, 3.92, 4.26);
-      for (let i = 0; i < 4; i++) p.redColumn(-2.6 + i * 1.733, 0.8, 4.42, 2.6, 0.14);
+      for (let i = 0; i < 4; i++) p.redColumn(-2.6 + i * 1.733, 0.8, 4.53, 2.6, 0.14);
       p.steps(4, 0.8, 1.2, 5, 0, 0, 4.7);
       return p.plant('enredadera', 2, 5, -4.1, 1.1, Math.PI).plant('mata', -3.6, 5, -0.4, 0.7);
     },
@@ -473,7 +508,7 @@ export function courtKit(THREE, air, time) {
     const tiers = [[28, 27, 0, 5.4, 0], [22.5, 21.5, 5.4, 5.2, -0.8], [17, 16, 10.6, 5, -1.6], [11.5, 11, 15.6, 5.2, -2.2], [6.6, 6.6, 20.8, 5.4, -2.6]];
     tiers.forEach(([w, d, y, h, z], i) => {
       p.loft('negro', oct(w, d, 1), y, oct(w - 0.9, d - 0.9, 1), y + h, 0, z);
-      p.prism('negroBorde', oct(w + 0.25, d + 0.25, 1), y + h - 0.35, 0.35, 0, z).rim('negro', oct(w - 0.3, d - 0.3, 1), oct(w - 1.2, d - 1.2, 1), y + h, 0.7, 0, z);
+      p.prism('negroBorde', oct(w + 0.25, d + 0.25, 1), y + h - 0.35, 0.4, 0, z).rim('negro', oct(w - 0.3, d - 0.3, 1), oct(w - 1.2, d - 1.2, 1), y + h, 0.7, 0, z);
       // contrafuertes y ventanas angostas
       for (const [ry, len, off] of [[0, w, d], [Math.PI, w, d], [Math.PI / 2, d, w], [-Math.PI / 2, d, w]]) {
         const n = Math.round(len / 2.3), c = Math.cos(ry), s = Math.sin(ry);
@@ -532,7 +567,7 @@ export function courtKit(THREE, air, time) {
       const a = r0 + ((r1 - r0) * i) / rows, b = r0 + ((r1 - r0) * (i + 1)) / rows, y = H - 0.5 - (i * (H - 1.3)) / rows;
       p.rim(i % 2 ? 'piedra' : 'claro', ring(a), ring(b), 0, y);
     }
-    p.lathe('arena', [[r1, 0], [0, 0.001]], 0, 0.12, 0, 40);
+    p.lathe('arena', [[r1, 0], [0, 0.001]], 0, 0.32, 0, 40);
     // los palcos de los dioses
     for (let i = 0; i < 7; i++) {
       const a = Math.PI * (0.24 + i * 0.253), g = (i * 5 + 2) % GODS.length, m = new Pieza();
@@ -553,11 +588,11 @@ export function courtKit(THREE, air, time) {
   /** Un tramo de muralla de largo `L`; el lado de afuera mira a +z. */
   function wallRun(L) {
     const p = new Pieza();
-    p.box('piedra', L + 0.1, 5, 1.3).box('claro', L + 0.1, 0.55, 1.7).box('claro', L + 0.1, 0.24, 1.65, 0, 3.05).box('claro', L + 0.1, 0.26, 1.75, 0, 4.2);
+    p.box('piedra', L + 0.1, 5, 1.3).box('claro', L, 0.55, 1.7).box('claro', L, 0.24, 1.65, 0, 3.05).box('claro', L, 0.26, 1.75, 0, 4.2);
     for (const k of [0, Math.PI]) p.band('friso', L, 0.9, 0, 3.3, k ? -0.66 : 0.66, k);
     p.band('coral', L - 1, 2.2, 0, 0.7, 0.66, 0, 3);
     for (let i = 0; i < 3; i++) p.box('claro', L / 3 - 0.55, 0.85, 0.45, ((i + 0.5) / 3 - 0.5) * L, 5, 0.45);
-    p.box('claro', 0.7, 4.7, 2.1, -L / 2, 0, 0).box('claro', 0.9, 0.9, 2.6, -L / 2, 0, 0);
+    p.box('claro', 0.7, 5.08, 2.1, -L / 2, 0, 0).box('claro', 0.9, 0.9, 2.6, -L / 2, 0, 0);
     return p;
   }
 
@@ -620,6 +655,17 @@ export function courtKit(THREE, air, time) {
     return p.loft('claro', oct(0.6, 0.12, 0.05), 2, oct(0.66, 0.12, 0.05), 2.9, 0.52, 0.36);
   }
 
+  /** Alguien de la Corte: túnica larga con mangas, faja y tocado; la tela toma el color de su dios. Mira a +x. */
+  function robed() {
+    const k = new Kit(THREE, Pieza), lathe = (list, n = 7) => new THREE.LatheGeometry(list.map(([a, b]) => new THREE.Vector2(a, b)), n);
+    k.put('tela', lathe([[0.125, 0], [0.1, 0.12], [0.066, 0.24], [0.078, 0.33], [0.03, 0.385]]).scale(0.85, 1, 1));
+    k.put('hueso', lathe([[0.07, 0.225], [0.074, 0.25]]).scale(0.88, 1, 1.02));
+    k.blob('piel', 0.046, 0.012, 0.425, 0, 1, 1.2, 0.92);
+    k.put('tela', lathe([[0.056, 0.435], [0.062, 0.48], [0, 0.515]], 6).translate(-0.004, 0, 0));
+    for (const s of [-1, 1]) k.rod('tela', [0, 0.345, s * 0.075], [0.07, 0.235, s * 0.07], 0.024, 0.034, 4);
+    return k.p;
+  }
+
   /** Galería abierta de arcos, columnas y telas. */
   function gallery(n = 6) {
     const w = n * 1.9, p = new Pieza().box('claro', w + 0.8, 0.3, 2.6);
@@ -635,60 +681,12 @@ export function courtKit(THREE, air, time) {
 
   /* ---------- 19. las plantas ---------- */
 
-  const jitter = (seed, detail, k) => {
-    const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, seen = new Map(), r = rng(seed);
-    for (let i = 0; i < p.count; i++) {
-      const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join();
-      if (!seen.has(key)) seen.set(key, 1 - k / 2 + r() * k);
-      const s = seen.get(key);
-      p.setXYZ(i, p.getX(i) * s, p.getY(i) * s, p.getZ(i) * s);
-    }
-    g.deleteAttribute('normal');
-    return g;
-  };
   const piece = (fn) => {
     const p = new Pieza();
     fn(p);
     return p;
   };
-  const PLANTS = {
-    palma: () => piece((p) => {
-      const bend = (t) => [t * t * 0.5, t * 4.2];
-      for (let i = 0; i < 4; i++) {
-        const [ax, ay] = bend(i / 4), [bx, by] = bend((i + 1) / 4);
-        p.beam('tronco', [ax, ay, 0], [bx, by, 0], 0.15 - i * 0.015);
-      }
-      for (let i = 0; i < 10; i++) {
-        const up = i % 2 ? 0.9 : 0.35, len = 2 + (i % 3) * 0.22;
-        p.add('palma', sheet((u, v) => {
-          const w = Math.sin(Math.PI * Math.min(1, u * 0.92 + 0.06)) * 0.36, s = v * 2 - 1;
-          return [s * w, up * u * 1.5 - u * u * 2.3 - Math.abs(s) * 0.17 * (1 - u * 0.4), u * len];
-        }, 5, 2), place(0.5, 4.15, 0, (i / 10) * TAU + 0.2));
-      }
-    }),
-    arbol: () => piece((p) => {
-      p.beam('tronco', [0, 0, 0], [0.1, 1.5, 0], 0.16).beam('tronco', [0.1, 1.3, 0], [0.8, 2.2, 0.2], 0.09).beam('tronco', [0.1, 1.3, 0], [-0.6, 2.3, -0.3], 0.09);
-      for (const [x, y, z, s] of [[0, 2.8, 0, 1.15], [1, 2.4, 0.3, 0.85], [-0.9, 2.5, -0.35, 0.9], [0.2, 2.35, -0.9, 0.8], [-0.2, 2.35, 0.95, 0.8]]) p.add('flor', jitter(`co-copa${x}`, 1, 0.3).scale(s, s * 0.75, s), place(x, y, z));
-    }),
-    cipres: () => piece((p) => p.lathe('follaje', [[0.05, 0], [0.5, 0.5], [0.55, 1.3], [0.34, 2.9], [0, 4.4]], 0, 0, 0, 7)),
-    mata: () => piece((p) => {
-      for (const [x, z, s] of [[0, 0, 0.62], [0.55, 0.2, 0.42], [-0.45, 0.32, 0.46], [0.05, -0.5, 0.4]]) p.add('flor', jitter(`co-mata${x}`, 0, 0.4).scale(s, s * 0.8, s), place(x, s * 0.55, z));
-    }),
-    enredadera: () => piece((p) => {
-      const r = rng('co-enredadera');
-      for (let i = 0; i < 13; i++) {
-        const x = (r() - 0.5) * 1.9, s = 0.2 + r() * 0.16;
-        p.add('flor', jitter(`co-gajo${i}`, 0, 0.5).scale(s * 1.2, s * 1.3, s * 0.7), place(x, 0.12 - r() * r() * (2.4 - Math.abs(x) * 1.2), 0.14));
-      }
-    }),
-    /* la misma mata, más simple, para la selva lejana */
-    monte: () => piece((p) => {
-      for (const [x, y, z, s] of [[0, 1.5, 0, 1.6], [1.4, 1.1, 0.6, 1.25], [-1.2, 1.2, -0.6, 1.35]]) p.add('follaje', jitter(`co-monte${x}`, 0, 0.3).scale(s, s * 0.85, s), place(x, y, z));
-    }),
-    selva: () => piece((p) => {
-      for (const [x, y, z, s] of [[0, 1.5, 0, 1.5], [1.4, 1.1, 0.6, 1.15], [-1.2, 1.2, -0.6, 1.25]]) p.add('follaje', jitter(`co-selva${x}`, 1, 0.34).scale(s, s * 0.85, s), place(x, y, z));
-    }),
-  };
+  const PLANTS = plants(THREE, { piece, place });
 
   /* ---------- la ciudad y el puerto ---------- */
 
@@ -714,8 +712,9 @@ export function courtKit(THREE, air, time) {
     return p.pennant(cell, 0.7, 6, 0, 0.8);
   }
 
+  mats.avios = kitMaterial(THREE);
   mats.noche = lam({ color: '#2a1a18' });
   mats.chorro = lam({ color: '#c9f3f6', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, emissive: '#5fb9c4', emissiveIntensity: 0.3 });
 
-  return { Pieza, V, place, mats, sheet, piece, PALACE, blackPalace, arena, wallRun, wallTower, gate, fountain, warrior, gallery, PLANTS, HOMES, pier, ship };
+  return { Pieza, V, place, mats, sheet, piece, PALACE, blackPalace, arena, wallRun, wallTower, gate, fountain, warrior, gallery, robed, PLANTS, HOMES, pier, ship };
 }

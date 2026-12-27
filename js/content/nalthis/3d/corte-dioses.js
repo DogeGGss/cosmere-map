@@ -7,10 +7,11 @@
  */
 import { canvasTexture, LITE } from '../../../views/scene3d.js';
 import { rng, makeNoise3, fbm } from '../../../art/random.js';
-import { rockMaterial, fuse } from '../../../art/piezas3d.js';
+import { fuse, quilt } from '../../../art/piezas3d.js';
 import { waterMaterial } from '../../../art/agua3d.js';
 import { inside } from '../../../art/svg.js';
 import { atmosphere, skyAndSun } from '../../scadrial/3d/aire.js';
+import { towerRock } from '../../roshar/3d/urithiru-roca.js';
 import { RX, RZ, PH, ARENA, KING, GATE, RING, FOUNTAINS, STATUES, GALLERIES, GODS, PALACES, SHORE } from '../corte-plano.js';
 import { courtKit, tone } from './corte-piezas.js';
 
@@ -28,6 +29,10 @@ const LOOK = {
 };
 /* Familias de colores de los techos: cada manzana tiene la suya. */
 const ROOFS = [['#d2503f', '#e07a52', '#b8403f'], ['#e6ac40', '#efc66c', '#d69034'], ['#3f98a0', '#62b0ae', '#33808e'], ['#5480bd', '#7299cc', '#4369a4'], ['#9660aa', '#ad7cbc', '#7f4a94'], ['#c65a7e', '#d97c98', '#ab486c'], ['#639c58', '#83b46c', '#50864e'], ['#e8d3a6', '#d9bd8a', '#c98d62']];
+/* Las capas de la roca, de tierra tostada a arena. */
+const CLIFF = [[150, 108, 82], [186, 142, 106], [166, 120, 90], [212, 172, 130], [138, 98, 78], [196, 152, 114], [174, 130, 100], [222, 186, 146]];
+/* Las ropas: sacerdotes y servidores, con el color de su dios. */
+const CLOTHES = [...GODS.map((g) => g[0]), ...GODS.map((g) => g[1]), '#ffffff', '#f3e2bd'];
 const BLOOMS = ['#ff6fb5', '#ff9ccb', '#f0504a', '#ffc23d', '#ff8a3c', '#b57ce8', '#ffffff'];
 
 export function build(THREE) {
@@ -56,6 +61,8 @@ export function build(THREE) {
     for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, p.getX(i), p.getZ(i));
     return g;
   };
+  /** Un piso, en triángulos que no pasan de `most`: en los muy grandes, lo pintado salta al mover la cámara. */
+  const floor = (geo, most = 14) => quilt(THREE, geo, typeof most === 'number' ? () => most : most);
   const oval = (rx, rz, k = 96) => Array.from({ length: k }, (_, i) => [Math.cos((i / k) * TAU) * rx, Math.sin((i / k) * TAU) * rz]);
   const path = (a, b, w) => {
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = ((b[1] - a[1]) / d) * (w / 2), nz = (-(b[0] - a[0]) / d) * (w / 2);
@@ -99,7 +106,7 @@ export function build(THREE) {
     for (let i = 0; i < shore.length; i += 3) best = Math.min(best, Math.hypot(shore[i][0] - x, shore[i][1] - z));
     return best;
   };
-  lay(flat(landPts), mats.selva);
+  lay(floor(flat(landPts), (x, z) => Math.max(16, Math.hypot(x, z) * 0.4)), mats.selva, -0.25);
   // el malecón
   const quay = new Pieza();
   const town = shore.filter(([x, z]) => z > -215 && x < 175);
@@ -120,19 +127,23 @@ export function build(THREE) {
     for (let d = 40; d < max; d += 3) if (!onLand(Math.cos(a) * d, Math.sin(a) * d)) return d - 3;
     return max;
   };
-  lay(flat(Array.from({ length: 180 }, (_, i) => {
+  lay(floor(flat(Array.from({ length: 180 }, (_, i) => {
     const a = (i / 180) * TAU, d = reach(a, 158 + Math.sin(a * 5) * 6);
     return [Math.cos(a) * d, Math.sin(a) * d];
-  })), mats.calle, 0.05);
+  }))), mats.calle, 0.05);
 
   /* las lomas de la selva, tierra adentro */
+  const hill = (x, z, d = Math.hypot(x, z)) => {
+    const dry = onLand(x, z) ? Math.min(1, shoreAt(x, z) / 70) : -0.2, rise = Math.min(1, (d - 172) / 330);
+    if (dry < 0) return -9;
+    const k = fbm(n, x / 210 + 40, z / 210 + 40, 2, 4), fold = Math.abs(fbm(n, x / 95 + 11, z / 95 + 7, 6, 3) - 0.5); // las quebradas
+    return -0.8 + (Math.max(0, k - 0.33) * 430 - Math.min(1, fold * 7) * -14 * Math.max(0, k - 0.3)) * rise * dry;
+  };
   {
-    const rings = 24, spokes = 132, pos = [], idx = [];
+    const rings = LITE ? 26 : 38, spokes = LITE ? 132 : 200, pos = [], idx = [];
     for (let j = 0; j <= rings; j++) for (let i = 0; i <= spokes; i++) {
       const a = ((i % spokes) / spokes) * TAU, d = 172 * Math.pow(9.5, j / rings), x = Math.cos(a) * d, z = Math.sin(a) * d;
-      const dry = onLand(x, z) ? Math.min(1, shoreAt(x, z) / 70) : -0.2, rise = Math.min(1, (d - 172) / 330);
-      const k = fbm(n, x / 210 + 40, z / 210 + 40, 2, 4);
-      pos.push(x, dry < 0 ? -9 : -0.6 + Math.max(0, k - 0.33) * 430 * rise * dry, z);
+      pos.push(x, hill(x, z, d), z);
       if (i < spokes && j < rings) {
         const p = j * (spokes + 1) + i, q = p + spokes + 1;
         idx.push(p, p + 1, q, p + 1, q + 1, q);
@@ -148,14 +159,16 @@ export function build(THREE) {
 
   /* ---------- la meseta ---------- */
 
-  const rock = rockMaterial(THREE, 'co-roca', { dark: '#8a6c58', light: '#dcbc98', bands: 0, layer: 14, relief: 0.1 });
+  // roca en capas, con pasto en las cornisas
+  const rock = towerRock(THREE, 'co-roca', { dark: '#8a5f48', light: '#efcda2', tones: CLIFF, bands: 0.6, layer: 9, scale: 0.24, relief: 0.7, snow: 9, cover: '#5f8440', mist: LOOK.fog });
   {
-    const N = LITE ? 150 : 220, M = 12, pos = [], idx = [];
+    const N = LITE ? 180 : 320, M = LITE ? 18 : 30, pos = [], idx = [];
     for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
       const a = ((i % N) / N) * TAU, c = Math.cos(a), s = Math.sin(a), t = j / M;
       const crag = (fbm(n, c * 9 + 20, t * 1.6, s * 9 + 20, 4) - 0.45) * 9 + (n(c * 34 + 60, t * 0.7, s * 34 + 60) - 0.5) * 2.6;
-      const ledge = Math.floor(t * 3.2 + n(c * 7, 1, s * 7) * 1.4) * 1.5;
-      const out = 1.7 + (j ? Math.max(-0.4, t * 3 + ledge + crag * Math.min(1, t * 3)) : 0);
+      // las cornisas: paredes casi a plomo y, entre una y otra, un escalón tendido
+      const q = t * 3.2 + n(c * 7, 1, s * 7) * 1.4, step = Math.floor(q), ledge = (step + Math.max(0, (q - step - 0.8) / 0.2) ** 1.5) * 1.9;
+      const out = 1.7 + (j ? Math.max(-0.4, t * 2.4 + ledge + crag * Math.min(1, t * 3)) : 0);
       pos.push(c * (RX + out), PH * (1 - t) - (j === M ? 0.6 : 0), s * (RZ + out));
       if (i < N && j < M) {
         const p = j * (N + 1) + i, q = p + N + 1;
@@ -165,25 +178,33 @@ export function build(THREE) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setIndex(idx);
-    const f = g.toNonIndexed();
-    f.computeVertexNormals();
-    const m = lay(f, rock);
+    g.computeVertexNormals();
+    { // la costura: el primer rayo y el último son el mismo
+      const nor = g.attributes.normal, v = new THREE.Vector3(), w = new THREE.Vector3();
+      for (let j = 0; j <= M; j++) {
+        const a = j * (N + 1), b = a + N;
+        v.fromBufferAttribute(nor, a).add(w.fromBufferAttribute(nor, b)).normalize();
+        nor.setXYZ(a, v.x, v.y, v.z);
+        nor.setXYZ(b, v.x, v.y, v.z);
+      }
+    }
+    const m = lay(g, rock);
     m.castShadow = true;
   }
-  lay(flat(oval(RX + 1.75, RZ + 1.75, 220)), mats.pasto, PH);
-  const top = PH + 0.06;
-  // senderos: el eje, el paseo ovalado y un ramal a cada palacio
-  lay(path([GATE.x, 0], [KING.x - 24, 0], 5.4), mats.losa, top);
-  lay(flat(oval(RING.rx + 1.5, RING.rz + 1.5), [oval(RING.rx - 1.5, RING.rz - 1.5)]), mats.losa, top + 0.01);
-  lay(flat(oval(ARENA.r + 3, ARENA.r + 3, 48)).translate(ARENA.x, 0, ARENA.z), mats.losa, top + 0.02);
-  lay(flat([[KING.x - 26, -12], [KING.x + 15, -16], [KING.x + 15, 16], [KING.x - 26, 12]]), mats.losa, top + 0.03);
+  lay(floor(flat(oval(RX + 1.75, RZ + 1.75, 220))), mats.pasto, PH);
+  // senderos: el eje, el paseo ovalado y un ramal a cada palacio. Cada uno, tres centímetros más alto que el que cruza
+  const paved = (geo, k) => lay(floor(geo), mats.losa, PH + 0.05 + k * 0.03);
+  paved(path([GATE.x, 0], [KING.x - 24, 0], 5.4), 0);
+  paved(flat(oval(RING.rx + 1.5, RING.rz + 1.5), [oval(RING.rx - 1.5, RING.rz - 1.5)]), 2);
+  paved(flat(oval(ARENA.r + 3, ARENA.r + 3, 48)).translate(ARENA.x, 0, ARENA.z), 4);
+  paved(flat([[KING.x - 26, -12], [KING.x + 15, -16], [KING.x + 15, 16], [KING.x - 26, 12]]), 5);
   for (const p of PALACES) {
     const nx = Math.sin(p.ry), nz = Math.cos(p.ry);
-    lay(path([p.x, p.z], [p.x + nx * 11, p.z + nz * 11], 2.4), mats.losa, top + 0.02);
+    paved(path([p.x, p.z], [p.x + nx * 11, p.z + nz * 11], 2.4), 1);
   }
   for (const [x, z] of FOUNTAINS) {
-    lay(flat(oval(5.4, 5.4, 32)).translate(x, 0, z), mats.losa, top + 0.02);
-    lay(path([x, 0], [x, z * 1.8], 2), mats.losa, top + 0.015);
+    paved(flat(oval(5.4, 5.4, 32)).translate(x, 0, z), 3);
+    paved(path([x, 0], [x, z * 1.8], 2), 1);
   }
 
   /* ---------- los edificios ---------- */
@@ -210,7 +231,7 @@ export function build(THREE) {
   // la puerta y la escalinata que sube desde la ciudad
   fixed.absorb(K.gate(GATE.w), GATE.x - 0.4, PH, 0, -Math.PI / 2);
   const ramp = new Pieza(), S = 30;
-  for (let i = 0; i < S; i++) ramp.box(i % 2 ? 'claro' : 'piedra', GATE.w, PH * (1 - i / S), GATE.run / S, 0, 0, (i + 0.5) * (GATE.run / S));
+  for (let i = 0; i < S; i++) ramp.box(i % 2 ? 'claro' : 'piedra', GATE.w, (PH + 0.03) * (1 - i / S), GATE.run / S, 0, 0, (i + 0.5) * (GATE.run / S));
   for (const k of [-1, 1]) {
     ramp.along('piedra', [[0, 0], [GATE.run + 1.4, 0], [GATE.run + 1.4, 1.2], [1.6, PH + 0.9], [0, PH + 0.9]], -0.6, 0.6, k * (GATE.w / 2 + 0.6));
     for (let i = 0; i < 6; i++) {
@@ -257,11 +278,12 @@ export function build(THREE) {
   const grow = (kind, x, y, z, s = 1, color = null, ry = r() * TAU) => plants[kind].push({ x, y, z, ry, s, tint: color ?? tint(kind === 'palma' ? '#5f9f3e' : '#4f8f3c', 0.35) });
   for (const p of fixed.plants ?? []) grow(p.kind, p.x, p.y, p.z, p.s, p.kind === 'mata' || p.kind === 'enredadera' ? tint(p.kind === 'mata' ? pick(BLOOMS) : pick(['#7fbf55', '#ff78ba', '#8fc95c', '#c98af0'])) : null, p.kind === 'enredadera' ? p.ry : undefined);
   for (const v of vines) plants.enredadera.push({ ...v, tint: tint(pick(['#6fae4a', '#7fbf55', '#ff6fb5', '#6fae4a'])) });
-  const busy = (x, z, pad) => Math.abs(z) < 3.4 + pad || Math.hypot(x - ARENA.x, z) < ARENA.r + 3 + pad || (Math.abs(z) < 16.5 + pad && x > KING.x - 27 - pad) ||
+  const built = (x, z, pad) => Math.abs(z) < 3.4 + pad || Math.hypot(x - ARENA.x, z) < ARENA.r + 3 + pad || (Math.abs(z) < 16.5 + pad && x > KING.x - 27 - pad) ||
     PALACES.some((p) => {
       const c = Math.cos(p.ry), s = Math.sin(p.ry), dx = x - p.x, dz = z - p.z, u = dx * c - dz * s, v = dx * s + dz * c;
       return (Math.abs(u) < 6.6 + pad && Math.abs(v) < 5.2 + pad) || (Math.abs(u) < 1.4 + pad && v > 0 && v < 11);
-    }) || FOUNTAINS.some(([a, b]) => Math.hypot(a - x, b - z) < 5.5 + pad) || (Math.abs(Math.hypot(x / RING.rx, z / RING.rz) - 1) * 30 < 1.8 + pad) || (x < -39 && Math.abs(z) < 7 + pad) || GALLERIES.some(([a, b]) => Math.abs(a - x) < 2.4 + pad && Math.abs(b - z) < 6.4 + pad);
+    }) || FOUNTAINS.some(([a, b]) => Math.hypot(a - x, b - z) < 5.5 + pad) || (x < -39 && Math.abs(z) < 7 + pad) || GALLERIES.some(([a, b]) => Math.abs(a - x) < 2.4 + pad && Math.abs(b - z) < 6.4 + pad);
+  const busy = (x, z, pad) => built(x, z, pad) || Math.abs(Math.hypot(x / RING.rx, z / RING.rz) - 1) * 30 < 1.8 + pad;
   for (let i = 0; i < (LITE ? 900 : 1700); i++) {
     const a = r() * TAU, d = Math.sqrt(r()), x = Math.cos(a) * d * (RX - 2.4), z = Math.sin(a) * d * (RZ - 2.4), edge = d > 0.86, pad = edge ? 0.2 : 0.9;
     if (busy(x, z, pad)) continue;
@@ -270,6 +292,13 @@ export function build(THREE) {
     else if (q < 0.1) grow('arbol', x, PH, z, 0.8 + r() * 0.4, tint(pick(BLOOMS)));
     else if (q < 0.2) grow('cipres', x, PH, z, 0.8 + r() * 0.4, tint('#3f7a3c', 0.3));
     else if (q < 0.28) grow('mata', x, PH, z, 0.7 + r() * 0.5, tint(pick(BLOOMS)));
+  }
+  // canteros en flor a lo largo del eje y del paseo
+  const bed = (x, z, ry, color) => built(x, z, 0.1) || grow('cantero', x, PH, z, 0.8 + r() * 0.15, tint(color, 0.16), ry);
+  for (let x = GATE.x + 8; x < KING.x - 27; x += 1.25) for (const k of [-1, 1]) if (Math.abs(x - ARENA.x) > 2) grow('cantero', x, PH, k * 3.25, 0.8 + r() * 0.12, tint(BLOOMS[Math.floor((x + 80) / 6) % 5], 0.14), 0);
+  for (let i = 0; i < 190; i++) {
+    const a = (i / 190) * TAU;
+    for (const w of [-2.1, 2.1]) bed(Math.cos(a) * (RING.rx + w), Math.sin(a) * (RING.rz + w), -Math.atan2(Math.cos(a) * RING.rz, -Math.sin(a) * RING.rx), BLOOMS[Math.floor(i / 9) % BLOOMS.length]);
   }
   // cipreses en fila junto al eje y alrededor del anfiteatro
   for (let x = -1; x < KING.x - 27; x += 3) for (const k of [-1, 1]) grow('cipres', x, PH, k * 4.2, 0.85, tint('#3f7a3c', 0.2));
@@ -287,6 +316,7 @@ export function build(THREE) {
 
   /* ---------- T'Telir, al pie de la meseta ---------- */
 
+  const FALLS = [Math.PI * 1.27, Math.PI * 1.55, Math.PI * 0.78]; // hacia dónde cae cada cascada
   const homes = K.HOMES.map(() => []);
   const wards = Array.from({ length: 60 }, () => [(r() - 0.5) * 330, (r() - 0.5) * 330, Math.floor(r() * ROOFS.length)]);
   const step = LITE ? 4.4 : 3.5;
@@ -294,6 +324,7 @@ export function build(THREE) {
     if (gx % 6 === 0 || gz % 5 === 0) continue; // calles
     const u = gx * step, v = gz * step, ta = 0.16, x = u * Math.cos(ta) - v * Math.sin(ta) + (r() - 0.5) * 0.4, z = u * Math.sin(ta) + v * Math.cos(ta) + (r() - 0.5) * 0.4, d = Math.hypot(x, z);
     if (d > 156 || Math.hypot(x / (RX + 14.5), z / (RZ + 14.5)) < 1 || (x < -RX && Math.abs(z) < 7.5)) continue;
+    if (FALLS.some((a) => Math.hypot(Math.cos(a) * (RX + 13) - x, Math.sin(a) * (RZ + 13) - z) < 6.6)) continue;
     if (!onLand(x, z) || (z < 60 && x > -40 && shoreAt(x, z) < 5)) continue;
     if (r() < 0.05) {
       r() < 0.5 ? grow('palma', x, 0, z, 0.9 + r() * 0.4) : grow('arbol', x, 0, z, 0.9 + r() * 0.4, tint(pick(BLOOMS)));
@@ -311,23 +342,84 @@ export function build(THREE) {
   // la selva alrededor de la ciudad
   for (let i = 0; i < (LITE ? 500 : 1300); i++) {
     const a = r() * TAU, d = 160 + r() ** 1.6 * 120, x = Math.cos(a) * d, z = Math.sin(a) * d;
-    if (onLand(x, z) && shoreAt(x, z) > 4) plants.monte.push({ x, y: -0.6, z, ry: r() * TAU, s: 1 + r() * 1.6, tint: tint(pick(['#3f7f3a', '#4f8f3c', '#5f9a40', '#356f38']), 0.3) });
+    if (onLand(x, z) && shoreAt(x, z) > 4) plants.monte.push({ x, y: (d > 172 ? Math.max(-0.25, hill(x, z, d)) : -0.25) - 0.5, z, ry: r() * TAU, s: 1 + r() * 1.6, tint: tint(pick(['#3f7f3a', '#4f8f3c', '#5f9a40', '#356f38']), 0.3) });
   }
   // islas en la bahía
   for (const [x, z, s] of [[330, -190, 26], [430, -60, 18], [240, -250, 12], [560, -210, 34], [290, -40, 9]]) {
-    const g = new THREE.SphereGeometry(s, 36, 20), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const k = 0.7 + n(p.getX(i) / s * 2 + x, p.getY(i) / s * 2, p.getZ(i) / s * 2 + 30) * 0.7;
-      p.setXYZ(i, p.getX(i) * k * 1.5, p.getY(i) * k * 0.55, p.getZ(i) * k);
+    // un cerro con espinazo, faldas quebradas y la orilla recortada
+    const A = 72, B = 22, pos = [], uv = [], idx = [];
+    for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) {
+      const a = ((i % A) / A) * TAU, c = Math.cos(a), q = Math.sin(a), t = j / B;
+      const coast = 1 + (fbm(n, c * 1.6 + x, q * 1.6, 3, 3) - 0.5) * 1.1, u = c * t * 1.55 * coast, v = q * t * coast;
+      const ridge = 1 - Math.min(1, Math.abs(fbm(n, u * 1.7 + x, v * 1.7 + 9, 1, 4) - 0.5) * 5), h = (1 - t * t) * (0.34 + ridge * 0.3 + fbm(n, u * 4 + x, v * 4, 5, 3) * 0.24);
+      pos.push(x + u * s, h * s - 3.2 * t * t - 0.4, z + v * s);
+      uv.push(x + u * s, z + v * s);
+      if (i < A && j < B) {
+        const p = j * (A + 1) + i, w = p + A + 1;
+        idx.push(p, p + 1, w, p + 1, w + 1, w);
+      }
     }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
     g.computeVertexNormals();
-    lay(g.translate(x, -1.5, z), mats.selva);
+    lay(g, mats.selva);
   }
 
   root.add(fixed.group(mats, { occludes: false }), quay.group(mats, { occludes: false }));
   const guards = STATUES.map(([x, z]) => ({ x, y: PH, z, ry: z > 0 ? Math.PI : 0 }));
   root.add(K.warrior().instances(mats, guards));
-  for (const [kind, list] of Object.entries(plants)) root.add(K.PLANTS[kind]().instances(mats, list));
+  for (const [kind, list] of Object.entries(plants)) {
+    const g = K.PLANTS[kind]().instances(mats, list);
+    for (const m of g.children) if (m.material === mats.tronco) m.instanceColor = null; // el tono es de las hojas, no del tronco
+    root.add(g);
+  }
+
+  /* ---------- la gente: sacerdotes y servidores en la Corte, vecinos en la ciudad ---------- */
+
+  const folk = [], cast = [], dress = () => new THREE.Color(pick(CLOTHES));
+  const stand = (x, y, z, ry = r() * TAU) => folk.push({ x, y, z, ry, s: 1.35 + r() * 0.2, tint: dress() });
+  for (let i = 0; i < (LITE ? 60 : 130); i++) { // de a dos o tres, conversando
+    const k = r(), [x, z] = k < 0.35 ? [GATE.x + 6 + r() * 64, (r() - 0.5) * 4] : k < 0.6 ? [ARENA.x + Math.cos(i) * (ARENA.r + 1.9), Math.sin(i) * (ARENA.r + 1.9)] : k < 0.8 ? [Math.cos(i * 1.7) * RING.rx, Math.sin(i * 1.7) * RING.rz] : [KING.x - 25 + r() * 7, (r() - 0.5) * 20];
+    if (Math.hypot(x - ARENA.x, z) < ARENA.r + 1.2) continue;
+    for (let j = 0, m = 1 + Math.floor(r() * 3), a = r() * TAU; j < m; j++, a += 2.1) stand(x + Math.cos(a) * 0.42, PH + 0.1, z + Math.sin(a) * 0.42, Math.PI - a);
+  }
+  for (let i = 0; i < 26; i++) { // los que suben y bajan la escalinata
+    const k = Math.floor(r() * 29) + 1;
+    stand(GATE.x - 1.6 - (k + 0.5) * (GATE.run / S), (PH + 0.03) * (1 - k / S), (r() - 0.5) * 5.6, r() < 0.5 ? 0 : Math.PI);
+  }
+  for (let i = 0; i < (LITE ? 160 : 420); i++) { // y en las calles de abajo
+    const g = Math.floor(r() * 13 - 6), long = r() < 0.5, u = (long ? g * 6 : r() * 80 - 40) * step, v = (long ? r() * 80 - 40 : g * 5) * step;
+    const x = u * Math.cos(0.16) - v * Math.sin(0.16) + (r() - 0.5), z = u * Math.sin(0.16) + v * Math.cos(0.16) + (r() - 0.5);
+    if (Math.hypot(x, z) < 150 && Math.hypot(x / (RX + 15), z / (RZ + 15)) > 1 && onLand(x, z) && shoreAt(x, z) > 4) stand(x, 0.05, z);
+  }
+  root.add(K.robed().instances(mats, folk));
+  for (let i = 0; i < (LITE ? 24 : 48); i++) cast.push({ ring: i % 3 > 0, lane: (r() - 0.5) * 2.2, at: r(), speed: (0.5 + r() * 0.4) * (r() < 0.5 ? 1 : -1), s: 1.35 + r() * 0.2, step: r() * 6 });
+  const strolling = K.robed().instances(mats, cast.map(() => ({ x: 0, z: 0, tint: dress() }))), walker = strolling.children[0], pose = new THREE.Object3D();
+  walker.castShadow = false; // las sombras se dibujan una sola vez, y ellos se mueven
+  walker.frustumCulled = false;
+  const stroll = (t) => {
+    cast.forEach((c, i) => {
+      let end = 1;
+      if (c.ring) {
+        const a = c.at * TAU + (t * c.speed) / 33;
+        pose.position.set(Math.cos(a) * (RING.rx + c.lane), PH + 0.11, Math.sin(a) * (RING.rz + c.lane));
+        pose.rotation.y = -Math.atan2(Math.cos(a) * RING.rz * c.speed, -Math.sin(a) * RING.rx * c.speed);
+      } else { // de la puerta al anfiteatro
+        const l = 32, u = (((c.at * l + t * c.speed) % l) + l) % l;
+        end = Math.min(1, u, l - u);
+        pose.position.set(GATE.x + 2.5 + u, PH + 0.05, c.lane);
+        pose.rotation.y = c.speed > 0 ? 0 : Math.PI;
+      }
+      pose.position.y += Math.abs(Math.sin(t * 4.5 + c.step)) * 0.03;
+      pose.scale.setScalar(c.s * end + 0.0001);
+      pose.updateMatrix();
+      walker.setMatrixAt(i, pose.matrix);
+    });
+    walker.instanceMatrix.needsUpdate = true;
+  };
+  stroll(0);
 
   /* ---------- barcos ---------- */
 
@@ -343,27 +435,64 @@ export function build(THREE) {
 
   /* ---------- cascadas ---------- */
 
-  const foam = canvasTexture(THREE, 64, 256, (g, w, h) => {
-    const q = rng('corte-cascada');
-    for (let i = 0; i < 240; i++) {
-      const x = q() * w, y = q() * h, l = 14 + q() * 60, k = Math.sin((x / w) * Math.PI);
-      g.fillStyle = `rgba(${q() < 0.6 ? '240,252,255' : '150,220,232'},${0.5 * k})`;
-      for (const dy of [0, -h]) g.fillRect(x, y + dy, 1 + q() * 2, l);
+  const foam = canvasTexture(THREE, 128, 512, (g, w, h) => {
+    const q = rng('corte-cascada'), side = g.createLinearGradient(0, 0, w, 0);
+    for (const [k, a] of [[0, 0], [0.16, 0.42], [0.5, 0.62], [0.84, 0.42], [1, 0]]) side.addColorStop(k, `rgba(196,234,240,${a})`);
+    g.fillStyle = side;
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 420; i++) { // hilos de espuma, de puntas suaves
+      const x = q() * w, y = q() * h, l = 40 + q() * 130, k = Math.sin((x / w) * Math.PI) ** 0.7, s = 2 + q() * 4;
+      for (const dy of [0, -h]) {
+        const gr = g.createLinearGradient(0, y + dy, 0, y + dy + l), c = q() < 0.72 ? '248,254,255' : '128,204,220';
+        gr.addColorStop(0, `rgba(${c},0)`);
+        gr.addColorStop(0.5, `rgba(${c},${0.42 * k})`);
+        gr.addColorStop(1, `rgba(${c},0)`);
+        g.fillStyle = gr;
+        g.fillRect(x, y + dy, s, l);
+      }
     }
   }, { repeat: [1, 1] });
+  // el rocío que levanta al caer: bocanadas quietas de lejos, que respiran
+  const puffs = canvasTexture(THREE, 64, 64, (g) => {
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    for (const [k, a] of [[0, 0.75], [0.45, 0.32], [1, 0]]) gr.addColorStop(k, `rgba(255,248,244,${a})`);
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+  });
+  const mists = [], stones = new Pieza();
   const spray = new THREE.MeshBasicMaterial({ map: foam, transparent: true, side: THREE.DoubleSide, depthWrite: false, color: '#ffeee6' });
-  for (const a of [Math.PI * 1.27, Math.PI * 1.55, Math.PI * 0.78]) {
+  for (const a of FALLS) {
     const x = Math.cos(a), z = Math.sin(a), ry = Math.atan2(x / RX, z / RZ);
     const g = K.sheet((u, v) => [(u - 0.5) * (2.6 + v * 1.4), PH * (1 - v) - 0.2, 0.2 + Math.sqrt(v) * 10.5 + Math.sin(u * Math.PI) * 0.5], 4, 10, (u, v) => [u, 1 - v]);
     const m = new THREE.Mesh(g, spray);
     m.position.set(x * (RX + 0.8), 0, z * (RZ + 0.8));
     m.rotation.y = ry;
     m.renderOrder = 3;
-    const pool = lay(flat(oval(4.6, 3.6, 28)), mats.agua, 0.14);
+    const pool = lay(flat(oval(4.6, 3.6, 28)), mats.agua, 0.22);
     pool.position.x = x * (RX + 13);
     pool.position.z = z * (RZ + 13);
     root.add(m);
+    // piedras alrededor de la poza
+    const px = pool.position.x, pz = pool.position.z;
+    for (let i = 0; i < 24; i++) {
+      const b = (i / 24) * TAU + r() * 0.12, s = 0.4 + r() * 0.42, g2 = new THREE.IcosahedronGeometry(1, 1), at = g2.attributes.position;
+      for (let v = 0; v < at.count; v++) {
+        const k = 0.78 + n(at.getX(v) * 1.3 + i * 5, at.getY(v) * 1.3, at.getZ(v) * 1.3 + 50) * 0.45;
+        at.setXYZ(v, at.getX(v) * k * s * 1.25, at.getY(v) * k * s * 0.8, at.getZ(v) * k * s);
+      }
+      g2.computeVertexNormals();
+      stones.add('piedra', g2, new THREE.Matrix4().makeTranslation(px + Math.cos(b) * 4.7, 0.16, pz + Math.sin(b) * 3.7).multiply(new THREE.Matrix4().makeRotationY(r() * TAU)));
+    }
+    for (let i = 0; i < 6; i++) {
+      const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffs, transparent: true, depthWrite: false, opacity: 0.42, color: '#ffeae0' })), k = i / 6;
+      const c = new THREE.Vector3((r() - 0.5) * 3, 0.5 + r() * 0.9, 9.6 + r() * 2).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry).add(m.position);
+      p.position.copy(c);
+      p.renderOrder = 3.5;
+      mists.push({ p, k: k * TAU, s: 2.3 + r() * 1.5, y: c.y });
+      root.add(p);
+    }
   }
+  root.add(stones.group(mats, { occludes: false }));
 
   /* ---------- el Aliento del Rey-Dios: la luz se abre en colores ---------- */
 
@@ -399,15 +528,16 @@ export function build(THREE) {
     g.setAttribute('tone', new THREE.BufferAttribute(col, 3));
     const m = new THREE.ShaderMaterial({
       uniforms: { uT: time, uPx: { value: 900 } },
-      vertexShader: `uniform float uT, uPx; attribute vec3 tone; varying vec3 vC; varying float vS;
+      vertexShader: `uniform float uT, uPx; attribute vec3 tone; varying vec3 vC; varying float vS, vA;
         void main() {
           vec3 p = fract(position + vec3(uT * 0.008, -uT * 0.012 * (0.6 + position.x), uT * 0.005)) * vec3(130.0, 26.0, 92.0) + vec3(-65.0, ${PH.toFixed(1)}, -46.0);
           p.x += sin(uT * 0.8 + position.y * 40.0) * 1.2; p.z += cos(uT * 0.6 + position.x * 40.0) * 1.2;
           vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-          gl_PointSize = clamp(0.34 * uPx / -mv.z, 1.0, 9.0); vC = tone; vS = sin(uT * 2.0 + position.z * 60.0);
+          float px = 0.34 * uPx / -mv.z; // los que quedarían de menos de tres puntos se hacen más tenues, no más chicos: si no, chispean
+          gl_PointSize = clamp(px, 3.0, 12.0); vA = clamp(px * px / 9.0, 0.0, 1.0); vC = tone; vS = sin(uT * 2.0 + position.z * 60.0);
         }`,
-      fragmentShader: `varying vec3 vC; varying float vS;
-        void main() { vec2 q = gl_PointCoord - 0.5; q.y *= 1.4 + vS * 0.9; if (length(q) > 0.45) discard; gl_FragColor = vec4(vC, 0.9); 
+      fragmentShader: `varying vec3 vC; varying float vS, vA;
+        void main() { vec2 q = gl_PointCoord - 0.5; q.y *= 1.4 + vS * 0.9; gl_FragColor = vec4(vC, 0.9 * vA * (1.0 - smoothstep(0.26, 0.5, length(q))));
         #include <colorspace_fragment>
         }`,
       transparent: true, depthWrite: false,
@@ -420,6 +550,7 @@ export function build(THREE) {
   })();
   root.add(petals);
   fuse(THREE, root);
+  root.add(strolling);
 
   const labels = [
     { at: [28, PH + 58, 0], text: 'La Corte de los Dioses', sub: 'donde viven los Retornados', kind: 'title' },
@@ -444,10 +575,32 @@ export function build(THREE) {
     exposure: 0.96,
     fog,
     labels,
+    /** Cuánto lugar libre hay alrededor de la cámara: cuanto más, mejor distingue lo que está casi en el mismo plano. */
+    clearance({ x, y, z }) {
+      const d = Math.hypot(x, z), over = (Math.hypot(x / RX, z / RZ) - 1) * RZ;
+      let free = Math.min(
+        Math.hypot(Math.max(0, over - 5), Math.max(0, y - PH - 15)), // la meseta y los palacios
+        Math.hypot(Math.max(0, Math.hypot(x - KING.x, z) - 20), Math.max(0, y - PH - 45)),
+        Math.hypot(Math.max(0, d - 166), Math.max(0, y - 9)), // la ciudad
+        Math.max(0, y - 1), 24,
+      );
+      for (; d + free > 172 && free > 1.5; free *= 0.6) { // las lomas
+        let high = hill(x, z);
+        for (let k = 0; k < 8; k++) high = Math.max(high, hill(x + Math.cos(k * 0.785) * free, z + Math.sin(k * 0.785) * free));
+        if (high + 6 < y - free * 0.6) break;
+      }
+      return free * 0.7;
+    },
     update(dt) {
       const t = (time.value += dt);
       air.time.value = t;
       water.uniforms.uT.value = t;
+      stroll(t);
+      for (const { p, k, s, y } of mists) {
+        const a = 0.5 + 0.5 * Math.sin(t * 0.9 + k);
+        p.scale.setScalar(s * (0.85 + a * 0.4));
+        p.position.y = y + a * 0.5;
+      }
       foam.offset.y = t * 0.55;
       dome.rotation.y = t * 0.0012;
       for (const f of fleet) {
