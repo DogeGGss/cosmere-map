@@ -16,6 +16,7 @@ import { earth, flagstones, scaled, fuse, quilt } from '../../../art/piezas3d.js
 import { L, ls, WALL, RIVER, KREDIK, FOUNTAIN, GATES, AVENUES, inside, nearRiver } from '../luthadel.js';
 import { HILL } from '../kredik-layout.js';
 import { gothic } from './gotico.js';
+import { nearby, laneMaterial, fadeEnds, streetLife } from './luthadel-calles.js';
 import { LOOK, atmosphere, skyAndSun, ashHills, ashfall, smoke } from './aire.js';
 
 const P = ([x, y]) => [(x - 500) / 10, (y - 320) / 10];
@@ -35,8 +36,8 @@ const QUARTERS = [
 
 /** Qué casas tiene cada tipo de barrio, y cuánto miden. */
 const MIX = {
-  skaa: { size: 0.9, of: { pobre: 5, choza: 3, vivienda: 3 } },
-  mixto: { size: 1, of: { pobre: 4, vivienda: 3, comerciante: 2, tienda: 1.4 } },
+  skaa: { size: 0.9, of: { pobre: 5, choza: 2, vivienda: 3, angosta: 1.6 } },
+  mixto: { size: 1, of: { pobre: 3.4, vivienda: 3, angosta: 1.8, comerciante: 2, tienda: 1.4 } },
   comercio: { size: 1.02, of: { tienda: 4, comerciante: 4, vivienda: 2, casona: 1 } },
   noble: { size: 1.08, of: { comerciante: 4, casona: 4, torre: 0.5, tienda: 0.6 } },
 };
@@ -157,23 +158,36 @@ export function build(THREE) {
 
   const avenues = [...AVENUES.map((a) => ls(a)), ls([[470, 220], [530, 243], [600, 243], [660, 250]])].map((a) => a.map(P));
   const cobble = lam({ map: scaled(flagstones(THREE, '#756a69', 'lu-adoquin', 9), 1.5) }, 0.15);
-  // Donde dos calles se cruzan dibujan lo mismo: las lajas van según su lugar en
-  // el mundo. En el río se cortan: de una orilla a la otra se pasa por el puente.
-  for (const a of avenues) {
-    const banks = [[]];
+  /** Los tramos de una línea que cumplen `ok`, en pasos de `step`; `off` la corre hacia un costado. */
+  const pieces = (a, step, ok, off = 0) => {
+    const runs = [[]];
     for (let i = 0; i < a.length - 1; i++) {
-      const [ax, az] = a[i], [bx, bz] = a[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
+      const [ax, az] = a[i], [bx, bz] = a[i + 1], len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / step);
       for (let k = 0; k < n + (i === a.length - 2 ? 1 : 0); k++) {
-        const c = [ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n];
-        if (distToLine(...c, riverPts) > 1.45) banks.at(-1).push(c);
-        else if (banks.at(-1).length) banks.push([]);
+        const c = [ax + ((bx - ax) * k) / n + ((bz - az) / len) * off, az + ((bz - az) * k) / n - ((bx - ax) / len) * off];
+        if (ok(...c)) runs.at(-1).push(c);
+        else if (runs.at(-1).length) runs.push([]);
       }
     }
-    for (const line of banks) if (line.length > 1) {
+    return runs.filter((run) => run.length > 1);
+  };
+  const [fx, fz] = P(FOUNTAIN);
+  const atPalace = (x, z, pad = 0) => Math.hypot((x - PALACE[0]) / (HILL.rx * KS * 1.13 + pad), (z - PALACE[1]) / (HILL.rz * KS * 1.13 + pad)) < 1;
+  // Donde dos calles se cruzan dibujan lo mismo: las lajas van según su lugar en
+  // el mundo. En el río se cortan: de una orilla a la otra se pasa por el puente.
+  const rut = laneMaterial(THREE, air, 'huellas', 0.86, 4.2);
+  const rides = []; // por dónde andan los carruajes y la gente de las avenidas
+  for (const a of avenues) {
+    for (const line of pieces(a, 0.4, (x, z) => distToLine(x, z, riverPts) > 1.45)) {
       const geo = ribbon(THREE, line, 0.95, 0.05), { position: p, uv } = geo.attributes;
       for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i), p.getZ(i));
       lay(geo, cobble);
+      lay(fadeEnds(THREE, ribbon(THREE, line, 0.86, 0.068)), rut);
+      rides.push(...pieces(line, 0.4, (x, z) => !atPalace(x, z, 0.3) && Math.hypot(x - fx, z - fz) > 1));
     }
+    // el cordón y la vereda, que se abren en cada cruce
+    const others = avenues.filter((b) => b !== a);
+    for (const k of [-1, 1]) for (const line of pieces(a, 0.2, (x, z) => distToLine(x, z, riverPts) > 1.5 && Math.hypot(x - fx, z - fz) > 2.25 && !atPalace(x, z, 0.2) && others.every((b) => distToLine(x, z, b) > 0.6), k * 0.56)) lay(ribbon(THREE, line, 0.2, 0.03, 0, 0.05), quay);
   }
 
   /* ---------- lo que ocupa lugar ---------- */
@@ -182,7 +196,7 @@ export function build(THREE) {
   const free = (x, z, pad = 0.45) => {
     const X = x * 10 + 500, Y = z * 10 + 320;
     if (!inside(X, Y) || nearRiver(X, Y)) return false;
-    if (Math.hypot((x - PALACE[0]) / (HILL.rx * KS * 1.13 + pad), (z - PALACE[1]) / (HILL.rz * KS * 1.13 + pad)) < 1) return false;
+    if (atPalace(x, z, pad)) return false;
     if (taken.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + pad)) return false;
     return !avenues.some((a) => distToLine(x, z, a) < pad + 0.42);
   };
@@ -202,10 +216,12 @@ export function build(THREE) {
   }
 
   // la Plaza de la Fuente
-  const [fx, fz] = P(FOUNTAIN);
   lay(new THREE.CircleGeometry(2.1, 40).rotateX(-Math.PI / 2).translate(fx, 0.075, fz), air.dress(new THREE.MeshLambertMaterial({ map: scaled(flagstones(THREE, '#84787a', 'lu-plaza', 8), 0.3) }), { ash: 0.15 }));
   solid(G.fountain(), fx, fz, C, 0.3, 0.05);
   taken.push([fx, fz, 2.1]);
+  // y el mercado skaa, en un claro de barro
+  const market = [...at(431, 666), 1.5];
+  taken.push(market);
 
   // las fundiciones, con humo en cada chimenea
   const works = FOUNDRIES.map(([x, y], i) => ({ at: at(x, y), ry: ((i * 0.37) % 0.6) - 0.3 }));
@@ -313,7 +329,126 @@ export function build(THREE) {
     if (inside(x * 10 + 500, z * 10 + 320) || wallPts.some(([p, q]) => Math.hypot(p - x, q - z) < 2)) continue;
     lists[r() < 0.6 ? 'pobre' : 'choza'].push({ x, z, ry: r() * 6, s: C, tint: new THREE.Color(TINTS[4]) });
   }
-  for (const [k, list] of Object.entries(lists)) put(G.homes[k](), list);
+  const near = nearby(THREE, root), reach = LITE ? 0.7 : 1;
+  for (const [k, list] of Object.entries(lists)) {
+    // de adelante para atrás, vistas desde donde arranca la cámara: así casi no se pinta lo que otra casa tapa
+    list.sort((a, b) => b.z - b.x * 0.62 - (a.z - a.x * 0.62));
+    put(G.homes[k](), list);
+    near.add(G.trims[k](), mats, list, { radius: 15 * reach });
+  }
+
+  /* ---------- las calles de barrio, entre manzana y manzana ---------- */
+
+  const houseNear = (x, z, d) => {
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [p, q] of grid.get(`${cell(x) + a},${cell(z) + b}`) ?? []) if (Math.hypot(p - x, q - z) < d) return true;
+    return false;
+  };
+  const lanes = [], floor = { barro: laneMaterial(THREE, air, 'barro', 0.62, 3.4), piedra: laneMaterial(THREE, air, 'piedra', 0.62, 3.4) };
+  for (const q of QUARTERS) {
+    const { size } = MIX[q.kind], cos = Math.cos(q.turn), sin = Math.sin(q.turn), back = 0.82 * size, period = back * 2 + (q.kind === 'skaa' ? 0.5 : 0.72);
+    for (let row = -14; row <= 14; row++) {
+      const v = row * period + back + (period - back) / 2, on = (u) => [q.at[0] + u * cos + v * sin, q.at[1] - u * sin + v * cos];
+      const good = (x, z) => {
+        const X = x * 10 + 500, Z = z * 10 + 320, own = Math.hypot(q.at[0] - x, q.at[1] - z);
+        return inside(X, Z) && wallPts.every(([a, b]) => Math.hypot(a - x, b - z) > 0.8) && !nearRiver(X, Z) && !atPalace(x, z, 0.4) && !houseNear(x, z, 0.44)
+          && houseNear(x, z, 0.95) && taken.every(([a, b, w]) => Math.hypot(a - x, b - z) > w + 0.1) && QUARTERS.every((o) => o === q || Math.hypot(o.at[0] - x, o.at[1] - z) > own + 0.35);
+      };
+      for (const line of pieces([on(-27), on(27)], 0.3, good)) {
+        if (line.length < 5) continue;
+        lay(fadeEnds(THREE, ribbon(THREE, line, 0.62, 0.026)), floor[q.kind === 'skaa' ? 'barro' : 'piedra']);
+        lanes.push({ line, kind: q.kind });
+      }
+    }
+  }
+
+  /* ---------- la gente y las cosas de la calle ---------- */
+
+  const life = streetLife(THREE, air, G), rs = rng('lu-gente');
+  const pickOf = (list) => list[Math.floor(rs() * list.length)];
+  const color = Object.fromEntries(Object.entries({
+    skaa: ['#5d5250', '#6b5a4c', '#4a4448', '#75675d', '#54443c', '#625f63'], noble: ['#3a2c44', '#5a2329', '#28343f', '#4a3a28', '#6a4a52', '#2e2a30'], gris: ['#8d8a90'], guardia: ['#5a2a26'],
+    lona: ['#7a2c2a', '#8b7a66', '#5d4a3e', '#76695f'], pelo: ['#4a3324', '#2f2523', '#6a5140', '#5c5654'], ceniza: ['#ffffff', '#d2c8c8', '#b2a9ab'],
+  }).map(([k, list]) => [k, list.map((c) => new THREE.Color(c))]));
+  /** Una línea medida, para recorrerla. */
+  const track = (line) => {
+    const run = [0];
+    for (let i = 1; i < line.length; i++) run.push(run[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+    return { line, run, len: run.at(-1) };
+  };
+  const along = ({ line, run }, u, off, o) => {
+    let i = 1;
+    while (i < run.length - 1 && run[i] < u) i++;
+    const [ax, az] = line[i - 1], [bx, bz] = line[i], len = run[i] - run[i - 1] || 1, k = (u - run[i - 1]) / len, dx = (bx - ax) / len, dz = (bz - az) / len;
+    o.x = ax + (bx - ax) * k + dz * off;
+    o.z = az + (bz - az) * k - dx * off;
+    return Math.atan2(dx, dz);
+  };
+  /** Van y vuelven por su calle, siempre por su mano. */
+  const stroll = (o, t) => {
+    const span = o.path.len - o.end * 2, w = (o.from + t * o.speed) % (span * 2), back = w > span;
+    // la vuelta se da en la punta, girando sobre sí mismos
+    const turn = Math.min(1, Math.min(w > span ? w - span : w, 9) / o.end);
+    o.ry = along(o.path, o.end + (back ? span * 2 - w : w), o.off * (back ? -1 : 1) * (2 * turn - 1), o) + (back ? Math.PI : 0) + (1 - turn) * Math.PI;
+    if (o.step) o.y = o.y0 + Math.abs(Math.sin(t * 7 + o.from * 9)) * 0.004;
+  };
+  const crowd = {}, stuff = {};
+  const into = (set, kind, o) => (set[kind] ??= []).push(o);
+  const walker = (path, kind, tint, off, y0 = 0.03) => into(crowd, kind, { path, from: rs() * path.len * 2, end: 0.12, off, speed: 0.05 + rs() * 0.05, step: true, y0, y: y0, x: path.line[0][0], z: path.line[0][1], s: C * (0.95 + rs() * 0.15), tint: pickOf(color[tint]) });
+  const heap = (x, z, k = 1) => into(stuff, 'ceniza', { x, z, y: 0.02, ry: rs() * 6, s: [C * k * (0.7 + rs() * 0.7), C * k * (0.7 + rs() * 0.6), C * k * (0.6 + rs() * 0.5)], tint: pickOf(color.ceniza) });
+  for (const { line, kind } of lanes) {
+    const path = track(line), poor = kind === 'skaa' || (kind === 'mixto' && rs() < 0.6);
+    for (let i = 0; i < path.len * (LITE ? 0.2 : 0.42); i++) {
+      const who = poor ? pickOf(['obrero', 'obrero', 'mujer', 'mujer', 'carga']) : pickOf(['noble', 'dama', 'noble', 'obrero', 'mujer', 'obligador']);
+      walker(path, who, who === 'obligador' ? 'gris' : who === 'noble' || who === 'dama' ? 'noble' : 'skaa', 0.05 + rs() * 0.07);
+    }
+    for (let u = 0.3; u < path.len; u += 0.42 + rs() * 0.5) {
+      const o = {}, side = rs() < 0.5 ? 1 : -1, dir = along(path, u, side * 0.235, o), wall = dir - (side * Math.PI) / 2, k = rs();
+      if (houseNear(o.x, o.z, 0.3)) continue;
+      if (k < 0.66) {
+        heap(o.x, o.z, 0.9);
+        if (k < 0.05) into(crowd, 'barrendero', { x: o.x - Math.sin(wall + Math.PI) * -0.1, z: o.z - Math.cos(wall + Math.PI) * -0.1, y: 0.03, s: C, base: wall + Math.PI, from: rs() * 9, tint: pickOf(color.skaa) });
+      } else into(stuff, k < 0.76 ? 'barriles' : k < 0.86 ? 'cajas' : k < 0.95 ? 'carro' : 'bomba', { x: o.x, z: o.z, y: 0.02, ry: k > 0.86 && k < 0.95 ? dir : wall, s: C * 0.9 });
+    }
+    if (poor) for (let u = 0.6 + rs(); u < path.len - 0.4; u += 1.6 + rs() * 2.4) {
+      const o = {};
+      const dir = along(path, u, 0, o);
+      into(stuff, 'soga', { ...o, ry: dir + Math.PI / 2, s: C, tint: pickOf(color.lona) });
+    }
+  }
+  for (const line of rides) {
+    const path = track(line);
+    if (path.len < 3) continue;
+    for (let i = 0; i < path.len * (LITE ? 0.35 : 0.8); i++) {
+      const who = pickOf(['obrero', 'obrero', 'mujer', 'noble', 'dama', 'carga', 'obligador']);
+      walker(path, who, who === 'obligador' ? 'gris' : who === 'noble' || who === 'dama' ? 'noble' : 'skaa', 0.31 + rs() * 0.1, 0.06);
+    }
+    for (let i = 0; i < Math.max(1, path.len / 6); i++) into(crowd, rs() < 0.55 ? 'carruaje' : 'carreta', { path, from: rs() * path.len * 2, end: 0.4, off: 0.15, speed: 0.16 + rs() * 0.06, y: 0.055, x: line[0][0], z: line[0][1], s: C, tint: pickOf(color.noble) });
+    for (let u = 0.4; u < path.len; u += 0.5 + rs() * 0.7) {
+      const o = {};
+      along(path, u, (rs() < 0.5 ? 1 : -1) * 0.44, o);
+      heap(o.x, o.z, 0.6);
+    }
+  }
+  // el mercado: los puestos en ronda, y otros pocos en la Plaza de la Fuente
+  const roadside = (x, z, d) => avenues.some((a) => distToLine(x, z, a) < d);
+  for (const [cx, cz, rad, n, y] of [[market[0], market[1], 1.25, 13, 0], [market[0], market[1], 0.62, 6, 0], [fx, fz, 1.7, 16, 0.078]]) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + 0.2, x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
+      if (!roadside(x, z, 0.75)) into(stuff, 'puesto', { x, z, y, ry: Math.atan2(cx - x, cz - z) + (rad < 1 ? Math.PI : 0), s: C, tint: pickOf(color.lona) });
+    }
+    const ring = track(Array.from({ length: 25 }, (_, i) => [cx + Math.cos((i / 24) * Math.PI * 2) * rad * 0.74, cz + Math.sin((i / 24) * Math.PI * 2) * rad * 0.74]));
+    for (let i = 0; i < n * 1.6; i++) walker(ring, pickOf(['obrero', 'mujer', 'mujer', 'carga']), 'skaa', rs() * 0.12, y + 0.004);
+  }
+  // guardias en las puertas
+  for (const g of gates) for (const k of [-1, 1]) for (const f of [-1, 1]) into(crowd, 'guardia', { x: g.x + Math.cos(g.ry) * k * 0.5 + Math.sin(g.ry) * f * 0.9, z: g.z - Math.sin(g.ry) * k * 0.5 + Math.cos(g.ry) * f * 0.9, y: 0.05, ry: g.ry + (f > 0 ? 0 : Math.PI), s: C * 1.05, tint: color.guardia[0] });
+
+  const dye = ['ropa', 'lona', 'pelo', 'monton'];
+  const sweep = (o, t) => (o.ry = o.base + Math.sin(t * 2.2 + o.from) * 0.32);
+  for (const [k, list] of Object.entries(crowd)) {
+    const big = k.startsWith('carr');
+    near.add((life.folk[k] ?? life.things[k])(), life.mats, list, { radius: (big ? 46 : 30) * reach, bulk: big ? 0.6 : 0.2, walk: k === 'barrendero' ? sweep : k === 'guardia' ? null : stroll, dye });
+  }
+  for (const [k, list] of Object.entries(stuff)) near.add(life.things[k](), life.mats, list, { radius: (k === 'puesto' ? 34 : k === 'ceniza' ? 20 : 24) * reach, bulk: 0.7, dye });
 
   /* ---------- faroles, con su halo en la bruma ---------- */
 
@@ -326,7 +461,7 @@ export function build(THREE) {
         side = -side;
         const ux = (bx - ax) / len, uz = (bz - az) / len;
         const x = ax + ux * carry - uz * 0.56 * side, z = az + uz * carry + ux * 0.56 * side;
-        if (Math.hypot((x - PALACE[0]) / 7.6, (z - PALACE[1]) / 5.3) < 1 || nearRiver(x * 10 + 500, z * 10 + 320) || lamps.some((l) => Math.hypot(l.x - x, l.z - z) < 0.9)) continue;
+        if (Math.hypot((x - PALACE[0]) / 7.6, (z - PALACE[1]) / 5.3) < 1 || Math.hypot(x - fx, z - fz) < 1.2 || nearRiver(x * 10 + 500, z * 10 + 320) || lamps.some((l) => Math.hypot(l.x - x, l.z - z) < 0.9)) continue;
         lamps.push({ x, z, ry: Math.atan2(-uz, ux) + (side > 0 ? 1 : -1) * (Math.PI / 2), s: C * 1.15 });
       }
       carry -= len;
@@ -400,6 +535,16 @@ export function build(THREE) {
     radius: 20,
     view: [-0.62, 0.19, 1],
     maxPolar: 1.45,
+    // de cerca se baja a las calles, sin salir de la muralla ni meterse en el palacio
+    streets: {
+      min: 6, from: 38, to: 13, y: 0.4, polar: 1.06, start: [fx, fz],
+      clamp(p) {
+        const k = Math.hypot(p.x / 44, p.z / 30);
+        if (k > 1) p.set(p.x / k, p.y, p.z / k);
+        const dx = p.x - PALACE[0], dz = p.z - PALACE[1], near = Math.hypot(dx / 10, dz / 8);
+        if (near < 1) p.set(PALACE[0] + (near ? dx / near : 0), p.y, PALACE[1] + (near ? dz / near : 8));
+      },
+    },
     stillShadows: true,
     toneMapping: THREE.LinearToneMapping,
     exposure: LOOK.exposure,
@@ -410,9 +555,11 @@ export function build(THREE) {
       const town = Math.hypot(Math.max(0, Math.abs(x) - 52), Math.max(0, y - 6), Math.max(0, Math.abs(z) - 36));
       return 0.9 * tall.reduce((free, [a, b, w, h]) => Math.min(free, Math.hypot(Math.max(0, Math.hypot(x - a, z - b) - w), Math.max(0, y - h))), Math.min(town, Math.max(0, y - 1.5)));
     },
-    update(dt) {
+    update(dt, camera) {
       t += dt;
+      if (camera) near.update(camera, t);
       air.time.value = t;
+      mats.agua.map.offset.x = -(t * 0.02) % 1; // la corriente
       ash(t);
       fumes(t);
     },

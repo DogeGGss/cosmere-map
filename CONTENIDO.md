@@ -262,6 +262,13 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
 - `js/content/scadrial/3d/gotico.js` son las piezas del Imperio Final (casas,
   fortalezas, cantones, muralla, fundiciones y el palacio), que comparten
   Luthadel y Kredik Shaw. También siguen una lámina hecha para el proyecto.
+  Las casas están en `luthadel-casas.js`: `homes` (cada casa, liviana), `plain`
+  (la misma sin buhardillas, para las lejanas) y `trims` (alféizares, barriles,
+  rejas). `luthadel-calles.js` tiene el suelo de las calles, la gente, los carros
+  y los puestos. Lo chico pasa por `nearby`, que lo dibuja sólo cerca de la cámara.
+- `streets` en un modelo deja bajar a las calles: al acercarse, la vista va al
+  punto que se señala; al alejarse, vuelve sola al centro (`descend`, en
+  `js/views/scene3d.js`). Por ahora lo usa Luthadel.
 - `js/content/scadrial/3d/era2.js` son las piezas de la Era 2 (casas de
   ladrillo, oficinas, rascacielos, fábricas y puentes). Las usa
   Elendel y sirven para Bilming o Nueva Seran. `lit` y `glow` dicen cuántas

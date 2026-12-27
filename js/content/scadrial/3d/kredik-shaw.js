@@ -3,10 +3,12 @@
  * ../kredik-layout.js (la comparte con el plano), el palacio y las casas en
  * gotico.js y el sol, la bruma y la ceniza en aire.js.
  */
+import { LITE } from '../../../views/scene3d.js';
 import { rng } from '../../../art/random.js';
 import { earth, scaled, quilt } from '../../../art/piezas3d.js';
 import { HILL, THRONE, SANCTUM, ENTRY } from '../kredik-layout.js';
 import { gothic } from './gotico.js';
+import { nearby } from './luthadel-calles.js';
 import { LOOK, atmosphere, skyAndSun, ashHills, ashfall, smoke } from './aire.js';
 
 const C = 0.42; // escala de las casas junto al palacio
@@ -42,7 +44,13 @@ export function build(THREE) {
     lists[pick[Math.floor(r() * pick.length)]].push({ x, z, ry: turn + (side ? 0 : Math.PI) + (r() - 0.5) * 0.1, s: [s, s * (0.88 + r() * 0.3), s], tint: new THREE.Color(['#ffffff', '#d9cccb', '#bfb3b6', '#f0ddcf'][Math.floor(r() * 4)]) });
     if (r() < 0.012) smokes.push([x, 7, z, 1.9]);
   }
-  for (const [k, list] of Object.entries(lists)) root.add(G.homes[k]().instances(mats, list));
+  const near = nearby(THREE, root);
+  for (const [k, list] of Object.entries(lists)) {
+    list.sort((a, b) => b.z - b.x * 0.62 - (a.z - a.x * 0.62)); // de adelante para atrás: no se pinta lo que otra casa tapa
+    const far = (o) => Math.hypot(o.x, o.z) > (LITE ? 60 : 80);
+    root.add(G.homes[k]().instances(mats, list.filter((o) => !far(o))), G.plain[k]().instances(mats, list.filter(far)));
+    near.add(G.trims[k](), mats, list, { radius: LITE ? 42 : 62, bulk: 4 });
+  }
   const lamps = [];
   for (let x = -38; x > -130; x -= 8) for (const k of [-1, 1]) lamps.push({ x, z: k * 3.4, ry: (k * Math.PI) / 2, s: C * 1.1 });
   root.add(G.lamp().instances(mats, lamps));
@@ -77,8 +85,9 @@ export function build(THREE) {
       const d = Math.hypot(x, z);
       return 0.9 * Math.min(Math.max(0, y), Math.hypot(Math.max(0, d - 35), Math.max(0, y - 80)), Math.hypot(Math.max(0, d - 162), Math.max(0, y - 21)));
     },
-    update(dt) {
+    update(dt, camera) {
       t += dt;
+      if (camera) near.update(camera, t);
       air.time.value = t;
       ash(t);
       fumes(t);

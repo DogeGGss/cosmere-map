@@ -51,9 +51,9 @@ export function atmosphere(THREE, { unit = 1, height = 1.5, density = 0.62, look
     adToward: { value: new THREE.Vector3(0, 0, 0) },
     adFade: { value: look.clouds ? 1 : 0 }, // la bruma baja se funde en el horizonte: ahí el suelo tiene el color del cielo
   };
-  const dress = (mat, { ash = 0.7, soft = false } = {}) => {
+  const dress = (mat, { ash = 0.7, soft = false, shift = null } = {}) => {
     const own = { value: ash };
-    if (soft) mat.customProgramCacheKey = () => 'aire-suave';
+    if (soft) mat.customProgramCacheKey = () => `aire-suave-${shift}`;
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, shared, { adAsh: own });
       s.vertexShader = s.vertexShader
@@ -67,6 +67,14 @@ export function atmosphere(THREE, { unit = 1, height = 1.5, density = 0.62, look
             adW = instanceMatrix * adW; adN = mat3(instanceMatrix) * adN;
           #endif
           adPos = (modelMatrix * adW).xyz; adUp = normalize(mat3(modelMatrix) * adN).y;`);
+      // la textura se corre en cada copia, de a una columna o una fila de las `shift` que tiene: dos casas iguales no muestran las mismas ventanas
+      if (shift) s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+          #ifdef USE_INSTANCING
+            float adK = fract(sin(dot(instanceMatrix[3].xz, vec2(41.31, 17.73))) * 274.93);
+            vec2 adShift = floor(vec2(adK, fract(adK * 31.0)) * vec2(${shift[0]}.0, ${shift[1]}.0)) / vec2(${shift[0]}.0, ${shift[1]}.0);
+            vMapUv += adShift;
+            vEmissiveMapUv += adShift;
+          #endif`);
       if (soft) {
         // apenas: si se pasa, las ventanas de una casa se funden en una sola mancha
         const far = (uv, map, top) => `clamp(log2(max(max(fwidth(${uv}).x * float(textureSize(${map}, 0).x), fwidth(${uv}).y * float(textureSize(${map}, 0).y)), 1.0)) - 1.0, 0.0, ${top})`;

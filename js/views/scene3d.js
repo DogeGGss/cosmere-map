@@ -136,8 +136,13 @@ export class Scene3D {
 
     this.resize();
     this.home = this.fitView(model.view);
+    if (model.streets) this.watchPointer(canvas);
     if (cameraState) {
       camera.position.fromArray(cameraState.position);
+      if (cameraState.focus && this.focus) {
+        this.focus.fromArray(cameraState.focus);
+        controls.target.fromArray(cameraState.target);
+      }
       this.hint.classList.add('gone');
     } else camera.position.copy(this.home);
     controls.update();
@@ -246,9 +251,58 @@ export class Scene3D {
     const vFov = THREE.MathUtils.degToRad(this.camera.fov) * (free.h / this.size.h);
     const hFov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * this.camera.aspect) * (free.w / this.size.w);
     const d = radius / Math.sin(Math.min(vFov, hFov) / 2);
-    this.controls.minDistance = radius * 0.55;
+    this.controls.minDistance = this.model.streets?.min ?? radius * 0.55;
     this.controls.maxDistance = d * 1.6;
     return new THREE.Vector3(...dir).normalize().multiplyScalar(d).add(this.model.target);
+  }
+
+  /* ---------- bajar a las calles ---------- */
+
+  /**
+   * En los modelos con `streets` (`{ min, from, to, y, polar, start, clamp }`), al
+   * acercarse la vista baja del centro del modelo al punto del suelo que se
+   * señaló con la rueda o los dedos; al alejarse, vuelve sola al centro.
+   */
+  watchPointer(canvas) {
+    const { streets } = this.model, ray = new THREE.Raycaster(), hit = new THREE.Vector3(), at = new THREE.Vector2();
+    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -streets.y);
+    this.focus = new THREE.Vector3(streets.start[0], streets.y, streets.start[1]);
+    const aim = (x, y, k) => {
+      const box = canvas.getBoundingClientRect();
+      ray.setFromCamera(at.set(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), this.camera);
+      if (!ray.ray.intersectPlane(floor, hit)) return;
+      streets.clamp(hit);
+      this.focus.lerp(hit, k);
+    };
+    // cuanto más cerca está, menos corre cada paso: si no, el piso se escapa
+    canvas.addEventListener('wheel', (e) => e.deltaY < 0 && aim(e.clientX, e.clientY, 0.22), { passive: true });
+    const down = new Map();
+    let gap = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') down.set(e.pointerId, e);
+      gap = 0;
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!down.has(e.pointerId)) return;
+      down.set(e.pointerId, e);
+      if (down.size !== 2) return;
+      const [a, b] = [...down.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (gap && d > gap) aim((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2, 0.06);
+      gap = d;
+    });
+    for (const kind of ['pointerup', 'pointercancel']) canvas.addEventListener(kind, (e) => down.delete(e.pointerId));
+  }
+
+  /** Corre el punto de mira (y la cámara con él) según lo cerca que se esté. */
+  descend() {
+    const { streets } = this.model;
+    if (!streets || this.tween) return;
+    const c = this.controls, d = this.camera.position.distanceTo(c.target);
+    const u = THREE.MathUtils.clamp((streets.from - d) / (streets.from - streets.to), 0, 1), w = u * u * (3 - 2 * u);
+    const move = this.model.target.clone().lerp(this.focus, w).sub(c.target).multiplyScalar(0.16); // de a poco: que acompañe sin saltos
+    c.target.add(move);
+    this.camera.position.add(move);
+    c.maxPolarAngle = THREE.MathUtils.lerp(this.model.maxPolar ?? 1.42, streets.polar, w); // de cerca, siempre por encima de los techos
   }
 
   /** El rectángulo que no tapan la barra de ubicación, el panel ni la línea del tiempo. */
@@ -349,6 +403,7 @@ export class Scene3D {
       const dt = Math.min(0.05, raw);
       this.watchSpeed(raw);
       this.controls.update();
+      this.descend();
       // la niebla empieza detrás de lo que se mira, aunque la cámara esté lejos (pantallas angostas)
       if (this.fog) {
         const back = Math.max(0, this.camera.position.distanceTo(this.controls.target) - this.fog.from);
@@ -406,26 +461,23 @@ export class Scene3D {
     this.tween?.cancel();
     const c = this.controls;
     this.controls.autoRotate = false;
-    const from = this.camera.position.clone();
+    // alrededor del punto de mira, que también se puede estar moviendo
+    const from = this.camera.position.clone().sub(c.target);
     let to;
-    if (kind === 'reset') to = this.home.clone();
-    else {
-      const off = from.clone().sub(c.target);
-      const d = THREE.MathUtils.clamp(off.length() * (kind === 'in' ? 0.7 : 1.4), c.minDistance, c.maxDistance);
-      to = off.setLength(d).add(c.target);
-    }
+    if (kind === 'reset') to = this.home.clone().sub(this.model.target);
+    else to = from.clone().setLength(THREE.MathUtils.clamp(from.length() * (kind === 'in' ? 0.7 : 1.4), c.minDistance, c.maxDistance));
     const t0 = performance.now(), ms = kind === 'reset' ? 700 : 350;
     const step = (now) => {
       const t = Math.min(1, (now - t0) / ms);
       const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      this.camera.position.lerpVectors(from, to, e);
+      this.camera.position.lerpVectors(from, to, e).add(c.target);
       if (t < 1 && !this.disposed) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   }
 
   cameraState() {
-    return this.camera ? { position: this.camera.position.toArray() } : null;
+    return this.camera ? { position: this.camera.position.toArray(), target: this.controls.target.toArray(), focus: this.focus?.toArray() } : null;
   }
 
   dispose() {

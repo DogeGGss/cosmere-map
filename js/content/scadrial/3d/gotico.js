@@ -9,6 +9,7 @@
 import { canvasTexture } from '../../../views/scene3d.js';
 import { rng, makeNoise3 } from '../../../art/random.js';
 import { toolkit, blocks, flagstones, earth, scaled, oct, ngon } from '../../../art/piezas3d.js';
+import { homeMaterials, houses } from './luthadel-casas.js';
 import { HILL, THRONE, SANCTUM, ENTRY, SPIRES, HALLS } from '../kredik-layout.js';
 
 const GLASS = ['#c8322c', '#7a4ae0', '#f08a24', '#f6b63c', '#4a58d8', '#b02c58', '#e85a24'];
@@ -68,112 +69,24 @@ function roseGlass(THREE) {
   });
 }
 
-/**
- * Pared con dos pisos de ventanas en 8 × 8: la textura y, aparte, sólo las
- * ventanas encendidas (para que brillen).
- */
-function wall(THREE, seed, { base, kind, lit = 0.45 }) {
-  const r = rng(seed), S = 256;
-  const wins = [];
-  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) wins.push([i * 64 + 20, j * 64 + 16, r() < lit]);
-  const noise = Array.from({ length: 900 }, () => [r() * S, r() * S, 1 + r() * 9, 1 + r() * 3, r()]);
-  const pane = (g, x, y) => {
-    g.beginPath();
-    if (kind === 'piedra') {
-      g.moveTo(x, y + 34);
-      g.lineTo(x, y + 10);
-      g.quadraticCurveTo(x + 2, y + 3, x + 12, y - 4);
-      g.quadraticCurveTo(x + 22, y + 3, x + 24, y + 10);
-      g.lineTo(x + 24, y + 34);
-    } else g.rect(x + 1, y, 22, 26);
-    g.fill();
-  };
-  const bars = (g, x, y) => {
-    g.fillRect(x + 11, y - 4, 2, 38);
-    g.fillRect(x, y + 12, 24, 2);
-  };
-  const map = canvasTexture(THREE, S, S, (g) => {
-    g.fillStyle = base;
-    g.fillRect(0, 0, S, S);
-    for (const [x, y, w, h, k] of noise) {
-      g.fillStyle = `rgba(${k < 0.6 ? '10,6,6' : '255,235,215'},${k < 0.6 ? 0.12 : 0.07})`;
-      g.fillRect(x, y, w, h);
-    }
-    if (kind === 'piedra') {
-      for (let y = 0; y < S; y += 16) {
-        g.fillStyle = 'rgba(0,0,0,0.22)';
-        g.fillRect(0, y, S, 2);
-        for (let x = (y / 16) % 2 ? 0 : 16; x < S; x += 32) g.fillRect(x, y, 2, 16);
-      }
-      g.fillStyle = 'rgba(255,230,210,0.16)';
-      for (const y of [58, 122, 186, 250]) g.fillRect(0, y, S, 5);
-    } else {
-      // entramado de madera sobre el revoque sucio
-      g.fillStyle = '#2b1d18';
-      for (const y of [0, 56, 64, 120, 128, 184, 192, 248]) g.fillRect(0, y, S, 7);
-      for (let x = 0; x < S; x += 64) g.fillRect(x - 4, 0, 8, S);
-      g.strokeStyle = '#2b1d18';
-      g.lineWidth = 6;
-      for (let j = 0; j < 4; j++) for (let i = j % 2; i < 4; i += 2) {
-        g.beginPath();
-        g.moveTo(i * 64 + 2, j * 64 + 60);
-        g.lineTo(i * 64 + 17, j * 64 + 6);
-        g.stroke();
-      }
-    }
-    for (const [x, y, on] of wins) {
-      g.fillStyle = kind === 'piedra' ? '#1a1314' : '#241713';
-      g.fillRect(x - 3, y - 3, 30, kind === 'piedra' ? 40 : 32);
-      g.fillStyle = on ? '#5a3f2a' : '#231e21';
-      pane(g, x, y);
-      g.fillStyle = '#1c1212';
-      bars(g, x, y);
-    }
-  }, { repeat: [1 / 8, 1 / 8] });
-  const glow = canvasTexture(THREE, S, S, (g) => {
-    g.fillStyle = '#000';
-    g.fillRect(0, 0, S, S);
-    for (const [x, y, on] of wins) if (on) {
-      g.fillStyle = r() < 0.75 ? '#ffa53c' : '#ff7a2c';
-      pane(g, x, y);
-      g.fillStyle = '#000';
-      bars(g, x, y);
-    }
-  }, { repeat: [1 / 8, 1 / 8] });
-  map.anisotropy = glow.anisotropy = 8; // de costado, las ventanas siguen separadas
-  // Las versiones chicas, que se usan de lejos, van a mano: cada ventana sigue
-  // siendo un punto. Promediadas solas, se funden en manchones anaranjados.
-  const full = glow.image;
-  glow.generateMipmaps = false;
-  glow.mipmaps = [full, ...Array.from({ length: 8 }, (_, i) => {
-    const n = S >> (i + 1), step = S / n, c = Object.assign(document.createElement('canvas'), { width: n, height: n }), g = c.getContext('2d');
-    g.fillStyle = '#000';
-    g.fillRect(0, 0, n, n);
-    if (step <= 8) {
-      g.imageSmoothingQuality = 'high';
-      g.drawImage(full, 0, 0, n, n);
-      return c;
-    }
-    g.fillStyle = '#ffa53c';
-    g.globalAlpha = { 16: 0.95, 32: 0.62, 64: 0.3 }[step] ?? 0.14;
-    if (step > 64) g.fillRect(0, 0, n, n);
-    else for (const [x, y, on] of wins) if (on) g.fillRect(Math.floor((x + 12) / step), Math.floor((y + 14) / step), 1, 1);
-    return c;
-  })];
-  return { map, emissiveMap: glow, emissive: '#ffffff', emissiveIntensity: 1.1 };
-}
-
 /** El río: agua oscura con el reflejo del cielo encendido. */
 function ripples(THREE) {
   const r = rng('go-agua');
-  return scaled(canvasTexture(THREE, 256, 128, (g, w, h) => {
-    g.fillStyle = '#2c1a1d';
+  return scaled(canvasTexture(THREE, 512, 512, (g, w, h) => {
+    g.fillStyle = '#2b191c';
     g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 520; i++) {
-      g.fillStyle = ['#4b2422', '#7d3728', '#1a1215', '#38201f'][Math.floor(r() * 4)];
-      g.globalAlpha = 0.25 + r() * 0.5;
-      const x = r() * w, y = r() * h, l = 8 + r() * 44;
-      for (const o of [0, -w]) g.fillRect(x + o, y, l, 1 + r() * 2);
+    // ondas finas y largas, que se afinan en las puntas
+    for (let i = 0; i < 1500; i++) {
+      const k = i / 1500, x = r() * w, y = r() * h, l = 10 + r() * 46, t = 0.8 + r() * (k < 0.4 ? 5 : 1.6);
+      g.fillStyle = k < 0.4 ? ['#3a2021', '#1d1417', '#45262a'][Math.floor(r() * 3)] : ['#5a2c28', '#84402f', '#1a1215', '#3a2020'][Math.floor(r() * 4)];
+      g.globalAlpha = 0.16 + r() * 0.34;
+      for (const a of [0, -w, w]) for (const b of [0, -h, h]) {
+        g.beginPath();
+        g.moveTo(x + a - l, y + b);
+        g.quadraticCurveTo(x + a, y + b - t * 2, x + a + l, y + b);
+        g.quadraticCurveTo(x + a, y + b + t * 0.6, x + a - l, y + b);
+        g.fill();
+      }
     }
   }, { repeat: [1, 1] }), 3);
 }
@@ -181,8 +94,9 @@ function ripples(THREE) {
 /* ---------- el juego de piezas ---------- */
 
 export function gothic(THREE, air) {
+  const water = ripples(THREE);
   const { Pieza, V, place } = toolkit(THREE);
-  const dress = (mat, ash) => air.dress(mat, { ash, soft: true });
+  const dress = (mat, ash, shift) => air.dress(mat, { ash, soft: true, shift });
   const lam = (o) => new THREE.MeshLambertMaterial(o);
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const glow = (map, k = 1.25) => std({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: k, roughness: 0.35 });
@@ -192,18 +106,14 @@ export function gothic(THREE, air) {
     piedra: dress(lam({ map: stone('#8b8286', 'go-piedra', 7) }), 0.6),
     claro: dress(lam({ map: stone('#a89e9e', 'go-claro', 8, { rows: 4, cols: 2, vary: 0.06 }) }), 0.75),
     muralla: dress(lam({ map: stone('#7f767a', 'go-muralla', 12, { rows: 5, cols: 3 }) }), 0.7),
-    pizarra: dress(lam({ map: stone('#5d5c6e', 'go-pizarra', 5, { rows: 7, cols: 5, slate: true }), side: THREE.DoubleSide }), 0.85),
-    teja: dress(lam({ map: stone('#6f5f5a', 'go-teja', 5, { rows: 6, cols: 6, slate: true }), side: THREE.DoubleSide }), 0.8),
-    ladrillo: dress(lam({ map: stone('#96503f', 'go-ladrillo', 4, { rows: 8, cols: 4, vary: 0.2 }) }), 0.55),
-    casa: dress(lam(wall(THREE, 'go-casa', { base: '#a58d7c', kind: 'pobre', lit: 0.27 })), 0.5),
-    casona: dress(lam(wall(THREE, 'go-casona', { base: '#918789', kind: 'piedra', lit: 0.34 })), 0.5),
+    ...homeMaterials(THREE, dress),
     madera: dress(lam({ color: '#59402f' }), 0.5),
     hierro: dress(lam({ color: '#2c2628' }), 0.35),
     tela: dress(lam({ color: '#a02430', side: THREE.DoubleSide }), 0.25),
     luz: dress(new THREE.MeshBasicMaterial({ color: '#ffb457' }), 0),
     vitral: dress(glow(stainedGlass(THREE, 'go-vitral')), 0),
     roseton: dress(glow(roseGlass(THREE)), 0),
-    agua: dress(lam({ map: ripples(THREE), emissive: '#ffffff', emissiveMap: ripples(THREE), emissiveIntensity: 0.55 }), 0),
+    agua: dress(lam({ map: water, emissive: '#ffffff', emissiveMap: water, emissiveIntensity: 0.55 }), 0),
     losa: dress(lam({ map: scaled(flagstones(THREE, '#8a8080', 'go-losa', 8), 9) }), 0.35),
     // el palacio: piedra negra que apenas brilla con el sol
     negro: dress(std({ map: stone('#544c56', 'go-negro', 2.6, { rows: 6, cols: 3 }), roughness: 0.62, metalness: 0.15 }), 0.3),
@@ -635,60 +545,8 @@ export function gothic(THREE, air) {
 
   /* ---------- la gente común ---------- */
 
-  const chimney = (p, x, y, z, h, w = 0.9, mat = 'ladrillo') => p.box(mat, w, h, w, x, y, z).box('hierro', w * 1.25, 0.35, w * 1.25, x, y + h, z);
-
-  /** 13–17: casas y negocios. Baratas de dibujar: las ventanas están pintadas. */
-  const homes = {
-    pobre: () => {
-      const p = new Pieza().box('casa', 8, 5, 6.6);
-      gable(p, 8, 6.6, 5, 4.6, { roof: 'teja', wallMat: 'casa' });
-      p.along('teja', [[0, 2.8], [2.6, 1.7], [2.6, 1.4], [0, 2.5]], -3.4, 1.2, 0, 0, 3.3);
-      return chimney(p, 2.6, 5, -1.4, 6);
-    },
-    choza: () => {
-      const p = new Pieza().box('casa', 6.4, 4, 6);
-      gable(p, 6.4, 6, 4, 3.2, { roof: 'teja', wallMat: 'casa', ry: Math.PI / 2 });
-      p.box('madera', 3, 2.6, 4.4, 4.4, 0, -0.4);
-      return p.along('teja', [[-1.6, 3.4], [1.9, 2.5], [1.9, 2.2], [-1.6, 3.1]], -2.6, 2.2, 4.6, 0, 0, Math.PI / 2);
-    },
-    vivienda: () => {
-      const p = new Pieza().box('casa', 6.6, 8, 6.6).box('casa', 7.8, 8, 7.6, 0, 8, 0.2);
-      gable(p, 7.8, 7.6, 16, 5.6, { roof: 'teja', wallMat: 'casa', z: 0.2 });
-      p.box('casa', 4, 11, 5, 5, 0, -0.6);
-      p.along('teja', [[-2.4, 13.2], [2.6, 11], [2.6, 10.7], [-2.4, 12.8]], -2.8, 2.8, 5.2, 0, -0.6, Math.PI / 2);
-      return chimney(p, -2.4, 16, -1.8, 7.4);
-    },
-    comerciante: () => {
-      const p = new Pieza().box('casona', 10, 8, 8);
-      p.box('claro', 10.6, 0.5, 8.6, 0, 7.8);
-      gable(p, 10, 8, 8.2, 7.6, { wallMat: 'casona', over: 0.5 });
-      p.box('casona', 3, 11, 1.4, 0, 0, 4.2);
-      gable(p, 2.4, 3, 11, 3.4, { ry: Math.PI / 2, wallMat: 'casona', over: 0.3, z: 3.8 });
-      chimney(p, 4.2, 8, -1, 9.6, 1, 'piedra');
-      return chimney(p, -4.2, 8, 1, 9, 1, 'piedra');
-    },
-    casona: () => {
-      const p = new Pieza().box('casona', 9, 12, 9);
-      p.box('claro', 9.8, 0.6, 9.8, 0, 12);
-      p.loft('pizarra', oct(9.4, 9.4), 12.6, oct(4.6, 4.6), 18);
-      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) cone(p, 'pizarra', a * 4.2, 12.6, b * 4.2, 0.6, 5);
-      needle(p, 'hierro', 0, 18, 0, 0.35, 4, 1);
-      return chimney(p, 2.8, 13, -3, 7, 1, 'piedra');
-    },
-    tienda: () => {
-      const p = new Pieza().box('casona', 8, 4, 7).box('casa', 8, 4, 7, 0, 4);
-      gable(p, 8, 7, 8, 5, { wallMat: 'casa' });
-      p.along('tela', [[3.5, 4.2], [6, 2.9], [6, 2.7], [3.5, 3.9]], -3.6, 3.6);
-      p.box('luz', 5.6, 1.9, 0.15, 0, 0.9, 3.5);
-      return chimney(p, 2.6, 8, -1.6, 6);
-    },
-    torre: () => {
-      const p = new Pieza().box('casona', 5, 24, 5);
-      p.box('claro', 5.8, 0.6, 5.8, 0, 24);
-      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) cone(p, 'pizarra', a * 2.4, 24.6, b * 2.4, 0.5, 5);
-      return needle(p, 'pizarra', 0, 24.6, 0, 2.2, 15, 3);
-    },
-  };
+  // las casas y los negocios (13–17), en luthadel-casas.js
+  const { homes, plain, trims, barrel, crate, logs } = houses(THREE, { Pieza, place, gable, cone, needle });
 
   /** 18: fundición de ladrillo con tres chimeneas. */
   const STACKS = [[-7, -2, 25], [-1.5, -3, 23], [5, -2, 28]];
@@ -901,7 +759,7 @@ export function gothic(THREE, air) {
   }
 
   return {
-    Pieza, V, place, mats, homes, STACKS, shade, palaceShades,
+    Pieza, V, place, mats, homes, plain, trims, barrel, crate, logs, STACKS, shade, palaceShades,
     keepNave, keepTiers, keepSpire, religious, office, domed, inquisition,
     wallLine, wallTower, gate, foundry, warehouse, bridge, fountain, lamp, palace,
   };
