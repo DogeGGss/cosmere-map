@@ -140,6 +140,26 @@ function wall(THREE, seed, { base, kind, lit = 0.45 }) {
       bars(g, x, y);
     }
   }, { repeat: [1 / 8, 1 / 8] });
+  map.anisotropy = glow.anisotropy = 8; // de costado, las ventanas siguen separadas
+  // Las versiones chicas, que se usan de lejos, van a mano: cada ventana sigue
+  // siendo un punto. Promediadas solas, se funden en manchones anaranjados.
+  const full = glow.image;
+  glow.generateMipmaps = false;
+  glow.mipmaps = [full, ...Array.from({ length: 8 }, (_, i) => {
+    const n = S >> (i + 1), step = S / n, c = Object.assign(document.createElement('canvas'), { width: n, height: n }), g = c.getContext('2d');
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, n, n);
+    if (step <= 8) {
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(full, 0, 0, n, n);
+      return c;
+    }
+    g.fillStyle = '#ffa53c';
+    g.globalAlpha = { 16: 0.95, 32: 0.62, 64: 0.3 }[step] ?? 0.14;
+    if (step > 64) g.fillRect(0, 0, n, n);
+    else for (const [x, y, on] of wins) if (on) g.fillRect(Math.floor((x + 12) / step), Math.floor((y + 14) / step), 1, 1);
+    return c;
+  })];
   return { map, emissiveMap: glow, emissive: '#ffffff', emissiveIntensity: 1.1 };
 }
 

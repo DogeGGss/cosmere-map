@@ -68,13 +68,14 @@ export function atmosphere(THREE, { unit = 1, height = 1.5, density = 0.62, look
           #endif
           adPos = (modelMatrix * adW).xyz; adUp = normalize(mat3(modelMatrix) * adN).y;`);
       if (soft) {
-        const far = (uv, map) => `clamp(log2(max(max(fwidth(${uv}).x * float(textureSize(${map}, 0).x), fwidth(${uv}).y * float(textureSize(${map}, 0).y)), 1.0)), 0.0, 1.3)`;
+        // apenas: si se pasa, las ventanas de una casa se funden en una sola mancha
+        const far = (uv, map, top) => `clamp(log2(max(max(fwidth(${uv}).x * float(textureSize(${map}, 0).x), fwidth(${uv}).y * float(textureSize(${map}, 0).y)), 1.0)) - 1.0, 0.0, ${top})`;
         s.fragmentShader = s.fragmentShader
           .replace('#include <map_fragment>', `#ifdef USE_MAP
-            diffuseColor *= texture2D(map, vMapUv, ${far('vMapUv', 'map')});
+            diffuseColor *= texture2D(map, vMapUv, ${far('vMapUv', 'map', '0.7')});
           #endif`)
           .replace('#include <emissivemap_fragment>', `#ifdef USE_EMISSIVEMAP
-            totalEmissiveRadiance *= texture2D(emissiveMap, vEmissiveMapUv, ${far('vEmissiveMapUv', 'emissiveMap')}).rgb * adLit;
+            totalEmissiveRadiance *= texture2D(emissiveMap, vEmissiveMapUv, ${far('vEmissiveMapUv', 'emissiveMap', '0.1')}).rgb * adLit;
           #endif`);
       }
       s.fragmentShader = s.fragmentShader
