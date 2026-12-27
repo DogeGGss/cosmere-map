@@ -139,6 +139,9 @@ function reliefTexture(THREE, name, make) {
   return t;
 }
 
+/** Las dos texturas de relieve, para quien quiera pintar otra roca con ellas: `top`, el suelo; `wall`, las paredes. */
+export const rockReliefs = (THREE) => ({ top: reliefTexture(THREE, 'crem', cremRelief), wall: reliefTexture(THREE, 'pared', wallRelief) });
+
 /* ---------- el material ---------- */
 
 /**

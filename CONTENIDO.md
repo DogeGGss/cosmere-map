@@ -224,6 +224,11 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   no puede tener triángulos de cientos de metros (`quilt`, en `elendel.js`, los
   parte). `clearance(cámara)` en un modelo dice cuánto aire hay hasta lo más
   cercano: con eso la vista afina la precisión de la profundidad.
+- El relieve de una roca tiene que salir de una textura que guarde la pendiente
+  (`rockReliefs`, en `llanuras-roca.js`), que de lejos se promedia sola. Si se
+  calcula en pantalla con `dFdx` de un dibujo fino, como hace `rockMaterial`,
+  la piedra hierve al mover la cámara. `towerRock` (en `urithiru-roca.js`) es la
+  roca de Urithiru, que además se pierde en la niebla del mar de nubes.
 - `js/content/roshar/urithiru-plano.js` son las medidas de Urithiru: las usan
   el plano y el modelo 3D. Si se cambian, hay que volver a pintar el relieve.
 - `js/content/roshar/llanuras-plano.js` es el plano de las Llanuras Quebradas:

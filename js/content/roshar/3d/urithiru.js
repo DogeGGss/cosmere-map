@@ -8,14 +8,19 @@
  */
 import { canvasTexture, skyDome, LITE } from '../../../views/scene3d.js';
 import { rng, makeNoise3 } from '../../../art/random.js';
-import { toolkit, ngon, blocks, flagstones, strata, scaled, rockMaterial } from '../../../art/piezas3d.js';
+import { toolkit, ngon, blocks, flagstones, strata, scaled, earth } from '../../../art/piezas3d.js';
+import { towerRock } from './urithiru-roca.js';
+import { kitMaterial, people, tentPiece, hearth, stores, Kit } from './llanuras-avios.js';
 import { TIERS, TIER_H, EAST, PIERS, GATES, GATE_R, PLATEAU, arc } from '../urithiru-plano.js';
 
 const FLOORS = 18;
 const BAY = 2.6; // ancho de cada ventanal con su pilar
+const SPRING = 5.7; // altura a la que arranca el arco de cada ventanal
 const TAU = Math.PI * 2;
 /** Las vetas de la roca de la meseta y las columnas. */
 const ROCK = [[122, 96, 80], [158, 128, 106], [142, 110, 90], [186, 160, 136], [110, 86, 74], [170, 140, 116], [150, 118, 96], [200, 178, 156]];
+/** Las de la pared este, casi del mismo tono: es una sola piedra pulida. */
+const EASTERN = [[178, 152, 128], [190, 164, 139], [182, 155, 130], [198, 173, 148], [171, 145, 122], [187, 160, 135], [179, 153, 129], [203, 179, 154]];
 /** Tono de la piedra de cada nivel. */
 const TINTS = ['#c7ac93', '#d6c4ae', '#c4a48b', '#dccab4', '#c9ab92', '#d8c6b1', '#c2a188', '#dbc9b4', '#cbb098', '#dccdb9'];
 
@@ -30,7 +35,7 @@ const facing = (a) => Math.atan2(-Math.cos(a), Math.sin(a));
 /** Momentos: abandonada (frío y nublado), habitada (día claro) u ocupada (crepúsculo violeta). */
 const LOOKS = {
   abandoned: { sky: ['#3d5878', '#8a9fb6', '#c3ccd6'], fog: '#bcc6d1', sun: 2.3, sunColor: '#f4f4ff', hemi: ['#dfe8f5', '#6a6258', 1.2], windows: 0, field: 'dead' },
-  inhabited: { sky: ['#1f4a82', '#6f9cc9', '#cfdcea'], fog: '#c6d4e3', sun: 2.9, sunColor: '#ffeccd', hemi: ['#e4edff', '#7a6c5a', 1.2], windows: 0.4, windowColor: '#ffc06a', field: 'green' },
+  inhabited: { sky: ['#1f4a82', '#6f9cc9', '#cfdcea'], fog: '#c6d4e3', sun: 2.9, sunColor: '#ffeccd', hemi: ['#e4edff', '#7a6c5a', 1.2], windows: 0.2, windowColor: '#ffc987', lamp: 0.75, field: 'green' },
   occupied: { sky: ['#140f26', '#3e2f5c', '#7a6488'], fog: '#5d4d70', sun: 1.4, sunColor: '#ffc3ac', hemi: ['#a99fce', '#443a4c', 1.05], windows: 0.16, windowColor: '#c48cff', field: 'dead', void: true },
   // sin altas tormentas: la torre y su pilar de luz en medio de la Tormenta Eterna
   beacon: { sky: ['#120d1f', '#372a45', '#6d4a58'], fog: '#4a3b4e', sun: 1.7, sunColor: '#ffd2b8', hemi: ['#b6b4dc', '#4a4048', 1.2], windows: 0.55, windowColor: '#ffd08a', field: 'green', storm: true },
@@ -41,13 +46,13 @@ const LOOKS = {
 /** Ocho ventanales de un nivel: arcos altísimos con dieciocho pisos de vidrios. Devuelve el color y el brillo. */
 function wallMaps(THREE, look) {
   const r = rng('ur-ventanales');
-  const W = 1024, H = 512, B = W / 8, rowH = (H - 52) / FLOORS;
+  const W = 1024, H = 512, B = W / 8, rowH = (H - 52) / FLOORS, ARCH = H * (1 - SPRING / TIER_H);
   const panes = [];
   for (let b = 0; b < 8; b++) {
     for (let f = 1; f < FLOORS; f++) {
-      const lit = r() < 0.5;
+      const lit = r() < 0.5, y = 26 + f * rowH;
       // el arco se come las puntas de los pisos de arriba
-      for (let c = 0; c < 4; c++) if (f > 1 || c === 1 || c === 2) panes.push([b * B + 32 + c * 16.6, 26 + f * rowH, lit && r() < look.windows * 1.6]);
+      for (let c = 0; c < 4; c++) if (y > (c === 1 || c === 2 ? ARCH - 26 : ARCH - 6)) panes.push([b * B + 32 + c * 16.6, y, lit && r() < look.windows * 1.6, r()]);
     }
   }
   const map = canvasTexture(THREE, W, H, (g) => {
@@ -68,19 +73,24 @@ function wallMaps(THREE, look) {
         g.fillStyle = color;
         g.beginPath();
         g.moveTo(x + 24 + inset, H - 22);
-        g.lineTo(x + 24 + inset, 64);
-        g.arc(x + B / 2, 64, B / 2 - 24 - inset, Math.PI, 0);
+        g.lineTo(x + 24 + inset, ARCH);
+        g.arc(x + B / 2, ARCH, B / 2 - 24 - inset, Math.PI, 0);
         g.lineTo(x + B - 24 - inset, H - 22);
         g.fill();
       };
       niche(-4, 'rgba(255,248,235,0.5)');
-      niche(0, '#6b5a4e');
-      niche(3, '#8d7a6a');
+      niche(0, '#7d6a5b');
+      niche(3, '#a08c79');
+      // cada tres pisos, una losa de piedra cruza el ventanal
+      g.fillStyle = 'rgba(226,210,188,0.75)';
+      for (let f = 3; f < FLOORS; f += 3) if (26 + f * rowH > ARCH) g.fillRect(x + 27, 26 + f * rowH - 7, B - 54, 6);
     }
-    for (const [x, y] of panes) {
-      g.fillStyle = look.void ? '#2a2233' : '#33383f';
+    for (const [x, y, , k] of panes) {
+      // los vidrios devuelven el cielo: más claros arriba, y ninguno igual a otro
+      const up = 1 - y / H, v = 0.8 + k * 0.4;
+      g.fillStyle = `rgb(${(look.void ? [52, 42, 66] : [78, 116, 158]).map((c, i) => Math.round((c + up * [26, 36, 48][i]) * v)).join(',')})`;
       g.fillRect(x, y, 13, rowH - 7);
-      g.fillStyle = 'rgba(190,215,235,0.28)';
+      g.fillStyle = 'rgba(210,228,242,0.3)';
       g.fillRect(x, y, 13, 4);
     }
     g.fillStyle = 'rgba(40,26,18,0.35)';
@@ -100,7 +110,7 @@ function wallMaps(THREE, look) {
 /** Las terrazas vistas desde arriba (100 × 100 unidades): canteros en abanico, o tierra helada. */
 function fieldTexture(THREE, kind) {
   const r = rng('ur-campos');
-  const S = 1024, k = S / 100, green = kind === 'green';
+  const S = LITE ? 1024 : 2048, k = S / 100, green = kind === 'green';
   return canvasTexture(THREE, S, S, (g) => {
     g.fillStyle = green ? '#6f7a48' : '#97897a';
     g.fillRect(0, 0, S, S);
@@ -114,7 +124,7 @@ function fieldTexture(THREE, kind) {
         g.arc(S / 2, S / 2, r1 * k - 2, a1, a0, true);
         g.fill();
         g.strokeStyle = green ? 'rgba(50,60,25,0.3)' : 'rgba(240,244,250,0.35)';
-        g.lineWidth = 1.2;
+        g.lineWidth = 0.12 * k;
         for (let s = r0 + 0.5; s < r1 - 0.2; s += 0.55) {
           g.beginPath();
           g.arc(S / 2, S / 2, s * k, a0 + 0.01, a1 - 0.01);
@@ -124,37 +134,74 @@ function fieldTexture(THREE, kind) {
     }
     if (!green) for (let i = 0; i < 2600; i++) {
       g.fillStyle = `rgba(244,248,252,${0.15 + r() * 0.5})`;
-      g.fillRect(r() * S, r() * S, 2 + r() * 7, 2 + r() * 5);
+      g.fillRect(r() * S, r() * S, (0.2 + r() * 0.7) * k, (0.2 + r() * 0.5) * k);
     }
   });
 }
 
-/** Nubes: manchas blancas suaves, transparentes o sobre un color de fondo. */
-function cloudTexture(THREE, seed, tint, base = null) {
+/** Jirones de nube: manchas blancas suaves y transparentes. */
+function wispTexture(THREE, seed, tint) {
   const n = makeNoise3(seed);
   return canvasTexture(THREE, 512, 512, (g, w, h) => {
     const img = g.createImageData(w, h);
     for (let y = 0, i = 0; y < h; y++) {
       for (let x = 0; x < w; x++, i += 4) {
-        let v = 0, a = 0.5, f = 1 / 40;
-        for (let o = 0; o < 5; o++) {
-          v += a * n(x * f, y * f, 0.3);
-          a *= 0.5;
-          f *= 2.1;
-        }
-        const edge = 1 - smooth(0.36, 0.5, Math.hypot(x / w - 0.5, y / h - 0.5));
-        const k = smooth(0.42, 0.7, v) * edge;
-        for (let c = 0; c < 3; c++) img.data[i + c] = base ? lerp(base[c], tint[c], k) : tint[c];
-        img.data[i + 3] = base ? 255 : k * 255;
+        const v = puffs(n, x / 40, y / 40, 0.3), edge = 1 - smooth(0.36, 0.5, Math.hypot(x / w - 0.5, y / h - 0.5));
+        img.data.set([...tint, smooth(0.42, 0.7, v) * edge * 255], i);
       }
     }
     g.putImageData(img, 0, 0);
   });
 }
+const puffs = (n, x, y, z, octaves = 5) => {
+  let v = 0;
+  for (let o = 0, a = 0.5, f = 1; o < octaves; o++, a *= 0.5, f *= 2.1) v += a * n(x * f, y * f, z);
+  return v;
+};
+/** El mar de nubes: lomas de verdad, con el sol de un lado y la sombra del otro. */
+function cloudSea(THREE, tint, base) {
+  const n = makeNoise3('ur-mar'), N = LITE ? 90 : 150;
+  const geo = new THREE.PlaneGeometry(2, 2, N, N).rotateX(-Math.PI / 2), pos = geo.attributes.position, color = new Float32Array(pos.count * 3);
+  const swell = (x, z) => Math.pow(puffs(n, x / 74, z / 74, 0.7, 4), 1.5) * 26;
+  const c = new THREE.Color(), lo = new THREE.Color(`rgb(${base})`), hi = new THREE.Color(`rgb(${tint})`);
+  for (let i = 0; i < pos.count; i++) {
+    // un disco fino en el medio y grueso a lo lejos
+    let u = pos.getX(i), v = pos.getZ(i);
+    const q = Math.max(Math.abs(u), Math.abs(v)), d = Math.hypot(u, v) || 1, s = ((0.35 * q + 0.65 * q * q * q) * 900) / d;
+    u *= s;
+    v *= s;
+    const h = swell(u, v), lit = (swell(u - 5, v + 3.4) - h) * -0.16; // la luz viene del sudoeste
+    pos.setXYZ(i, u, h - 10, v);
+    c.copy(lo).lerp(hi, Math.min(1, Math.max(0, 0.18 + h * 0.055 + lit))).toArray(color, i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+}
+
+/** El ventanal del atrio: vidrios de tonos apenas distintos, con reflejos que lo cruzan. */
+function paneTexture(THREE) {
+  const r = rng('ur-atrio');
+  return canvasTexture(THREE, 512, 512, (g, w) => {
+    const cw = (1.15 / 16) * w, ch = w / 4;
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 14; i++) {
+      const v = 96 + r() * 110;
+      g.fillStyle = `rgb(${Math.round(v * 0.86)},${Math.round(v)},${Math.round(v * 1.06)})`;
+      g.fillRect(i * cw, j * ch, cw + 1, ch + 1);
+      const shine = g.createLinearGradient(i * cw, j * ch, (i + 1) * cw, (j + 1) * ch);
+      shine.addColorStop(0, 'rgba(255,255,255,0.4)');
+      shine.addColorStop(0.45, 'rgba(255,255,255,0.05)');
+      shine.addColorStop(1, 'rgba(0,20,40,0.35)');
+      g.fillStyle = shine;
+      g.fillRect(i * cw, j * ch, cw + 1, ch + 1);
+    }
+  });
+}
 
 /** Grabado de la plataforma de una Puerta: anillos y una flor de diez pétalos. */
 function glyphTexture(THREE, active) {
-  return canvasTexture(THREE, 256, 256, (g, w) => {
+  return canvasTexture(THREE, 512, 512, (g) => {
+    const w = 256;
+    g.scale(2, 2);
     const p = (a, d) => [128 + Math.cos(a) * d, 128 + Math.sin(a) * d];
     g.fillStyle = '#b3a08a';
     g.fillRect(0, 0, w, w);
@@ -206,9 +253,9 @@ function builtDistance(x, z) {
 }
 
 /** Ruido con crestas, como filos de montaña. */
-function ridged(n, x, z, scale) {
+function ridged(n, x, z, scale, octaves = 5) {
   let sum = 0, a = 0.5, f = 1 / scale, norm = 0;
-  for (let o = 0; o < 5; o++) {
+  for (let o = 0; o < octaves; o++) {
     const v = 1 - Math.abs(n(x * f + 7, 0.37 + o * 3.1, z * f + 7) * 2 - 1);
     sum += a * v * v;
     norm += a;
@@ -221,16 +268,17 @@ function ridged(n, x, z, scale) {
 const DEEP = -84;
 function heightAt(n, x, z) {
   const d = builtDistance(x, z), t = Math.abs(z);
-  const R = ridged(n, x, z, 46), F = ridged(n, x + 300, z - 90, 150);
+  const R = ridged(n, x, z, 46, 4), F = ridged(n, x + 300, z - 90, 150);
   // las montañas de Ur, a lo lejos, asoman de las nubes
-  let h = DEEP + 26 * R + smooth(60, 300, d) * (40 + 190 * Math.pow(F, 1.3));
+  const rim = 1 - smooth(330, 420, Math.max(Math.abs(x + 8), Math.abs(z))); // antes de que se acabe la malla, para que no se vea el corte
+  let h = DEEP + 26 * R + smooth(60, 300, d) * rim * (40 + 190 * Math.pow(F, 1.3));
   // la montaña que abraza la torre: dos espaldas, al norte y al sur
-  const crest = lerp(44, z < 0 ? 92 : 74, smooth(10, 30, t)) * (1 - smooth(36, 96, t)) * (0.62 + 0.62 * R) + (ridged(n, x + 50, z + 20, 19) - 0.45) * 34 * smooth(11, 26, t);
+  const crest = lerp(44, z < 0 ? 92 : 74, smooth(10, 30, t)) * (1 - smooth(36, 96, t)) * (0.62 + 0.62 * R) + (ridged(n, x + 50, z + 20, 27, 3) - 0.45) * 36 * smooth(11, 26, t);
   const west = smooth(-30 + 22 * (R - 0.3), 8, x), east = 1 - smooth(18, 92, x);
   h = Math.max(h, DEEP + (crest - DEEP) * Math.pow(west, 0.7) * east);
   // la quebrada del lado este, que se abre hacia el Origen
   if (x > 4) {
-    const gap = smooth(5.5, 17 + 12 * R, t - (x - 6) * 0.6);
+    const gap = smooth(5.5, 17 + 12 * R + (x - 4) * 0.7, t - (x - 6) * 0.42 + (F - 0.5) * smooth(20, 120, x) * 70);
     h = lerp(DEEP, h, Math.max(gap, 1 - smooth(2.5, 5, x)));
   }
   // riscos: la pendiente sube a escalones
@@ -238,8 +286,7 @@ function heightAt(n, x, z) {
   return h > DEEP + 20 ? lerp(h, (Math.floor(s) + smooth(0.3, 0.9, f)) * 7, 0.55) : h;
 }
 
-function terrain(THREE, look) {
-  const n = makeNoise3('urithiru-montes');
+function terrain(THREE, look, n, mist) {
   const N = LITE ? 170 : 250;
   const geo = new THREE.PlaneGeometry(2, 2, N, N).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
@@ -250,9 +297,77 @@ function terrain(THREE, look) {
     pos.setXYZ(i, x, heightAt(n, x, z), z);
   }
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, rockMaterial(THREE, 'ur-monte', { dark: '#6f6a69', light: '#d3cdc6', tones: ROCK, bands: 0.22, layer: 60, snow: look.field === 'dead' ? -44 : -26, relief: 0.42 }));
+  const mesh = new THREE.Mesh(geo, towerRock(THREE, 'ur-monte', { dark: '#5b5a5e', light: '#c6c3c1', tones: ROCK, bands: 0.2, layer: 60, snow: look.field === 'dead' ? -30 : 12, mist }));
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
+}
+
+/* ---------- la gente ---------- */
+
+/** Distancia de un punto a un tramo recto. */
+const fromRoad = (x, z, [[ax, az], [bx, bz]]) => {
+  const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+  return Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t);
+};
+
+/**
+ * El campamento de la meseta, en hileras y por principados: cada manzana entre
+ * dos calles lleva los colores de una casa. Devuelve cómo mover a los que caminan.
+ */
+function peopled(THREE, { Pieza, mats, root, r, roads, lived, look }) {
+  if (!lived && !look.void) return () => {};
+  const folk = people(THREE, Pieza), small = 0.62;
+  const houses = ['#35558c', '#8f3a2e', '#4d6b46', '#c08f3f', '#6b4a78', '#3f7078'].map((c) => new THREE.Color(c)), plain = ['#d9cba8', '#c9b78f', '#e2d8bf'].map((c) => new THREE.Color(c));
+  const free = (x, z, gap) => inPlateau(x, z) && nearestEdge(x, z)[2] > gap && roads.every((w) => fromRoad(x, z, w) > gap + 0.75);
+  const block = (x, s) => (x > -47 ? 0 : x > -59.3 ? 1 : 2) + (s > 0 ? 3 : 0);
+  const standing = [], tents = [], fires = [];
+  if (lived) {
+    for (const s of [-1, 1]) for (let row = 0; row < 5; row++) for (let x = -36.6; x > -79; x -= 1.55) {
+      const z = s * (4.5 + row * 1.75), house = block(x, s);
+      if (Math.hypot(x, z) < 44.4 || !free(x, z, 0.85)) continue;
+      if (r() < 0.12) {
+        fires.push({ x, y: 0.05, z, ry: r() * 6, s: 0.7 });
+        for (let k = 0; k < 3; k++) standing.push({ x: x + Math.cos(k * 2.1) * 0.42, y: 0.05, z: z + Math.sin(k * 2.1) * 0.42, ry: Math.PI - k * 2.1, s: small, tint: houses[house] });
+        continue;
+      }
+      tents.push({ x: x + (r() - 0.5) * 0.16, y: 0.05, z: z + (r() - 0.5) * 0.14, ry: (row % 2 ? 1 : -1) * s * (Math.PI / 2) + (r() - 0.5) * 0.12, s: 0.8 + r() * 0.14, tint: (row + Math.round(x)) % 3 ? plain[Math.floor(r() * 3)] : houses[house] });
+      if (r() < 0.5) standing.push({ x: x + 0.7, y: 0.05, z: z + s * 0.5, ry: r() * 6, s: small, tint: r() < 0.5 ? houses[house] : plain[0] });
+    }
+    root.add(tentPiece(THREE, Pieza).instances(mats, tents));
+    const camp = new Kit(THREE, Pieza);
+    hearth(camp);
+    root.add(camp.p.instances(mats, fires));
+    const goods = new Kit(THREE, Pieza);
+    stores(goods, r);
+    root.add(goods.p.instances(mats, Array.from({ length: 24 }, (_, i) => ({ x: -44 - (i % 12) * 2.8, y: 0.09, z: (i < 12 ? -1 : 1) * 2.05, ry: r() * 6, s: 0.9 }))));
+  }
+  // la guardia: junto a la entrada y en la punta de cada puente
+  const guard = roads.flatMap(([[x, z], [bx, bz]]) => {
+    const a = Math.atan2(bz - z, bx - x);
+    return [-1, 1].map((s) => ({ x: x - Math.sin(a) * s * 0.95, y: 0.1, z: z + Math.cos(a) * s * 0.95, ry: Math.PI - a, s: small + 0.04, tint: houses[0] }));
+  });
+  for (let k = 0; k < 6; k++) for (const s of [-1, 1]) guard.push({ x: -41 - k * 1.1, y: 0.1, z: s * 1.9, ry: Math.PI / 2 * s, s: small + 0.04, tint: houses[0] });
+  root.add((lived ? folk.soldier : folk.warrior).instances(mats, guard), (lived ? folk.camper : folk.singer).instances(mats, standing));
+
+  // los que van y vienen por la avenida
+  const cast = Array.from({ length: LITE ? 24 : 46 }, (_, i) => ({ lane: (r() - 0.5) * 3.2, at: r() * 74, speed: (0.32 + r() * 0.2) * (i % 2 ? 1 : -1), tint: i % 3 ? plain[i % 2] : houses[i % 6] }));
+  const group = (lived ? folk.camper : folk.singer).instances(mats, cast.map(() => ({ x: 0, z: 0 })));
+  const mesh = group.children[0], m = new THREE.Object3D();
+  cast.forEach((c, i) => mesh.setColorAt(i, c.tint));
+  mesh.castShadow = false; // las sombras se dibujan una sola vez, y ellos se mueven
+  mesh.frustumCulled = false;
+  root.add(group);
+  return (t) => {
+    cast.forEach((c, i) => {
+      const u = (((c.at + t * c.speed) % 37) + 37) % 37, end = Math.min(1, u * 1.2, (37 - u) * 1.2);
+      m.position.set(-80 + u, 0.09 + Math.abs(Math.sin(t * 5 + i)) * 0.012, c.lane);
+      m.rotation.y = c.speed > 0 ? 0 : Math.PI;
+      m.scale.setScalar(small * end + 0.0001);
+      m.updateMatrix();
+      mesh.setMatrixAt(i, m.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  };
 }
 
 /* ---------- la escena ---------- */
@@ -269,24 +384,30 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
     return p;
   };
   // lo que no brilla usa un material más liviano de dibujar
+  // el color del mar de nubes: ahí abajo se pierde la roca
+  const tint = look.void ? [150, 130, 175] : look.storm ? [118, 98, 128] : [246, 248, 251];
+  const base = look.void ? [111, 95, 134] : look.storm ? [74, 60, 82] : [196, 208, 222];
+  const mist = `rgb(${tint.map((v, i) => Math.round(lerp(base[i], v, 0.5)))})`;
   const std = ({ roughness = 1, metalness = 0, ...o }) => (metalness || roughness < 0.5 ? new THREE.MeshStandardMaterial({ roughness, metalness, ...o }) : new THREE.MeshLambertMaterial(o));
   const glow = look.void ? '#a45cff' : '#7fdcff';
   const powered = look.windows > 0;
+  const panes = scaled(paneTexture(THREE), 16);
   const mats = {
     piedra: std({ map: scaled(blocks(THREE, '#c9ae94', 'ur-piedra'), 3.4) }),
-    claro: std({ map: scaled(blocks(THREE, '#e0cfb8', 'ur-claro', { rows: 3, cols: 2, vary: 0.04, gap: 2, size: 256 }), 4) }),
+    claro: std({ map: scaled(blocks(THREE, '#eadcc7', 'ur-claro', { rows: 3, cols: 2, vary: 0.04, gap: 2, size: 256 }), 4) }),
     bronce: std({ color: '#a8824f', roughness: 0.45, metalness: 0.35 }),
-    cupula: std({ color: '#6f8f86' }),
+    cupula: std({ map: scaled(earth(THREE, 'ur-cobre', '#4f7269', '#8fb0a2'), 5) }),
     losa: std({ map: scaled(flagstones(THREE, '#cbb79d', 'ur-losa', 8), 9) }),
-    vetas: std({ map: scaled(strata(THREE, 'ur-vetas', ROCK), 34), roughness: 0.95 }),
-    columna: rockMaterial(THREE, 'ur-roca', { dark: '#8a7462', light: '#e0c9ae', tones: ROCK.map((c) => c.map((v) => v * 1.12)), bands: 0.8, layer: 30, relief: 0.35 }),
+    lisa: towerRock(THREE, 'ur-este', { dark: '#927a66', light: '#dcc3a8', tones: EASTERN, bands: 0.3, layer: 40, scale: 0.7, relief: 0.35, mist }),
+    columna: towerRock(THREE, 'ur-roca', { dark: '#7d6756', light: '#e6d0b6', tones: ROCK.map((c) => c.map((v) => v * 1.12)), bands: 0.62, layer: 26, scale: 0.36, snow: look.field === 'dead' ? 2 : null, mist }),
     vidrio: std({ color: '#3b4048', roughness: 0.3 }),
     madera: std({ color: '#6d4c33' }),
-    cristal: std({ color: look.void ? '#8a63b8' : '#a9dcea', roughness: 0.12, metalness: 0.25, emissive: powered ? glow : '#1c3442', emissiveIntensity: 0.5 }),
+    cristal: std({ map: panes, color: look.void ? '#a880d8' : '#bfe6f0', roughness: 0.3, metalness: 0.1, emissive: powered ? glow : '#1c3442', emissiveMap: panes, emissiveIntensity: 0.2 }),
     gema: std({ color: '#dff6ff', emissive: powered ? glow : '#30424c', emissiveIntensity: powered ? 1.6 : 0.4 }),
     campo: std({ map: fieldTexture(THREE, look.field), roughness: 1 }),
-    hoja: std({ color: lived ? '#76904c' : '#8b8674', roughness: 0.95 }),
-    toldo: std({ color: '#ffffff', roughness: 0.95, side: THREE.DoubleSide }),
+    hoja: std({ map: scaled(lived ? earth(THREE, 'ur-hoja', '#3f5a2a', '#8fa65c') : earth(THREE, 'ur-rama', '#6d6757', '#a8a08c'), 2.2) }),
+    tronco: std({ color: '#6a5644' }),
+    avios: kitMaterial(THREE),
   };
 
   /* luz de la tarde, desde el sudoeste */
@@ -301,7 +422,10 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
   sun.shadow.normalBias = 0.25;
   root.add(sun, sun.target);
 
-  root.add(skyDome(THREE, look.sky, look.fog), terrain(THREE, look));
+  const relief = makeNoise3('urithiru-montes');
+  const dome = skyDome(THREE, look.sky, look.fog);
+  dome.material.toneMapped = false; // la niebla tampoco pasa por ahí: así el horizonte no deja una raya
+  root.add(dome, terrain(THREE, look, relief, mist));
 
   /* ayudas para superficies planas y para lo que sigue el arco de la torre */
   const flat = (pts, y, mat, uvScale = 0) => {
@@ -333,10 +457,10 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
   /* los diez niveles */
   const { map, emissive } = wallMaps(THREE, look);
   const stone = new Pieza();
-  const pillars = [];
+  const pillars = [], bays = [], balconies = [];
   TIERS.forEach((rad, i) => {
     const y0 = i * TIER_H, y1 = y0 + TIER_H, out = i < 2 ? 0.9 : 0.6;
-    const wall = new THREE.Mesh(band(rad, y0, rad, y1, 96), std({ map, color: TINTS[i], emissive: emissive ? '#ffffff' : '#000000', emissiveMap: emissive, emissiveIntensity: emissive ? 1.3 : 0 }));
+    const wall = new THREE.Mesh(band(rad, y0, rad, y1, 96), std({ map, color: TINTS[i], emissive: emissive ? '#ffffff' : '#000000', emissiveMap: emissive, emissiveIntensity: emissive ? look.lamp ?? 1.3 : 0 }));
     wall.castShadow = wall.receiveShadow = wall.userData.occludes = true;
     root.add(wall);
     // zócalo, cornisa y pretil
@@ -347,6 +471,10 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
     for (let k = -end; k <= end; k++) {
       const a = (k * BAY) / rad;
       pillars.push({ x: -Math.cos(a) * rad, y: y0, z: Math.sin(a) * rad, ry: facing(a) });
+      if (k === end) continue;
+      const b = ((k + 0.5) * BAY) / rad, bay = { x: -Math.cos(b) * rad, y: y0, z: Math.sin(b) * rad, ry: facing(b) };
+      bays.push(bay);
+      if ((k + i) % 3 === 0) balconies.push(bay);
     }
   });
   root.add(piece((p) => {
@@ -354,6 +482,23 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
     p.box('claro', 0.72, 0.5, 0.75, 0, 0, 0.08);
     p.box('claro', 0.72, 0.4, 0.8, 0, TIER_H - 1.5, 0.1);
   }).instances(mats, pillars));
+
+  // el arco de cada ventanal, y balcones en uno de cada tres
+  root.add(
+    piece((p) => {
+      const s = new THREE.Shape(), R = 0.99, q = 0.81;
+      s.absarc(0, 0, R, 0, Math.PI, false);
+      s.absarc(0, 0, q, Math.PI, 0, true);
+      p.add('claro', new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: false, curveSegments: 7 }).translate(0, SPRING, -0.03));
+      p.box('claro', 0.3, 0.42, 0.32, 0, SPRING + 0.72, 0.1);
+    }).instances(mats, bays),
+    piece((p) => {
+      for (const y of [1.75, 3.86]) {
+        p.box('claro', 1.7, 0.12, 0.5, 0, y, 0.24);
+        p.box('claro', 1.7, 0.24, 0.07, 0, y + 0.12, 0.44);
+      }
+    }).instances(mats, balconies),
+  );
 
   /* torreones que marcan las nervaduras de la torre */
   const turrets = [];
@@ -382,12 +527,17 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
   stone.dome('cupula', crown * 0.55, top + 3.6, 0.45, -1, 0, { ribs: 12 });
 
   /* la pared este: lisa, de una sola caída, con el ventanal del atrio */
-  TIERS.forEach((rad, i) => stone.box('piedra', 0.4, TIER_H, Math.sqrt(rad ** 2 - EAST ** 2) * 2 + 0.4, EAST, i * TIER_H, 0));
-  stone.box('piedra', 5, 64, 26, EAST - 2.3, -64, 0);
+  TIERS.forEach((rad, i) => {
+    const wide = Math.sqrt(rad ** 2 - EAST ** 2) * 2 + 0.4;
+    stone.box('lisa', 0.4, TIER_H, wide, EAST, i * TIER_H, 0);
+    for (const s of [-1, 1]) stone.box('claro', 0.62, 0.34, wide / 2 - 5.6, EAST + 0.03, (i + 1) * TIER_H - 0.36, s * (wide / 4 + 2.9)); // una moldura por nivel
+  });
+  stone.box('lisa', 5, 64, 26, EAST - 2.3, -64, 0);
+  for (const s of [-1, 1]) stone.box('claro', 0.7, TIER_H * 9.4, 0.7, EAST + 0.1, 0, s * 5.9);
   const glassH = TIER_H * 7.6;
   stone.arch(EAST + 0.2, -14, 0, Math.PI / 2, 9, glassH + 14, { fill: 'cristal', border: 0.8, mullion: false });
   for (let k = -3; k <= 3; k++) stone.box('bronce', 0.25, glassH + 13 - k * k * 0.42, 0.16, EAST + 0.4, -14, k * 1.15);
-  for (let y = -10; y < glassH - 4; y += 4) stone.box('bronce', 0.25, 0.16, 8.8, EAST + 0.4, y, 0);
+  for (let y = -10; y < glassH - 4; y += 4) stone.box('bronce', 0.2, 0.16, 8.8, EAST + 0.4, y, 0);
 
   /* la base: pilares enormes, unidos por arcos entre sí y con la torre */
   const PH = TIER_H * 2 + 1.4;
@@ -414,7 +564,7 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
     s.lineTo(hw, -drop);
     s.lineTo(hw, 0);
     p.add('piedra', new THREE.ExtrudeGeometry(s, { depth: wide, bevelEnabled: false }).translate(0, 0, -wide / 2));
-    for (const k of [-1, 1]) p.box('claro', len, 0.8, 0.3, 0, -0.1, k * (wide / 2));
+    for (const k of [-1, 1]) p.box('claro', len + 0.06, 0.8, 0.3, 0, -0.1, k * (wide / 2));
   });
   const chord = 2 * PIERS.r * Math.sin((PIERS.angles[1] - PIERS.angles[0]) / 2), reach = PIERS.r - TIERS[1];
   root.add(
@@ -433,7 +583,7 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
     p.box('piedra', 7.4, 9.6, 3.4);
     p.box('claro', 8.2, 0.8, 4.2, 0, 9.6);
     p.arch(0, 0.9, 1.72, 0, 3.4, 7, { fill: 'madera', border: 0.5 });
-    p.box('claro', 7.4, 1.1, 1.4, 0, 8.5, 2.3);
+    p.box('claro', 7.5, 1.08, 1.4, 0, 8.5, 2.3);
     for (const s of [-1, 1]) {
       p.column(s * 2.9, 0.9, 2.5, 7.6, 0.45);
       p.prism('piedra', ngon(1.3, 8), 0, 11, s * 4.2, 0.4);
@@ -461,7 +611,10 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
       p.along('cupula', [[0.72, 1], [0.5, 1.4], [0, 1.6], [-0.5, 1.4], [-0.72, 1]], -0.8, 0.8);
       p.arch(0, 0, 0.6, 0, 0.4, 0.75, { fill: 'madera', border: 0.08, mullion: false });
     }).instances(mats, huts),
-    piece((p) => p.add('hoja', new THREE.IcosahedronGeometry(0.6, 1).scale(1, 0.85, 1).translate(0, 0.4, 0))).instances(mats, trees),
+    piece((p) => {
+      p.add('tronco', new THREE.CylinderGeometry(0.05, 0.09, 0.5, 5, 1, true).translate(0, 0.25, 0));
+      for (const [x, y, z, s] of [[0, 0.66, 0, 0.42], [0.27, 0.5, 0.12, 0.29], [-0.2, 0.52, 0.2, 0.27]]) p.add('hoja', new THREE.IcosahedronGeometry(s, 1).scale(1, 0.86, 1).translate(x, y, z));
+    }).instances(mats, trees),
   );
 
   /* la roca que sostiene todo: la base, la meseta y las diez columnas */
@@ -485,12 +638,17 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
   cliffs(shelf, 0, -50, 3, 0, 0, 3);
   cliffs(mesa, 0.02, -50, 2, -55, 0, 11);
   // la meseta conserva las vetas de la roca, pulidas por las tormentas
-  const ground = mats.vetas.clone();
-  ground.map = mats.vetas.map.clone();
-  ground.map.repeat.set(1 / 46, 1 / 30);
-    flat(shelf, 0, mats.losa);
-  flat(mesa, 0.05, ground);
-  flat([[-31, -2.4], [-81, -2.4], [-81, 2.4], [-31, 2.4]], 0.08, mats.losa); // la avenida central
+  flat(shelf, 0, mats.losa);
+  flat(mesa, 0.05, mats.columna);
+  flat([[-31, -2.4], [-81, -2.4], [-81, 2.4], [-31, 2.4]], 0.09, mats.losa); // la avenida central
+  // de cada puente sale una calle hasta la avenida
+  const roads = GATES.map(({ x, z }) => {
+    const [ex, ez, d] = nearestEdge(x, z), k = 2.2 / d, s = Math.sign(z);
+    const a = [ex + (ex - x) * k, ez + (ez - z) * k], b = [Math.min(-44, Math.max(-78.5, a[0] + (a[0] < -76 ? 2 : 0))), s * 2.4];
+    const nx = -(b[1] - a[1]), nz = b[0] - a[0], q = 0.75 / Math.hypot(nx, nz);
+    flat([[a[0] - nx * q, a[1] - nz * q], [a[0] + nx * q, a[1] + nz * q], [b[0] + (nx > 0 ? 0.75 : -0.75), b[1]], [b[0] - (nx > 0 ? 0.75 : -0.75), b[1]]], 0.09, mats.losa);
+    return [a, b];
+  });
 
   /* las diez Puertas Juramentadas */
   const active = new Set(links.map((l) => l.i));
@@ -526,7 +684,7 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
     // el puente que la une con la meseta
     const [ex, ez, d] = nearestEdge(x, z), dir = Math.atan2(ez - z, ex - x), L = d - GATE_R + 3, m = GATE_R - 0.4 + L / 2;
     cliff.use(piece((p) => {
-      p.along('claro', [[-1.3, 1.1], [1.3, 1.1], [1.3, 0.05], [-1.3, 0.05]], -L / 2, L / 2);
+      p.along('claro', [[-1.3, 1.12], [1.3, 1.12], [1.3, 0.05], [-1.3, 0.05]], -L / 2 + 0.05, L / 2 - 0.05);
       for (const s of [-1, 1]) p.box('piedra', L, 1.5, 0.3, 0, 0.1, s * 1.35);
     }), x + Math.cos(dir) * m, 0, z + Math.sin(dir) * m, -dir);
   });
@@ -540,30 +698,16 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
     p.box('bronce', 0.16, 2.2, 0.16);
     p.lathe('gema', [[0.02, 2.1], [0.34, 2.6], [0.02, 3.2]], 0, 0, 0, 6);
   }).instances(mats, lamps));
-  if (lived) {
-    const cols = ['#d8c8a4', '#4f6f9a', '#c5b48e', '#a94f3c', '#cdbd98'].map((s) => new THREE.Color(s));
-    const tents = Array.from({ length: 90 }, () => ({
-      x: -44 - r() * 30, y: 0.05, z: (r() < 0.5 ? -1 : 1) * (4.6 + r() * 7.6), ry: Math.floor(r() * 4) * (Math.PI / 2) + r() * 0.2, s: 0.8 + r() * 0.5, tint: cols[Math.floor(r() * cols.length)],
-    }));
-    root.add(piece((p) => p.along('toldo', [[0.75, 0], [0, 1.1], [-0.75, 0]], -0.8, 0.8)).instances(mats, tents));
-  }
+  const walkers = peopled(THREE, { Pieza, mats, root, r, roads, lived, look });
 
   /* el mar de nubes, abajo y a lo lejos */
-  const tint = look.void ? [150, 130, 175] : look.storm ? [118, 98, 128] : [246, 248, 251];
-  const base = look.void ? [111, 95, 134] : look.storm ? [74, 60, 82] : [221, 228, 236];
-  const cloudMat = (o) => new THREE.MeshBasicMaterial(o);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(2300, 48).rotateX(-Math.PI / 2), cloudMat({ color: `rgb(${base})` }));
-  floor.position.y = -52;
-  root.add(floor);
-  const clouds = [
-    [-44, 900, cloudMat({ map: cloudTexture(THREE, 'ur-nubes-a', tint, base) })],
-    [-31, 420, cloudMat({ map: cloudTexture(THREE, 'ur-nubes-b', tint), transparent: true, opacity: 0.75, depthWrite: false })],
-  ].map(([y, size, mat]) => {
-    const mesh = new THREE.Mesh(new THREE.CircleGeometry(size / 2, 64).rotateX(-Math.PI / 2), mat);
-    mesh.position.y = y;
-    root.add(mesh);
-    return mesh;
-  });
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(2300, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: mist }));
+  floor.position.y = -58;
+  const sea = cloudSea(THREE, tint, base);
+  sea.position.y = -42;
+  const wisps = new THREE.Mesh(new THREE.CircleGeometry(230, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: wispTexture(THREE, 'ur-nubes-b', tint), transparent: true, opacity: 0.6, depthWrite: false }));
+  wisps.position.y = -29;
+  root.add(floor, sea, wisps);
 
   let voidLight = null;
   if (look.void) {
@@ -619,13 +763,25 @@ export function build(THREE, { look: lookName = 'abandoned', links = [] } = {}) 
     toneMapping: THREE.NeutralToneMapping,
     stillShadows: true,
     labels,
+    /** Aire libre alrededor de la cámara: con eso se dibuja sin que las superficies cercanas entre sí titilen de lejos. */
+    clearance({ x, y, z }) {
+      const d = Math.hypot(x, z);
+      let free = Math.min(Math.hypot(Math.max(0, d - 46), Math.max(0, y - 22)), Math.hypot(Math.max(0, d - 21), Math.max(0, y - 90)), Math.hypot(Math.max(0, Math.hypot(x + 60, z) - 42), Math.max(0, y - 6)), 24);
+      for (; free > 1.5; free *= 0.6) {
+        let top = heightAt(relief, x, z);
+        for (let k = 0; k < 8; k++) for (const q of [0.5, 1]) top = Math.max(top, heightAt(relief, x + Math.cos(k * 0.785) * free * q, z + Math.sin(k * 0.785) * free * q));
+        if (top < y - free * 0.6) break;
+      }
+      return free * 0.6;
+    },
     update(dt) {
       t += dt;
-      clouds[0].rotation.y += dt * 0.004;
-      clouds[1].rotation.y -= dt * 0.006;
+      walkers(t);
+      sea.rotation.y += dt * 0.003;
+      wisps.rotation.y -= dt * 0.006;
       halos.forEach((h, i) => (h.material.opacity = 0.26 + Math.sin(t * 1.6 + i) * 0.1));
       beams.forEach(([b, power], i) => (b.material.uniforms.power.value = power * (1 + Math.sin(t * 0.7 + i * 2) * 0.12)));
-      if (powered) mats.cristal.emissiveIntensity = 0.55 + Math.sin(t * 0.9) * 0.12;
+      if (powered) mats.cristal.emissiveIntensity = (look.windows < 0.3 && !look.void ? 0.2 : 0.55) + Math.sin(t * 0.9) * 0.06;
       if (voidLight) voidLight.intensity = 600 + Math.sin(t * 1.3) * 180;
     },
   };
