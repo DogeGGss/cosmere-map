@@ -308,9 +308,13 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   la altura de los puentes, para que los autos suban y los barcos pasen debajo.
 - `js/content/scadrial/3d/aire.js` es el aire de Scadrial: el sol, la bruma baja
   y la ceniza acumulada (`atmosphere().dress(material)`), la ceniza que cae
-  (`ashfall`), el humo y las lomas. Sin decirle nada, usa el cielo rojo del
-  Imperio Final; con `look` recibe otro (en `elendel.js`, el atardecer y la
+  (`ashfall`), el humo y las lomas. Sin decirle nada, usa el cielo del Imperio
+  Final (`LOOK`); con `look` recibe otro (en `elendel.js`, el atardecer y la
   noche). La ceniza y el humo se calculan en la placa de video.
+- El Imperio Final es oscuro a propósito: la ceniza tapa el sol, que es un disco
+  rojo detrás de las nubes; la ceniza es negra, las plantas son pardas (nada
+  verde) y la luz viene de las ventanas y los faroles. `dress(…, { soft: true })`
+  lee la textura más borrosa de lejos y deja muchas casas a oscuras.
 - En modelos grandes conviene que los nombres no se comprueben contra los
   edificios, sino contra bloques invisibles (`shade` en `gotico.js`).
 - Cada época puede pasar otras opciones (`look`): Urithiru abandonada,

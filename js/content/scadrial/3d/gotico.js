@@ -124,7 +124,7 @@ function wall(THREE, seed, { base, kind, lit = 0.45 }) {
     for (const [x, y, on] of wins) {
       g.fillStyle = kind === 'piedra' ? '#1a1314' : '#241713';
       g.fillRect(x - 3, y - 3, 30, kind === 'piedra' ? 40 : 32);
-      g.fillStyle = on ? '#ffb552' : '#2c2628';
+      g.fillStyle = on ? '#5a3f2a' : '#231e21';
       pane(g, x, y);
       g.fillStyle = '#1c1212';
       bars(g, x, y);
@@ -147,10 +147,10 @@ function wall(THREE, seed, { base, kind, lit = 0.45 }) {
 function ripples(THREE) {
   const r = rng('go-agua');
   return scaled(canvasTexture(THREE, 256, 128, (g, w, h) => {
-    g.fillStyle = '#7e3a30';
+    g.fillStyle = '#2c1a1d';
     g.fillRect(0, 0, w, h);
     for (let i = 0; i < 520; i++) {
-      g.fillStyle = ['#e8804a', '#ffab66', '#5a2a2a', '#c05a3c'][Math.floor(r() * 4)];
+      g.fillStyle = ['#4b2422', '#7d3728', '#1a1215', '#38201f'][Math.floor(r() * 4)];
       g.globalAlpha = 0.25 + r() * 0.5;
       const x = r() * w, y = r() * h, l = 8 + r() * 44;
       for (const o of [0, -w]) g.fillRect(x + o, y, l, 1 + r() * 2);
@@ -162,7 +162,7 @@ function ripples(THREE) {
 
 export function gothic(THREE, air) {
   const { Pieza, V, place } = toolkit(THREE);
-  const dress = (mat, ash) => air.dress(mat, { ash });
+  const dress = (mat, ash) => air.dress(mat, { ash, soft: true });
   const lam = (o) => new THREE.MeshLambertMaterial(o);
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const glow = (map, k = 1.25) => std({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: k, roughness: 0.35 });
@@ -175,8 +175,8 @@ export function gothic(THREE, air) {
     pizarra: dress(lam({ map: stone('#5d5c6e', 'go-pizarra', 5, { rows: 7, cols: 5, slate: true }), side: THREE.DoubleSide }), 0.85),
     teja: dress(lam({ map: stone('#6f5f5a', 'go-teja', 5, { rows: 6, cols: 6, slate: true }), side: THREE.DoubleSide }), 0.8),
     ladrillo: dress(lam({ map: stone('#96503f', 'go-ladrillo', 4, { rows: 8, cols: 4, vary: 0.2 }) }), 0.55),
-    casa: dress(lam(wall(THREE, 'go-casa', { base: '#a58d7c', kind: 'pobre', lit: 0.4 })), 0.5),
-    casona: dress(lam(wall(THREE, 'go-casona', { base: '#918789', kind: 'piedra', lit: 0.5 })), 0.5),
+    casa: dress(lam(wall(THREE, 'go-casa', { base: '#a58d7c', kind: 'pobre', lit: 0.27 })), 0.5),
+    casona: dress(lam(wall(THREE, 'go-casona', { base: '#918789', kind: 'piedra', lit: 0.34 })), 0.5),
     madera: dress(lam({ color: '#59402f' }), 0.5),
     hierro: dress(lam({ color: '#2c2628' }), 0.35),
     tela: dress(lam({ color: '#a02430', side: THREE.DoubleSide }), 0.25),
@@ -284,7 +284,7 @@ export function gothic(THREE, air) {
   function tower(p, x, z, w, h, cap, { mat = 'piedra', roof = 'pizarra', y = 0, lights = 1, corners = true, battlement = false } = {}) {
     p.loft(mat, oct(w * 1.12, w * 1.12), y, oct(w, w), y + h * 0.16, x, z, { cap: false });
     p.prism(mat, oct(w, w), y + h * 0.16, h * 0.84, x, z);
-    for (const k of [0.45, 0.94]) p.box('claro', w * 1.12, h * 0.025 + 0.3, w * 1.12, x, y + h * k, z);
+    for (const k of [0.45, 0.94]) p.box('claro', w * 1.12 + 0.3, h * 0.025 + 0.3, w * 1.12 + 0.3, x, y + h * k, z);
     if (battlement) crenels(p, mat, w * 1.12, w * 1.12, y + h, w / 3.4, w * 0.16, w * 0.14, x, z);
     needle(p, roof, x, y + h, z, w * (battlement ? 0.4 : 0.52), cap, 2);
     if (corners) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) pinnacle(p, x + a * w * 0.48, y + h * 0.9, z + b * w * 0.48, w * 0.16, h * 0.1 + cap * 0.38, mat, roof);
@@ -360,8 +360,8 @@ export function gothic(THREE, air) {
     p.loft('piedra', oct(37, 37), 0, oct(33, 33), 3);
     [[27, 25, 3, 11], [19, 17.4, 14, 9], [11.5, 10.5, 23, 8]].forEach(([a, b, y, h], i) => {
       p.loft('piedra', oct(a, a), y, oct(b, b), y + h);
-      p.box('claro', b + 0.9, 0.7, b + 0.9, 0, y + h - 0.7);
-      crenels(p, 'piedra', b + 0.9, b + 0.9, y + h, 2.2, 1.3);
+      p.box('claro', b + 0.9, 0.9, b + 0.9, 0, y + h - 0.7);
+      crenels(p, 'piedra', b + 0.6, b + 0.6, y + h, 2.2, 1.3);
       for (let f = 0; f < 4; f++) {
         const ry = (f * Math.PI) / 2, off = (a + b) / 4 + 0.35, n = 5 - i * 2;
         for (let j = 0; j < n; j++) {
@@ -506,16 +506,57 @@ export function gothic(THREE, air) {
 
   /* ---------- la muralla ---------- */
 
-  /** 10: un tramo de largo 1 (se estira en x). El adarve mira a los dos lados. */
-  function wallRun(len) {
-    const p = new Pieza();
-    p.loft('muralla', oct(len, 9), 0, oct(len, 6.4), 20);
-    p.box('claro', len, 0.9, 7.6, 0, 19.2);
-    const n = Math.round(len / 4.2);
-    for (let i = 0; i < n; i++) for (const k of [-1, 1]) p.box('muralla', 2.3, 2.4, 1.2, ((i + 0.5) / n - 0.5) * len, 20, k * 3.2);
-    for (let i = 0; i < Math.floor(len / 14); i++) {
-      const x = ((i + 0.5) / Math.floor(len / 14) - 0.5) * len;
-      for (const k of [-1, 1]) p.loft('muralla', oct(2.8, 5), 0, oct(2.2, 1), 17, x, k * 4.4);
+  /**
+   * 10: la muralla a lo largo de una línea de puntos [x, z]. Es de una sola
+   * pieza: en cada quiebre los dos tramos comparten el borde, así no se enciman.
+   * El adarve mira a los dos lados.
+   */
+  function wallLine(pts) {
+    const p = new Pieza(), last = pts.length - 1;
+    const dir = (i) => {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], l = Math.hypot(bx - ax, bz - az);
+      return [(bx - ax) / l, (bz - az) / l];
+    };
+    // hacia dónde se corre cada punto para quedar a una unidad de los dos tramos que junta
+    const side = pts.map((_, i) => {
+      const [ax, az] = dir(Math.max(0, i - 1)), [bx, bz] = dir(Math.min(last - 1, i)), k = 1 + ax * bx + az * bz;
+      return [-(az + bz) / k, (ax + bx) / k];
+    });
+    const at = (i, [o, y]) => [pts[i][0] + side[i][0] * o, y, pts[i][1] + side[i][1] * o];
+    const mesh = (mat, pos) => p.add(mat, new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)));
+    // un perfil [lado, alto] llevado a lo largo de la línea; subiendo por el lado positivo, mira hacia afuera
+    const run = (mat, prof) => {
+      const pos = [];
+      for (let i = 0; i < last; i++) for (let j = 1; j < prof.length; j++) {
+        const a = at(i, prof[j - 1]), b = at(i + 1, prof[j - 1]), c = at(i + 1, prof[j]), d = at(i, prof[j]);
+        pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+      }
+      mesh(mat, pos);
+    };
+    const body = [[4.5, 0], [3.2, 19.4]], lip = [[3.1, 19.2], [3.8, 19.2], [3.8, 20.1], [0, 20.1]];
+    for (const [mat, prof] of [['muralla', body], ['claro', lip]]) {
+      run(mat, prof);
+      run(mat, prof.map(([o, y]) => [-o, y]).reverse());
+    }
+    // las puntas, contra las torres de las puertas
+    for (const [i, flip] of [[0, false], [last, true]]) {
+      const [a, b, c, d] = [body[0], body[1], [-body[1][0], body[1][1]], [-body[0][0], 0]].map((q) => at(i, q));
+      mesh('muralla', (flip ? [a, c, b, a, d, c] : [a, b, c, a, c, d]).flat());
+    }
+    for (let i = 0; i < last; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az), [ux, uz] = dir(i), ry = -Math.atan2(uz, ux);
+      const spot = (u, o) => [ax + ux * u - uz * o, az + uz * u + ux * o];
+      const n = Math.max(1, Math.round(len / 6.4)), m = Math.max(1, Math.round(len / 22));
+      for (const k of [-1, 1]) {
+        for (let j = 0; j < n; j++) {
+          const [x, z] = spot(((j + 0.5) / n) * len, k * 3.05);
+          p.box('muralla', 3.5, 2.6, 1.2, x, 20, z, ry);
+        }
+        for (let j = 0; j < m; j++) {
+          const [x, z] = spot(((j + 0.5) / m) * len, k * 4.4);
+          p.use(new Pieza().loft('muralla', oct(2.8, 5), 0, oct(2.2, 1), 17), x, 0, z, ry);
+        }
+      }
     }
     return p;
   }
@@ -550,7 +591,7 @@ export function gothic(THREE, air) {
     s.lineTo(9, 26);
     s.lineTo(-9, 26);
     p.add('muralla', new THREE.ExtrudeGeometry(s, { depth: 11, bevelEnabled: false, curveSegments: 5 }).translate(0, 0, -5.5));
-    p.box('claro', 18, 1, 12.4, 0, 25);
+    p.box('claro', 17.8, 1.2, 12.4, 0, 25);
     crenels(p, 'muralla', 18, 12, 26, 3.4, 2.2, 1.2);
     for (let i = -4; i <= 4; i++) p.box('hierro', 0.35, 9.5, 0.35, i * 1.15, 7 - Math.abs(i) * 0.3, 2);
     for (let i = 0; i < 4; i++) p.box('hierro', 9.4, 0.35, 0.35, 0, 7.5 + i * 2, 2);
@@ -730,11 +771,14 @@ export function gothic(THREE, air) {
     p.add('roca', new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)));
 
     // la escalinata y el portal
-    for (let i = 0; i < 10; i++) p.box(i % 2 ? 'aguja' : 'negro', 0.95, (i + 1) * (top / 10), 6, ENTRY.x - 4.2 + i * 0.95, 0, ENTRY.z);
+    for (let i = 0; i < 10; i++) p.box(i % 2 ? 'aguja' : 'negro', 0.95, (i + 1) * (top / 10) + 0.08, 6, ENTRY.x - 4.2 + i * 0.95, 0, ENTRY.z);
     const gx = ENTRY.x + 7;
     p.box('negro', 3.4, 7, 7, gx, top);
     gable(p, 3.6, 7, top + 7, 4.4, { roof: 'aguja', wallMat: 'negro', x: gx, t: 0.2, over: 0.3 });
     ogive(p, gx - 1.7, top, 0, -Math.PI / 2, 2.6, 5.6, { fill: 'luz', frame: 'aguja', border: 0.35, depth: 0.3 });
+    // la reja del portal, negra contra la luz de adentro
+    for (const z of [-0.88, -0.44, 0, 0.44, 0.88]) p.box('hierro', 0.09, 5.3 - Math.abs(z) * 1.9, 0.1, gx - 2.14, top, z);
+    for (const y of [1.3, 2.6, 3.9]) p.box('hierro', 0.07, 0.1, 2.4, gx - 2.14, top + y, 0);
     for (const k of [-1, 1]) for (const [dx, h] of [[-1.7, 15], [1.6, 20]]) spike(gx + dx, top, k * 3.7, 0.65, h, 0.55);
 
     /** Torre de piedra negra con su aguja. */
@@ -788,8 +832,12 @@ export function gothic(THREE, air) {
         p.prism('aguja', plan(k1 * 1.2), y + dh, w * 0.12, x, z);
         // ventanas encendidas y pináculos en cada saliente
         for (let f = 0; f < 4; f++) {
-          const a = (f * Math.PI) / 2, off = w * ((k0 + k1) / 2) * (sides === 4 ? 1 : 0.98) + 0.07;
-          if (r() < 0.75) slit(p, x + Math.sin(a) * off, y + dh * (0.3 + r() * 0.35), z + Math.cos(a) * off, a, w * 0.34, Math.min(dh * 0.24, w * 1.7), r() < 0.7 ? 'luz' : 'tela');
+          const a = (f * Math.PI) / 2;
+          if (r() < 0.75) {
+            // la pared se angosta hacia arriba: la ventana se apoya donde empieza. En las de ocho lados, en una cara y no en una arista
+            const up = 0.3 + r() * 0.35, b = sides === 4 ? a : a + Math.PI / 8, off = w * (k0 + (k1 - k0) * up) + 0.06;
+            slit(p, x + Math.sin(b) * off, y + dh * up, z + Math.cos(b) * off, b, w * 0.34, Math.min(dh * 0.24, w * 1.7), r() < 0.7 ? 'luz' : 'tela');
+          }
           const c = a + Math.PI / 4, q = w * k1 * (sides === 4 ? 1.36 : 1.04);
           if (w > 1) needle(p, 'aguja', x + Math.sin(c) * q, y + dh * 0.86, z + Math.cos(c) * q, w * 0.15, dh * 0.2 + w * 2.6, 1);
         }
@@ -835,6 +883,6 @@ export function gothic(THREE, air) {
   return {
     Pieza, V, place, mats, homes, STACKS, shade, palaceShades,
     keepNave, keepTiers, keepSpire, religious, office, domed, inquisition,
-    wallRun, wallTower, gate, foundry, warehouse, bridge, fountain, lamp, palace,
+    wallLine, wallTower, gate, foundry, warehouse, bridge, fountain, lamp, palace,
   };
 }

@@ -4,7 +4,7 @@
  * gotico.js y el sol, la bruma y la ceniza en aire.js.
  */
 import { rng } from '../../../art/random.js';
-import { earth, scaled } from '../../../art/piezas3d.js';
+import { earth, scaled, quilt } from '../../../art/piezas3d.js';
 import { HILL, THRONE, SANCTUM, ENTRY } from '../kredik-layout.js';
 import { gothic } from './gotico.js';
 import { LOOK, atmosphere, skyAndSun, ashHills, ashfall, smoke } from './aire.js';
@@ -15,11 +15,11 @@ export function build(THREE) {
   const root = new THREE.Group();
   const air = atmosphere(THREE, { unit: 4.5, height: 1.2, density: 0.66 });
   const G = gothic(THREE, air), { mats } = G;
-  skyAndSun(THREE, root, { dir: [0.5, -0.86], light: [0.97, -0.25], span: 74 });
+  skyAndSun(THREE, root, { dir: [0.5, -0.86], light: [0.97, -0.25], span: 74, air });
 
-  const plain = new THREE.PlaneGeometry(4800, 4800).rotateX(-Math.PI / 2);
-  plain.attributes.uv.array.forEach((v, i, a) => (a[i] = v * 4800));
-  const ground = new THREE.Mesh(plain, air.dress(new THREE.MeshLambertMaterial({ map: scaled(earth(THREE, 'ks-barro', '#4c4246', '#7d6e6c'), 30) }), { ash: 0.25 }));
+  // en triángulos chicos: en uno enorme, lo pintado salta
+  const plain = quilt(THREE, new THREE.PlaneGeometry(4800, 4800).rotateX(-Math.PI / 2), (x, z) => Math.max(20, Math.hypot(x, z) * 0.35));
+  const ground = new THREE.Mesh(plain, air.dress(new THREE.MeshLambertMaterial({ color: '#9a9094', map: scaled(earth(THREE, 'ks-barro', '#4c4246', '#7d6e6c'), 30) }), { ash: 0.25 }));
   ground.receiveShadow = true;
   root.add(ground, G.palace().group(mats, { occludes: false }));
   G.palaceShades(root);
@@ -33,7 +33,8 @@ export function build(THREE) {
   const smokes = [];
   for (let row = -22; row <= 26; row++) for (const side of [0, 1]) for (let i = -48; i <= 48; i++) {
     if ((i + 480 + row * 2) % 8 === 0) continue;
-    const u = i * 4.05, v = row * 10.4 + side * 3.7, turn = 0.16;
+    // una sí y una no, un poco más adelante: los frentes de dos vecinas nunca quedan en el mismo plano
+    const u = i * 4.05, v = row * 10.4 + side * 3.7 + (i % 2 ? 0.17 : -0.17), turn = 0.16;
     const x = u * Math.cos(turn) + v * Math.sin(turn), z = -u * Math.sin(turn) + v * Math.cos(turn);
     const hill = Math.hypot(x / (HILL.rx * 1.13 + 3), z / (HILL.rz * 1.13 + 3));
     if (hill < 1 || Math.hypot(x, z - 22) > 158 || (Math.abs(z) < 5 && x < 0)) continue;
@@ -64,13 +65,18 @@ export function build(THREE) {
     root,
     target: new THREE.Vector3(-1, 34, 0),
     radius: 56,
-    view: [-0.62, 0.27, 1],
+    view: [-0.62, 0.19, 1],
     maxPolar: 1.5,
     stillShadows: true,
-    toneMapping: THREE.NeutralToneMapping,
+    toneMapping: THREE.LinearToneMapping,
     exposure: LOOK.exposure,
     fog: new THREE.Fog(LOOK.fog, 130, 620),
     labels,
+    /** Cuánto lugar libre hay alrededor de la cámara: cuanto más, mejor distingue lo que está casi en el mismo plano. */
+    clearance({ x, y, z }) {
+      const d = Math.hypot(x, z);
+      return 0.9 * Math.min(Math.max(0, y), Math.hypot(Math.max(0, d - 35), Math.max(0, y - 80)), Math.hypot(Math.max(0, d - 162), Math.max(0, y - 21)));
+    },
     update(dt) {
       t += dt;
       air.time.value = t;

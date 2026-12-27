@@ -12,7 +12,7 @@
 import { LITE, canvasTexture } from '../../../views/scene3d.js';
 import { rng } from '../../../art/random.js';
 import { roughen } from '../../../art/svg.js';
-import { earth, flagstones, scaled, fuse } from '../../../art/piezas3d.js';
+import { earth, flagstones, scaled, fuse, quilt } from '../../../art/piezas3d.js';
 import { L, ls, WALL, RIVER, KREDIK, FOUNTAIN, GATES, AVENUES, inside, nearRiver } from '../luthadel.js';
 import { HILL } from '../kredik-layout.js';
 import { gothic } from './gotico.js';
@@ -108,7 +108,7 @@ export function build(THREE) {
   const root = new THREE.Group();
   const air = atmosphere(THREE, { unit: 1, height: 1.35, density: 0.62 });
   const G = gothic(THREE, air), { mats } = G;
-  skyAndSun(THREE, root, { dir: [0.62, -0.78], light: [0.97, -0.12], span: 52, target: [0, 0, -1] });
+  skyAndSun(THREE, root, { dir: [0.62, -0.78], light: [0.97, -0.12], span: 52, target: [0, 0, -1], air });
 
   const lam = (o, ash) => air.dress(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...o }), { ash });
   const lay = (geo, mat) => {
@@ -120,9 +120,9 @@ export function build(THREE) {
 
   /* ---------- el suelo, el río y las calles ---------- */
 
-  const plain = new THREE.PlaneGeometry(4800, 4800).rotateX(-Math.PI / 2);
-  plain.attributes.uv.array.forEach((v, i, a) => (a[i] = v * 4800));
-  lay(plain, lam({ map: scaled(earth(THREE, 'lu-llano', '#5d5050', '#94857e'), 26) }, 0.35)).position.y = -0.05;
+  // en triángulos chicos: en uno enorme, lo pintado salta
+  const plain = quilt(THREE, new THREE.PlaneGeometry(4800, 4800).rotateX(-Math.PI / 2), (x, z) => Math.max(12, Math.hypot(x, z) * 0.35));
+  lay(plain, lam({ color: '#857b7f', map: scaled(earth(THREE, 'lu-llano', '#5d5050', '#94857e'), 26) }, 0.35)).position.y = -0.07;
   // lomas de ceniza alrededor, que dejan pasar el río
   ashHills(THREE, root, air, { valley: (x, z) => Math.abs(x - 6 - z * 0.33) - 5 });
 
@@ -136,7 +136,7 @@ export function build(THREE) {
     if (farms.some(([p, q]) => Math.hypot(p - x, q - z) < 5.4)) continue;
     farms.push([x, z]);
     const n = 4 + Math.floor(rf() * 4), w = 0.45 + rf() * 0.3, len = 2.6 + rf() * 2.2;
-    for (let k = 0; k < n; k++) strips.push({ x: x + Math.cos(turn) * (k - n / 2) * w, y: 0, z: z - Math.sin(turn) * (k - n / 2) * w, ry: turn, s: [w * 0.9, 1, len], tint: new THREE.Color(['#6a4e48', '#8c7468', '#574246', '#a38a7a', '#75605a'][Math.floor(rf() * 5)]) });
+    for (let k = 0; k < n; k++) strips.push({ x: x + Math.cos(turn) * (k - n / 2) * w, y: (farms.length % 4) * 0.008, z: z - Math.sin(turn) * (k - n / 2) * w, ry: turn, s: [w * 0.9, 1, len], tint: new THREE.Color(['#4a3631', '#5c4a41', '#3a2c2f', '#675448', '#4b3d3a'][Math.floor(rf() * 5)]) });
   }
   const strip = new G.Pieza().add('campo', new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
   mats.campo = lam({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 0.3);
@@ -147,7 +147,7 @@ export function build(THREE) {
 
   const wallPts = roughen(WALL, { seed: 'luth-muro-3d', depth: 1, amount: 0.04, closed: true }).map(P);
   const inner = new THREE.ShapeGeometry(new THREE.Shape(wallPts.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2);
-  lay(inner, lam({ map: scaled(earth(THREE, 'lu-barro', '#4c4246', '#7d6e6c'), 7) }, 0.2));
+  lay(quilt(THREE, inner, () => 6), lam({ map: scaled(earth(THREE, 'lu-barro', '#4c4246', '#7d6e6c'), 7) }, 0.2));
 
   const riverPts = roughen(RIVER, { seed: 'channerel-3d', depth: 3, amount: 0.04, closed: false }).map(P);
   lay(ribbon(THREE, riverPts, 2.4, 0.03), mats.agua);
@@ -157,7 +157,24 @@ export function build(THREE) {
 
   const avenues = [...AVENUES.map((a) => ls(a)), ls([[470, 220], [530, 243], [600, 243], [660, 250]])].map((a) => a.map(P));
   const cobble = lam({ map: scaled(flagstones(THREE, '#756a69', 'lu-adoquin', 9), 1.5) }, 0.15);
-  for (const a of avenues) lay(ribbon(THREE, a, 0.95, 0.045), cobble);
+  // Donde dos calles se cruzan dibujan lo mismo: las lajas van según su lugar en
+  // el mundo. En el río se cortan: de una orilla a la otra se pasa por el puente.
+  for (const a of avenues) {
+    const banks = [[]];
+    for (let i = 0; i < a.length - 1; i++) {
+      const [ax, az] = a[i], [bx, bz] = a[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
+      for (let k = 0; k < n + (i === a.length - 2 ? 1 : 0); k++) {
+        const c = [ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n];
+        if (distToLine(...c, riverPts) > 1.45) banks.at(-1).push(c);
+        else if (banks.at(-1).length) banks.push([]);
+      }
+    }
+    for (const line of banks) if (line.length > 1) {
+      const geo = ribbon(THREE, line, 0.95, 0.05), { position: p, uv } = geo.attributes;
+      for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i), p.getZ(i));
+      lay(geo, cobble);
+    }
+  }
 
   /* ---------- lo que ocupa lugar ---------- */
 
@@ -171,22 +188,23 @@ export function build(THREE) {
   };
   const put = (piece, list) => root.add(piece.instances(mats, list));
   const fixed = new G.Pieza(); // los edificios sueltos, todos juntos: una malla por material
-  const solid = (piece, x, z, s, ry) => fixed.absorb(piece, x, 0, z, ry, s);
+  const solid = (piece, x, z, s, ry, y = 0) => fixed.absorb(piece, x, y, z, ry, s);
 
-  const names = [];
+  const names = [], tall = [[...PALACE, HILL.rx * KS * 1.13, 85 * KS]]; // [x, z, radio, alto]
   for (const [kind, px, py, s, ry, name, h] of LANDMARKS) {
     const [x, z] = at(px, py), size = { keepNave: 27, keepTiers: 24, keepSpire: 19, religious: 20, inquisition: 14, office: 21, domed: 17 }[kind];
     solid(G[kind](), x, z, s * C, ry);
     taken.push([x, z, size * s * C]);
     const w = size * s * C;
+    tall.push([x, z, w * 1.1, { keepNave: 50, keepTiers: 60, keepSpire: 82, religious: 54, inquisition: 72, office: 40, domed: 48 }[kind] * s * C]);
     G.shade(root, x, 0, z, w, kind.startsWith('keep') ? w * 1.5 : w, w);
     if (name) names.push({ at: [x, h * s * C + 0.8, z], text: name, kind: 'small' });
   }
 
   // la Plaza de la Fuente
   const [fx, fz] = P(FOUNTAIN);
-  lay(new THREE.CircleGeometry(2.1, 40).rotateX(-Math.PI / 2).translate(fx, 0.06, fz), air.dress(new THREE.MeshLambertMaterial({ map: scaled(flagstones(THREE, '#84787a', 'lu-plaza', 8), 0.3) }), { ash: 0.15 }));
-  solid(G.fountain(), fx, fz, C, 0.3);
+  lay(new THREE.CircleGeometry(2.1, 40).rotateX(-Math.PI / 2).translate(fx, 0.075, fz), air.dress(new THREE.MeshLambertMaterial({ map: scaled(flagstones(THREE, '#84787a', 'lu-plaza', 8), 0.3) }), { ash: 0.15 }));
+  solid(G.fountain(), fx, fz, C, 0.3, 0.05);
   taken.push([fx, fz, 2.1]);
 
   // las fundiciones, con humo en cada chimenea
@@ -236,21 +254,24 @@ export function build(THREE) {
   });
   put(G.gate(), gates);
   for (const g of gates) taken.push([g.x, g.z, 2.2]);
-  const RUN = 30;
-  const runs = [];
+  // la vuelta entera, cortada en cada puerta para que el arco quede abierto
+  const runs = [[]];
   wallPts.forEach((_, i) => {
     const [[ax, az], [bx, bz]] = seg(i), len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
-    const add = (from, to) => to - from > 0.05 && runs.push({ x: ax + (ux * (from + to)) / 2, z: az + (uz * (from + to)) / 2, ry: -Math.atan2(uz, ux), s: [(to - from) / RUN, C, C] });
-    // el muro se corta en cada puerta, para que el arco quede abierto
-    let from = -0.1;
+    const on = (u) => [ax + ux * u, az + uz * u];
     const holes = gates.map((g) => [(g.x - ax) * ux + (g.z - az) * uz, Math.abs((g.x - ax) * uz - (g.z - az) * ux)]).filter(([u, off]) => off < 0.8 && u > -1 && u < len + 1).sort((p, q) => p[0] - q[0]);
+    if (!holes.some(([u]) => u < 1)) runs.at(-1).push([ax, az]);
     for (const [u] of holes) {
-      add(from, u - 1);
-      from = u + 1;
+      if (u - 1 > 0) runs.at(-1).push(on(u - 1));
+      runs.push([]);
+      if (u + 1 < len) runs.at(-1).push(on(u + 1));
     }
-    add(from, len + 0.1);
   });
-  put(G.wallRun(RUN), runs);
+  runs[0].unshift(...runs.pop()); // la vuelta se cierra
+  for (const run of runs) {
+    const line = run.filter(([x, z], i) => !i || Math.hypot(x - run[i - 1][0], z - run[i - 1][1]) > 0.05);
+    if (line.length > 1) solid(G.wallLine(line.map(([x, z]) => [x / C, z / C])), 0, 0, C, 0);
+  }
   put(G.wallTower(), wallPts.filter(([x, z], i) => i % 2 === 0 && gates.every((g) => Math.hypot(g.x - x, g.z - z) > 2.6)).map(([x, z], i) => ({ x, z, s: C, ry: i })));
 
   /* ---------- las casas: manzanas de dos hileras, giradas según el barrio ---------- */
@@ -269,7 +290,7 @@ export function build(THREE) {
     const stepU = 0.9 * size, back = 0.82 * size, period = back * 2 + (q.kind === 'skaa' ? 0.5 : 0.72);
     for (let row = -14; row <= 14; row++) for (const side of [0, 1]) for (let i = -30; i <= 30; i++) {
       if ((i + 300 + row) % 9 === 0) continue; // callejones
-      const u = i * stepU + (r() - 0.5) * 0.08, v = row * period + side * back + (r() - 0.5) * 0.06;
+      const u = i * stepU + (r() - 0.5) * 0.08, v = row * period + side * back + (r() - 0.5) * 0.03 + (i % 2 ? 0.035 : -0.035); // una sí y una no, más adelante: los frentes no quedan en el mismo plano
       const x = q.at[0] + u * cos + v * sin, z = q.at[1] - u * sin + v * cos;
       let near = null, best = Infinity;
       for (const o of QUARTERS) {
@@ -325,6 +346,10 @@ export function build(THREE) {
     new THREE.PointsMaterial({ map: halo, size: 1.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.75, fog: false }),
   );
   root.add(glow);
+  // y el charco de luz que dejan sobre las lajas
+  const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.5, 2.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.34, fog: false }), lamps.length);
+  lamps.forEach((l, i) => pool.setMatrixAt(i, new THREE.Matrix4().makeTranslation(l.x, 0.085, l.z)));
+  root.add(pool);
 
   /* ---------- Kredik Shaw y los montes de ceniza en el horizonte ---------- */
 
@@ -332,12 +357,15 @@ export function build(THREE) {
   G.palaceShades(root, PALACE[0], PALACE[1], KS);
 
   // se pierden en la bruma hacia el pie
-  const mount = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
-  const foot = new THREE.Color(LOOK.fog), peak = new THREE.Color('#9a4e44');
+  const mount = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false, toneMapped: false });
+  const peak = new THREE.Color('#1d1417'), fire = new THREE.Color('#d2481c');
   for (const [x, z, w, h] of [[-560, -1700, 420, 130], [330, -1850, 460, 165], [1700, 420, 460, 150], [-1700, 500, 520, 160]]) {
     const prof = [[w, 0], [w * 0.6, h * 0.2], [w * 0.32, h * 0.52], [w * 0.13, h * 0.93], [w * 0.09, h]].map(([a, b]) => new THREE.Vector2(a, b));
     const geo = new THREE.LatheGeometry(prof, 40), ys = geo.attributes.position;
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: ys.count }, (_, i) => foot.clone().lerp(peak, Math.min(1, (ys.getY(i) / h) * 1.3)).toArray()).flat(), 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: ys.count }, (_, i) => {
+      const k = ys.getY(i) / h;
+      return [...peak.clone().lerp(fire, k > 0.98 ? 0.7 : 0).toArray(), Math.min(0.92, Math.max(0, k - 0.12) * 1.5)];
+    }).flat(), 4));
     const m = new THREE.Mesh(geo, mount);
     m.position.set(x, -20, z);
     m.renderOrder = -0.5;
@@ -370,13 +398,18 @@ export function build(THREE) {
     root,
     target: new THREE.Vector3(8, 6.6, 1),
     radius: 20,
-    view: [-0.62, 0.27, 1],
+    view: [-0.62, 0.19, 1],
     maxPolar: 1.45,
     stillShadows: true,
-    toneMapping: THREE.NeutralToneMapping,
+    toneMapping: THREE.LinearToneMapping,
     exposure: LOOK.exposure,
     fog: new THREE.Fog(LOOK.fog, 95, 420),
     labels,
+    /** Cuánto lugar libre hay alrededor de la cámara: cuanto más, mejor distingue lo que está casi en el mismo plano. */
+    clearance({ x, y, z }) {
+      const town = Math.hypot(Math.max(0, Math.abs(x) - 52), Math.max(0, y - 6), Math.max(0, Math.abs(z) - 36));
+      return 0.9 * tall.reduce((free, [a, b, w, h]) => Math.min(free, Math.hypot(Math.max(0, Math.hypot(x - a, z - b) - w), Math.max(0, y - h))), Math.min(town, Math.max(0, y - 1.5)));
+    },
     update(dt) {
       t += dt;
       air.time.value = t;
