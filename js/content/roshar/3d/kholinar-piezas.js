@@ -10,8 +10,9 @@
  */
 import { toolkit, oct, ngon, kholinarMaterials, soften } from '../../../art/piezas3d.js';
 import { canvasTexture } from '../../../views/scene3d.js';
-import { rng, makeNoise3 } from '../../../art/random.js';
+import { rng } from '../../../art/random.js';
 import { roughen } from '../../../art/svg.js';
+import { khRocks, windblade, plateauWall } from './kholinar-roca.js';
 
 const TAU = Math.PI * 2;
 
@@ -23,7 +24,8 @@ export const PH = 6; // alto de la meseta sobre la ciudad
 export const DAIS = { x: 33, z: 0, r: 9.6 };
 const MAIN = { x: -6, z: 0 };
 
-export function createKit(THREE) {
+/** `unit`: cuánto mide en la escena una unidad del palacio; `mist`: color de la niebla. */
+export function createKit(THREE, { unit = 1, mist = '#cfd9e2' } = {}) {
   const { Pieza, V, place } = toolkit(THREE);
   /** Coordenadas de textura en medidas reales para una geometría suelta y plana. */
   const mapUv = (geo) => {
@@ -31,7 +33,7 @@ export function createKit(THREE) {
     for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i), -p.getZ(i));
     return geo;
   };
-  const mats = kholinarMaterials(THREE);
+  const mats = { ...kholinarMaterials(THREE), ...khRocks(THREE, unit, mist) };
   const piece = (fn) => {
     const p = new Pieza();
     fn(p);
@@ -306,50 +308,10 @@ export function createKit(THREE) {
 
   /* ---------- 11 · cuchillas de viento ---------- */
 
-  /**
-   * Una aleta de roca de largo `L`, alto `H` y grosor `T`: sube a lo largo de x en una
-   * rampa quebrada hasta una punta que se inclina hacia adelante, a favor del viento.
-   */
-  function blade(L, H, T, seed) {
-    const n = makeNoise3(seed), r = rng(seed);
-    const phase = r() * 10, bend = (r() - 0.5) * 0.16;
-    const U = 60, W = 16;
-    const TOP = 0.72; // dónde está la cumbre, de 0 (la cola) a 1
-    const height = (u) => {
-      if (u > TOP) return Math.max(0.015, Math.pow(1 - (u - TOP) / (1 - TOP), 1.9));
-      const k = u / TOP;
-      // la rampa sube a saltos, como roca partida
-      const step = Math.floor(k * 7 + n(k * 3, phase, 1)) / 7;
-      return Math.max(0.015, Math.pow(k, 1.35) * 0.72 + Math.pow(step, 1.5) * 0.28 + (n(u * 26, phase, 0) - 0.5) * 0.07 * Math.min(1, k * 4));
-    };
-    const point = (i, j, side) => {
-      const u = i / U, v = j / W, h = height(u) * v;
-      const lean = 0.3 * Math.pow(h, 1.5);
-      const along = Math.pow(Math.sin(Math.PI * Math.min(0.985, 0.03 + u * 0.95)), 0.5);
-      const chip = (n(u * 13 + h * 2, h * 8, phase) - 0.5) * 0.34 * (1 - v * 0.6) * along;
-      const thick = Math.pow(1 - Math.min(0.985, h * 0.95 + v * v * 0.12), 0.75) * along * (1 - Math.pow(v, 8)) + chip * (v < 1 ? 1 : 0);
-      return [(u - 0.5 + lean) * L, h * H, side * Math.max(0, thick) * (T / 2) + (Math.pow(u - 0.5, 2) * 4 - 0.4) * bend * L];
-    };
-    const pos = [], uv = [], idx = [];
-    for (const side of [1, -1]) {
-      const base = pos.length / 3;
-      for (let i = 0; i <= U; i++) for (let j = 0; j <= W; j++) {
-        const [x, y, z] = point(i, j, side);
-        pos.push(x, y, z);
-        uv.push(x / (L * 1.1) + phase, (y / H) * 0.85 - (x / L) * 0.55 + z / (L * 1.2) + phase);
-      }
-      for (let i = 0; i < U; i++) for (let j = 0; j < W; j++) {
-        const a = base + i * (W + 1) + j, b = a + W + 1;
-        if (side > 0) idx.push(a, b, a + 1, b, b + 1, a + 1);
-        else idx.push(a, a + 1, b, b, a + 1, b + 1);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    const p = new Pieza();
+  /** Una cuchilla de viento (kholinar-roca.js). `perches`: los lugares chatos de arriba, donde entra una casa. */
+  function blade(L, H, T, seed, shape) {
+    const geo = windblade(THREE, L, H, T, seed, shape), p = new Pieza();
+    p.perches = geo.userData.perches;
     p.add('vetas', geo, null, { own: true });
     return p;
   }
@@ -581,23 +543,16 @@ export function createKit(THREE) {
 
   /** La meseta: paredes de roca despareja, más anchas abajo, y la cima plana. */
   function plateau() {
-    const n = makeNoise3('pal-meseta');
     const pts = [];
     RIM.forEach(([x, z], i) => {
-      const [bx, bz] = RIM[(i + 1) % RIM.length], cuts = Math.max(1, Math.round(Math.hypot(bx - x, bz - z) / 1.4));
+      const [bx, bz] = RIM[(i + 1) % RIM.length], cuts = Math.max(1, Math.round(Math.hypot(bx - x, bz - z) / 0.9));
       for (let k = 0; k < cuts; k++) pts.push([x + ((bx - x) * k) / cuts, z + ((bz - z) * k) / cuts]);
     });
     // `oct` y `loft` recorren las plantas en este sentido
     const area = pts.reduce((a, [x, z], i) => a + x * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * z, 0);
     if (area < 0) pts.reverse();
-    const ring = (h) => pts.map(([x, z]) => {
-      const d = Math.hypot(x, z), a = Math.atan2(z, x);
-      const out = (1 - h) * 4.2 + (h < 1 ? (n(x / 3.2 + 40, h * 4, z / 3.2 + 40) - 0.35) * 2.6 : 0);
-      return [x + Math.cos(a) * out * (d ? 1 : 0), z + Math.sin(a) * out];
-    });
     return piece((p) => {
-      const levels = [-0.1, 0.16, 0.36, 0.56, 0.76, 0.93, 1];
-      for (let i = 1; i < levels.length; i++) p.loft('roca', ring(levels[i - 1]), levels[i - 1] * PH, ring(levels[i]), levels[i] * PH, 0, 0, { cap: false });
+      p.add('roca', plateauWall(THREE, pts, PH));
       const top = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, PH, 0);
       p.add('tierra', top);
     });

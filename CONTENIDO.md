@@ -210,6 +210,9 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
 - `js/content/roshar/3d/kholinar-piezas.js` son las piezas de Kholinar, que
   comparten la ciudad (`kholinar.js`) y el palacio (`palacio-kholinar.js`).
   Siguen una lámina de referencia hecha para el proyecto.
+- `js/content/roshar/3d/kholinar-roca.js` es la roca de Kholinar: `windblade` arma
+  cada cuchilla de viento a partir de una de las `SHAPES` (aleta, vela, lomo,
+  sierra, rota, gemela), distinta según la semilla; `plateauWall`, la meseta.
 - `js/content/nalthis/3d/corte-piezas.js` son las de la Corte de los Dioses. Los
   colores planos (cúpulas, telas) salen de una sola textura, la paleta: `tone(dios, tono)`
   elige el color, así todos los palacios comparten material. La planta está en

@@ -19,7 +19,7 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
   const root = new THREE.Group();
   const r = rng('palacio-3d');
   const n = makeNoise3('palacio-3d');
-  const kit = createKit(THREE);
+  const kit = createKit(THREE, { mist: look.fog });
   const { mats } = kit;
 
   /* luz: el sol baja por el sudoeste, así el frente queda iluminado y en relieve */
@@ -68,7 +68,7 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
   const fins = [];
   for (let i = 0; i < 6; i++) {
     const a = -0.4 + i * 1.05 + r() * 0.3, d = 128 + r() * 24;
-    const b = kit.blade(70 + r() * 20, 36 + r() * 12, 20, `pal-cuchilla${i}`).group(mats, { occludes: false });
+    const b = kit.blade(70 + r() * 20, 36 + r() * 12, 20, `pal-cuchilla${i}`, ['gemela', 'aleta', 'rota', 'vela', 'aleta', 'gemela'][i]).group(mats, { occludes: false });
     b.position.set(Math.cos(a) * d, -1, Math.sin(a) * d * 0.9);
     b.rotation.y = -a + Math.PI / 2 + (r() - 0.5) * 0.5;
     root.add(b);

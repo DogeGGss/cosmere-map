@@ -380,8 +380,6 @@ export function kholinarMaterials(THREE) {
     rosa: std({ color: '#c05a70', roughness: 0.75 }),
     violeta: std({ color: '#8d68a8', roughness: 0.7, side: THREE.DoubleSide }),
     brote: std({ color: '#a09c84', roughness: 0.9 }),
-    vetas: std({ map: strata(THREE, 'kh-vetas'), roughness: 0.85 }),
-    roca: std({ map: scaled(earth(THREE, 'kh-roca', '#7f705b', '#b3a286', { layers: 5 }), 14), roughness: 1 }),
     tierra: std({ map: scaled(earth(THREE, 'kh-tierra', '#a08f72', '#c9b996'), 26), roughness: 1 }),
     campo: std({ map: scaled(earth(THREE, 'kh-campo', '#77794f', '#a39c70'), 60), roughness: 1 }),
     cultivo: std({ map: scaled(furrows(THREE), 3), roughness: 1 }),

@@ -13,6 +13,7 @@ import { rng } from '../../../art/random.js';
 import { quilt } from '../../../art/piezas3d.js';
 import { PLAN } from '../kholinar.js';
 import { createKit, LOOKS, RIM, PH, DAIS, within } from './kholinar-piezas.js';
+import { boulder } from './llanuras-roca.js';
 
 const { C, WALL, GATES, WARDS, AVENUES, BLADES, PALACE, PARK, FALLS, LANACIN, BREACH, RIVER, FIELDS, townSpots } = PLAN;
 const U = ([x, y]) => [(x - C.x) / 10, (y - C.y) / 10];
@@ -22,7 +23,7 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
   const look = LOOKS[lookName];
   const root = new THREE.Group();
   const r = rng('kholinar-3d');
-  const kit = createKit(THREE);
+  const kit = createKit(THREE, { unit: PS, mist: look.fog });
   const { mats } = kit;
   const add = (geo, mat, y = 0) => {
     const m = new THREE.Mesh(geo, mat);
@@ -66,13 +67,16 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
   add(kit.ribbon(smooth([[1900, 420], [1300, 250], ...RIVER, [700, -160], [560, -700]].map(U), 90), 1.6, 0), water, -0.04);
 
   // peñascos y matas de plantas de roca, desperdigados por el campo
-  const rock = kit.piece((p) => p.add('roca', new THREE.IcosahedronGeometry(1, 0).scale(1, 0.42, 0.75)));
+  const rocks = [[0, 0, 0.62, 0.8], [1.9, 0.6, 0.85, 0.7], [0.8, 2.2, 0.45, 1], [2.6, 1.1, 1.1, 0.85]].map(([ax, az, h, d]) =>
+    kit.piece((p) => p.add('roca', boulder(THREE, 1).rotateX(ax).rotateZ(az).scale(1, h, d))));
+  const scatter = (list) => rocks.forEach((p, i) => root.add(p.instances(mats, list.filter((_, k) => k % rocks.length === i))));
   const bush = kit.piece((p) => p.add('hoja', new THREE.IcosahedronGeometry(0.4, 1).scale(1, 0.6, 1)));
   const wild = (count, s0, s1) => Array.from({ length: count }, () => {
     const a = r() * 6.3, d = 33 + Math.pow(r(), 1.5) * 90;
     return { x: Math.cos(a) * d, y: -0.18, z: Math.sin(a) * d, ry: r() * 6, s: s0 + r() * r() * s1 };
   });
-  root.add(rock.instances(mats, wild(190, 0.15, 1.7)), bush.instances(mats, wild(260, 0.5, 1.4)));
+  scatter(wild(190, 0.12, 1.5));
+  root.add(bush.instances(mats, wild(260, 0.5, 1.4)));
 
   /* calles, y los caminos que salen de las puertas */
   for (const a of AVENUES) pave(kit.ribbon(a.map(U), 0.62, 0));
@@ -113,14 +117,40 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
     root.add(rubble.instances(mats, Array.from({ length: 70 }, () => ({ x: breach[0] + (r() - 0.5) * 7, y: r() * 0.25, z: breach[1] + (r() - 0.5) * 4.5, ry: r() * 6, s: 0.4 + r() * 1.3 }))));
   }
 
-  /* las cuchillas de viento: la punta mira al oeste, a favor de las tormentas */
-  BLADES.forEach(([x, y, l, w, a], i) => {
-    const L = (l / 10) * 1.02, b = kit.blade(L, L * (i < BLADES.length - 5 ? 0.56 : 0.46), (w / 10) * 1.8, `kh-cuchilla${i}`).group(mats);
-    const [px, pz] = U([x, y]);
-    b.position.set(px, -0.2, pz);
-    b.rotation.y = -a + (Math.cos(a) > 0 ? Math.PI : 0);
+  /*
+   * Las cuchillas de viento: la punta mira al oeste, a favor de las tormentas.
+   * No hay dos iguales: cambian la forma, el alto, el grosor y las capas. A
+   * algunas les creció al lado una más chica, y al pie tienen lo que se les cayó.
+   * Arriba de las más anchas vive gente.
+   */
+  const rb = rng('kh-cuchillas-3d'), fallen = [], aloft = [];
+  const stand = (piece, x, z, ry) => {
+    const b = piece.group(mats);
+    b.position.set(x, -0.2, z);
+    b.rotation.y = ry;
     root.add(b);
+    const s = Math.sin(ry), c = Math.cos(ry);
+    return ([u, v, w]) => [x + u * c + w * s, v - 0.2, z - u * s + w * c];
+  };
+  const OUTER = ['aleta', 'lomo', 'gemela', 'rota', 'vela', 'sierra', 'lomo', 'aleta', 'rota', 'gemela', 'sierra', 'vela'], INNER = ['vela', 'sierra', 'aleta', 'rota', 'gemela'];
+  BLADES.forEach(([x, y, l, w, a], i) => {
+    const inner = i - (BLADES.length - INNER.length), out = inner < 0;
+    const L = (l / 10) * (0.96 + rb() * 0.16), H = L * (out ? 0.46 + rb() * 0.2 : 0.4 + rb() * 0.14), T = (w / 10) * (1.6 + rb() * 0.45);
+    const [bx, bz] = U([x, y]), ry = -a + (Math.cos(a) > 0 ? Math.PI : 0);
+    const piece = kit.blade(L, H, T, `kh-cuchilla${i}`, out ? OUTER[i % OUTER.length] : INNER[inner]);
+    const local = stand(piece, bx, bz, ry);
+    for (const p of piece.perches) if (rb() < 0.8) aloft.push([...local(p), ry]);
+    const d = Math.hypot(bx, bz), nx = bx / d, nz = bz / d;
+    if (out && rb() < 0.62) {
+      const k = 0.26 + rb() * 0.2, along = (rb() - 0.5) * L * 0.7, off = T * 0.5 + 0.5 + rb() * 0.9;
+      stand(kit.blade(L * k, H * k * (0.9 + rb() * 0.5), T * k * 1.5, `kh-hija${i}`, OUTER[(i * 5 + 3) % OUTER.length]), bx + nx * off + Math.cos(a) * along, bz + nz * off + Math.sin(a) * along, ry + (rb() - 0.5) * 0.5);
+    }
+    if (out) for (let q = 0; q < 9; q++) {
+      const along = (rb() - 0.5) * L * 1.05, off = T * 0.5 + 0.15 + rb() * rb() * 2.2;
+      fallen.push({ x: bx + nx * off + Math.cos(a) * along, y: -0.14, z: bz + nz * off + Math.sin(a) * along, ry: rb() * 6, s: 0.08 + rb() * rb() * 0.5 });
+    }
   });
+  scatter(fallen);
 
   /* el palacio y el Estrado del Monasterio, sobre la meseta */
   const [px, pz] = U([PALACE.x, PALACE.y]);
@@ -182,6 +212,7 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
     const t = pick < 0.14 + rich * 0.6 ? 1 : pick < 0.3 + rich * 0.6 ? 2 : pick > (dock ? 0.72 : 0.95) ? 3 : 0;
     lists[t].push({ x, y: 0.02, z, ry: -a + (r() < 0.5 ? Math.PI : 0), s: [w / 8, (w / 8) * (0.85 + r() * 0.4), w / 8.6], tint: new THREE.Color().setHSL(0.08, 0.16, 0.8 + r() * 0.2) });
   });
+  aloft.forEach(([x, y, z, ry], i) => lists[i % 3 ? 0 : 1].push({ x, y, z, ry, s: 0.72, tint: new THREE.Color().setHSL(0.08, 0.16, 0.92) }));
   kinds.forEach((h, i) => root.add(h.piece.instances(mats, lists[i])));
   const tree = kit.piece((p) => {
     p.box('madera', 0.07, 0.22, 0.07);
@@ -223,7 +254,7 @@ export function build(THREE, { look: lookName = 'peace' } = {}) {
   ];
 
   let t = 0;
-  const reach = Math.max(...wall.map(([x, z]) => Math.hypot(x, z))) + 3, high = Math.max(...BLADES.map(([, , l]) => l)) * 0.058;
+  const reach = Math.max(...wall.map(([x, z]) => Math.hypot(x, z))) + 3, high = Math.max(...BLADES.map(([, , l]) => l)) * 0.092;
   return {
     root,
     target: new THREE.Vector3(0, 0.5, -1),
