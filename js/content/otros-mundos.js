@@ -12,8 +12,10 @@ export default [
     name: 'Yolen',
     tagline: 'El origen',
     summary: 'El mundo donde comenzó todo: allí Adonalsium fue fragmentado en dieciséis Esquirlas.',
-    facts: ['Escenario de la Fragmentación de Adonalsium', 'Mundo natal de Hoid'],
     books: [],
+    bookKind: 'Todavía no tiene un libro propio',
+    shards: [],
+    shardsNote: 'Aquí Adonalsium se partió en las dieciséis Esquirlas.',
     globe: {
       radius: 6.5, seed: 'yolen', sea: ['#0e0d2a', '#3c3a8a'], land: ['#4a3f6a', '#b3a4e0'],
       seaLevel: 0.5, ice: 0.1, clouds: { color: '#efe8ff', amount: 0.3 }, atmosphere: '#cdbcff',
@@ -26,8 +28,9 @@ export default [
     kind: 'planeta',
     name: 'Sel',
     summary: 'Un mundo cuya magia depende de la forma y del lugar. Allí está Elantris, la ciudad de los dioses caída en desgracia.',
-    facts: ['Esquirlas: Devoción y Dominio, ambas fragmentadas', 'Reinos: Arelon, Teod y Fjorden', 'AonDor: la magia de los aons'],
-    books: ['Elantris', 'El alma del emperador'],
+    books: ['Elantris', 'La esperanza de Elantris', 'El alma del emperador'],
+    bookKind: 'Historias independientes',
+    shards: [{ name: 'Devoción', note: 'fragmentada' }, { name: 'Dominio', note: 'fragmentada' }],
     globe: {
       radius: 6.8, seed: 'sel', sea: ['#0d2547', '#3a6fb0'], land: ['#5d6b3c', '#c2b48a'],
       seaLevel: 0.5, ice: 0.12, clouds: { color: '#f4f2ff', amount: 0.32 }, atmosphere: '#e6e0ff',
@@ -40,8 +43,9 @@ export default [
     kind: 'planeta',
     name: 'Taldain',
     summary: 'Una mitad del planeta vive en un día perpetuo sobre desiertos de arena blanca; la otra, en noche eterna.',
-    facts: ['Esquirla: Autonomía', 'Lado Diurno y Lado Oscuro', 'Maestros de la Arena: la arena responde al agua'],
     books: ['Arena blanca'],
+    bookKind: 'Novela gráfica',
+    shards: [{ name: 'Autonomía' }],
     globe: {
       radius: 6, seed: 'taldain', sea: ['#4b5b6a', '#7d8c95'], land: ['#cfc7b2', '#f6f2e8'],
       seaLevel: 0.3, darkside: true, atmosphere: '#fff1d6',
@@ -54,8 +58,9 @@ export default [
     kind: 'planeta',
     name: 'Threnody',
     summary: 'Un mundo sombrío marcado por el choque entre Odium y Ambición. En sus bosques acechan las Sombras.',
-    facts: ['Marcado por la herida de la Esquirla Ambición', 'Las Sombras atacan ante la sangre derramada o el fuego'],
     books: ['Sombras por silencio en los bosques del infierno'],
+    bookKind: 'Novela corta',
+    shards: [{ name: 'Ambición', note: 'no vive aquí: su herida marcó este mundo' }],
     globe: {
       radius: 5.5, seed: 'threnody', sea: ['#05121a', '#0f2b33'], land: ['#13251a', '#3d4d35'],
       seaLevel: 0.45, clouds: { color: '#6c7a76', amount: 0.45 }, atmosphere: '#7d8f88',
@@ -68,8 +73,9 @@ export default [
     kind: 'planeta',
     name: 'Primero del Sol',
     summary: 'Un archipiélago selvático y letal. Los tramperos sobreviven gracias a las aves aviar, que otorgan dones a quien las lleva.',
-    facts: ['Islas de selva peligrosa', 'Aviar: aves que otorgan habilidades'],
-    books: ['Sexto del Ocaso'],
+    books: ['Sexto del Ocaso', 'Islas de la Ascuaoscura'],
+    bookKind: 'Historias independientes',
+    shards: [{ name: 'Autonomía', note: 'no vive aquí, pero influye a través de Patji' }],
     globe: {
       radius: 5, seed: 'primero', sea: ['#053a4a', '#1aa3a8'], land: ['#1f6b3a', '#5aa84a'],
       seaLevel: 0.6, freq: 2.6, clouds: { color: '#ffffff', amount: 0.3 }, atmosphere: '#9ef0e0',
@@ -82,8 +88,9 @@ export default [
     kind: 'planeta',
     name: 'Lumar',
     summary: 'Un mundo de mares de esporas bajo doce lunas. Las esporas reaccionan violentamente con el agua.',
-    facts: ['Doce lunas, cada una sobre un mar de un color', 'Mar Esmeralda, Mar Carmesí, Mar de Medianoche…'],
     books: ['Trenza del mar Esmeralda'],
+    bookKind: 'Novela independiente',
+    shards: [],
     globe: {
       radius: 6, seed: 'lumar', sea: ['#0f2a1d', '#2c6b46'], land: ['#4c4a3a', '#8c8468'],
       seaLevel: 0.64, spores: ['#2fbf71', '#c7313f', '#3a6fd8', '#e0b43a', '#7e3fbf', '#d8d8d8'],
@@ -97,8 +104,9 @@ export default [
     kind: 'planeta',
     name: 'Komashi',
     summary: 'El mundo de Yumi, la joven que invoca espíritus, y del pintor que enfrenta pesadillas.',
-    facts: ['Los yoki-hijo invocan espíritus apilando piedras'],
     books: ['Yumi y el pintor de pesadillas'],
+    bookKind: 'Novela independiente',
+    shards: [{ name: 'Virtuosidad', note: 'se fragmentó a sí misma' }],
     globe: {
       radius: 5.5, seed: 'komashi', sea: ['#13233f', '#3b5aa6'], land: ['#5a6b4e', '#a69a74'],
       seaLevel: 0.5, clouds: { color: '#ffffff', amount: 0.3 }, atmosphere: '#ffd6a0',
@@ -111,8 +119,9 @@ export default [
     kind: 'planeta',
     name: 'Canticle',
     summary: 'Un planeta abrasado por un sol mortal. Sus habitantes deben moverse sin descanso para escapar del amanecer.',
-    facts: ['El sol quema todo lo que toca al salir'],
     books: ['El hombre iluminado'],
+    bookKind: 'Novela independiente',
+    shards: [],
     globe: {
       radius: 5, seed: 'canticle', sea: ['#110402', '#3a1206'], land: ['#2a0e06', '#7a3010'],
       seaLevel: 0.4, cracks: '#ff8a2a', darkside: true, atmosphere: '#ff9a3c',
@@ -128,12 +137,6 @@ export default [
     space: { orbit: 13, radius: 1.5, tilt: 0.45 },
     summary:
       'El planeta más cercano al sol de Roshar, antes llamado Alaswha. Un cataclismo, probablemente causado por el mal uso de las Potencias, arrasó su superficie: la mayoría de sus habitantes huyó a Roshar y el resto vive en ciudades flotantes en el cielo.',
-    facts: [
-      'En la mitología vorin, son las Salas Tranquilinas',
-      'Su superficie quedó muy volcánica',
-      'Su Investidura se manifiesta en enfermedades que otorgan Potencias',
-      'Se ve en el cielo de Roshar',
-    ],
     // lo que une a Ashyn con Roshar se cuenta recién en Juramentada
     states: [
       {
@@ -141,10 +144,10 @@ export default [
         tagline: 'El más cercano al sol',
         summary:
           'El planeta más cercano al sol de Roshar, cubierto de volcanes. Un cataclismo muy antiguo arrasó su superficie, y quienes todavía lo habitan viven en ciudades que flotan en el cielo.',
-        facts: ['Su superficie es muy volcánica', 'Ciudades flotantes', 'Enfermedades que dan poderes a quien las tiene', 'Se ve en el cielo de Roshar'],
       },
     ],
-    books: ['El Archivo de las Tormentas'],
+    books: [],
+    shards: [],
     globe: {
       radius: 6, seed: 'ashyn', sea: ['#1a0c08', '#4a2214'], land: ['#5a4a40', '#a08a70'],
       seaLevel: 0.42, cracks: '#ff7a2a', clouds: { color: '#c8b8a8', amount: 0.32 }, atmosphere: '#ffb488',
@@ -160,26 +163,22 @@ export default [
     space: { orbit: 28, radius: 1.5 },
     summary:
       'El tercer planeta, frío, yermo y barrido por el viento. Ningún humano vive allí, pero es la morada de Odium y de los Fusionados entre Desolaciones. En la mitología vorin es la Condenación, adonde volvían los Heraldos.',
-    facts: [
-      'Su nombre viene de Rayse, el primer Recipiente de Odium',
-      'Su atmósfera es mucho más tenue que la de Roshar',
-      'Tiene un núcleo de un metal que atrae la Investidura y las almas',
-      'Se ve en el cielo de Roshar',
-    ],
     states: [
       {
         to: 'guerra-venganza',
+        shards: null,
         tagline: 'Frío y barrido por el viento',
         summary: 'El tercer planeta del sistema, más allá de Roshar: frío, yermo y barrido por el viento. Ningún humano vive allí.',
-        facts: ['Su atmósfera es mucho más tenue que la de Roshar', 'Ningún humano lo habita', 'Se ve en el cielo de Roshar'],
       },
       {
         from: 'viento-verdad',
+        shards: null,
         summary:
           'El tercer planeta, frío, yermo y barrido por el viento. En la mitología vorin es la Condenación, adonde volvían los Heraldos para ser torturados. Con el nuevo Juramento ya no los espera la tortura: Kaladin y los demás Heraldos refugian sus mentes en una visión en paz.',
       },
     ],
-    books: ['El Archivo de las Tormentas'],
+    books: [],
+    shards: [{ name: 'Odium', note: 'confinado en el sistema' }],
     globe: {
       radius: 6, seed: 'braize', sea: ['#14121c', '#2e2a3c'], land: ['#4a4656', '#8a8498'],
       seaLevel: 0.35, ice: 0.2, clouds: { color: '#8a7a9a', amount: 0.18, stormy: true }, atmosphere: '#b48aff',

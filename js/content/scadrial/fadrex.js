@@ -205,14 +205,6 @@ export default {
   lifespan: { to: 'imperio-final' },
   summary:
     'Centro comercial del Dominio Oeste. No tiene muralla, pero la rodean formaciones de roca que la hacen muy difícil de atacar.',
-  facts: [
-    'La roca sube en terrazas a su alrededor, como una fortificación natural',
-    'Se entra por un solo corredor angosto entre las rocas',
-    'Sede regional del Cantón de los Recursos, que maneja el comercio y los impuestos',
-    'Fortaleza de la Casa Orielle',
-    'El canal Conway, la ruta principal hacia el oeste, pasa cerca',
-    'Aparece sobre todo en El Héroe de las Eras',
-  ],
   books: ['El Héroe de las Eras'],
   map: {
     width: 1000,

@@ -1,5 +1,5 @@
 import { PLACES } from '../content/index.js';
-import { DEFAULT_TIMELINE } from '../content/timeline.js';
+import { DEFAULT_TIMELINE, TIMELINES } from '../content/timeline.js';
 import { getMoment, inRange, momentsOf, isMoment, hasTimeline } from './timeline.js';
 
 const byId = new Map();
@@ -41,6 +41,40 @@ export function spaceChildren(id) {
 
 export function planetOf(id) {
   return ancestry(id).find((p) => p.kind === 'planeta') ?? null;
+}
+
+/** Los planetas de los que habla un lugar: el suyo, o todos los de su sistema. */
+function worldsOf(id) {
+  if (byId.get(id)?.kind === 'sistema') return spaceChildren(id).map((w) => byId.get(w)).filter(Boolean);
+  const planet = planetOf(id);
+  return planet ? [planet] : [];
+}
+
+/**
+ * En qué libros está un lugar: { saga, kind, books }. La saga es la de su
+ * mundo; si el mundo no es de ninguna, `kind` dice qué es ("Novela
+ * independiente"). Un sistema junta los libros de sus planetas.
+ */
+export function booksOf(id) {
+  const worlds = worldsOf(id);
+  const own = byId.get(id)?.books;
+  return {
+    saga: worlds.map((w) => TIMELINES[timelineOf(w.id)]?.saga).find(Boolean) ?? null,
+    kind: worlds.map((w) => w.bookKind).find(Boolean) ?? null,
+    books: own ?? [...new Set(worlds.flatMap((w) => w.books ?? []))],
+  };
+}
+
+/**
+ * Las Esquirlas del mundo de un lugar, en la época que se está viendo:
+ * { world, list, note }. `list` vacía: no se conoce ninguna. Devuelve null
+ * cuando no hay nada para decir (o todavía no se cuenta en esta época).
+ */
+export function shardsOf(id) {
+  const worlds = worldsOf(id).map((w) => resolve(w.id)).filter((w) => w.shards);
+  if (!worlds.length) return null;
+  const byName = new Map(worlds.flatMap((w) => w.shards).map((s) => [s.name, s]));
+  return { world: worlds[0].name, list: [...byName.values()], note: worlds.map((w) => w.shardsNote).find(Boolean) ?? null };
 }
 
 /** Línea del tiempo que rige a un lugar: la de su mundo, o la general. */

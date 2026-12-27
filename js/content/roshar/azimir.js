@@ -219,12 +219,7 @@ export default {
   name: 'Azimir',
   summary:
     'La capital de Azir, una de las ciudades más grandes y antiguas de Roshar. Sus calles forman una grilla perfecta y muchos techos son de bronce, creados por un Moldeador de Almas.',
-  facts: [
-    'Palacio de Bronce: paredes, agujas y hasta árboles hechos de bronce',
-    'El Gran Mercado está construido sobre una Puerta Juramentada',
-    'Más poblada que Kholinar',
-  ],
-  books: ['El Archivo de las Tormentas', 'Danzante del filo'],
+  books: ['Palabras radiantes', 'Danzante del filo', 'Juramentada', 'Viento y verdad'],
   map: { ...base, art: () => art() },
   states: [
     {
@@ -240,19 +235,12 @@ export default {
       from: 'tormenta-eterna',
       summary:
         'Gawx, salvado por Lift, es coronado Primer Aqasix como Yanagawn I. Azir se une a la coalición de Dalinar y la Puerta Juramentada del Gran Mercado se reabre hacia Urithiru.',
-      facts: ['Primer Aqasix: Yanagawn I (Gawx)', 'Puerta Juramentada reabierta hacia Urithiru'],
       map: { ...base, art: () => art({ gateOpen: true }), hotspots: [{ place: 'urithiru', x: MARKET.x, y: MARKET.y, label: 'Puerta a Urithiru' }] },
     },
     {
       from: 'viento-verdad',
       summary:
         'Durante diez días Odium intenta tomarla a través de la Puerta Juramentada, sitiada bajo la cúpula del Gran Mercado. La ciudad cae al noveno, pero Adolin y los suyos conservan el palacio y el trono hasta el final, y Azir sigue siendo libre.',
-      facts: [
-        'Defendida por Adolin, Yanagawn y el comandante Kushkam',
-        'Maya y otros ojos muertos acuden en su ayuda',
-        'Adolin forma un grupo para seguir protegiendo Azir',
-        'La Puerta Juramentada dejó de funcionar',
-      ],
       map: { ...base, art: () => art({ siege: true }) },
     },
   ],

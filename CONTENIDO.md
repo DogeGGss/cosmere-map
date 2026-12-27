@@ -46,8 +46,7 @@ export default {
   view: 'map',
   name: 'Kholinar',
   summary: 'Texto corto…',
-  facts: ['Dato 1', 'Dato 2'],
-  books: ['El Archivo de las Tormentas'],
+  books: ['El camino de los reyes', 'Palabras radiantes'], // los libros donde aparece, en orden
   map: { width: 1000, height: 640, theme: THEMES.roshar, art: () => '<svg…>', hotspots: [ … ] },
 };
 ```
@@ -55,6 +54,14 @@ export default {
 Después, importalo y sumalo a la lista en `js/content/index.js`. Y corré
 `perl tools/precarga.pl`, que lo agrega a los archivos que se piden al entrar (si
 te olvidás no se rompe nada: sólo carga un poco más tarde).
+
+### Libros y Esquirlas
+
+El panel de cada lugar dice **en qué libros está** y **qué Esquirlas** tiene su mundo. No hay una lista de datos sueltos: lo importante va en `summary`.
+
+- `books`: los libros en los que aparece ese lugar (no toda la saga). La saga sale sola de la línea del tiempo de su mundo. Si el mundo no es de ninguna saga, el planeta lleva `bookKind` ("Novela independiente").
+- `shards`: **sólo en el planeta**. Las ciudades y el sistema lo toman de ahí: `shards: [{ name: 'Honor', note: 'aclaración corta, opcional' }]`. Cambia por época con `states`, así no se cuenta antes de tiempo (Retribución recién en *Viento y verdad*). `[]` dice que no se conoce ninguna (o lo que diga `shardsNote`) y `null` esconde la sección.
+- Un sistema no lleva ninguno de los dos: junta los de sus planetas.
 
 ### Cambios en el tiempo: `states`
 
@@ -381,4 +388,4 @@ Si un planeta no tiene línea del tiempo propia pero comparte la de un vecino, s
 
 ## Fidelidad
 
-Los datos deberían poder verificarse en los libros o en la Coppermind. Ante la duda, es mejor dejar un dato afuera que inventarlo. La cronología entre mundos es aproximada.
+Lo que se cuenta debería poder verificarse en los libros o en la Coppermind. Ante la duda, es mejor dejar un dato afuera que inventarlo. La cronología entre mundos es aproximada.

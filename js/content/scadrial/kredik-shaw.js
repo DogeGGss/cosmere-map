@@ -70,13 +70,7 @@ export default {
   lifespan: { to: 'imperio-final' },
   summary:
     'El palacio del Lord Legislador, «la colina de las mil agujas»: una masa de salones y torres de piedra negra, coronadas por agujas de alturas distintas, sobre una colina al este del río Channerel.',
-  facts: [
-    'Las agujas no siguen ninguna simetría',
-    'La sala del trono tiene enormes vitrales',
-    'En el santuario del Lord Legislador hay una choza de piedra, guardada dentro de una sala',
-    'Los Inquisidores de Acero vigilan el palacio',
-  ],
-  books: ['El Imperio Final'],
+  books: ['El Imperio Final', 'El Pozo de la Ascensión', 'El Héroe de las Eras'],
   map: {
     width: 1000,
     height: 640,

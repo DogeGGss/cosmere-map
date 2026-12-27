@@ -329,13 +329,6 @@ export default {
   name: 'T’Telir',
   summary:
     'La capital de Hallandren rodea una bahía del Mar Brillante. Es puerto, mercado y jardín, y nadie se guarda un color. Sobre una meseta amurallada, junto al agua, viven los Retornados: es la Corte de los Dioses.',
-  facts: [
-    'Gobierna el Rey-Dios Susebron, desde el palacio negro de la Corte',
-    'Cada Retornado tiene un palacio de su color, y todos se reúnen en el anfiteatro',
-    'Las Tierras Altas son el barrio donde viven los idrianos que bajaron a buscar trabajo',
-    'Los D’Denir, guerreros de piedra, adornan jardines y plazas',
-    'La muralla sólo hace falta del lado de tierra: del otro está la bahía',
-  ],
   books: ['El aliento de los dioses'],
   map: { width: 1000, height: 640, maxZoom: 7, theme: THEMES.nalthis, art, hotspots: [{ place: 'corte-dioses', x: COURT.x - 28, y: COURT.y + 1, labelPos: 'above' }] },
 };

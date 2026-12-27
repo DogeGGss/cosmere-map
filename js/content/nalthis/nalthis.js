@@ -170,14 +170,9 @@ export default {
   name: 'Nalthis',
   summary:
     'Un mundo de colores vivos. Cada persona nace con un Aliento que puede entregarse o venderse, y los Retornados vuelven de la muerte para ser adorados como dioses. Hallandren, rica y selvática, e Idris, austera y montañosa, se miran con recelo desde hace trescientos años.',
-  facts: [
-    'Esquirla: Dotación',
-    'Hallandren e Idris fueron un solo reino, hasta que una gran guerra los separó',
-    'Con las Lágrimas de Edgli, flores que sólo crecen en Hallandren, se hacen los tintes que la enriquecen',
-    'Magia: el Despertar. Quien junta Alientos puede dar vida a los objetos, y gasta color para hacerlo',
-    'Capital de Hallandren: T’Telir. Capital de Idris: Bevalis',
-  ],
   books: ['El aliento de los dioses'],
+  bookKind: 'Novela independiente',
+  shards: [{ name: 'Dotación' }],
   globe: {
     radius: 6, seed: 'nalthis', sea: ['#0b3b5c', '#22a3b8'], land: ['#2e7d3a', '#e0b64a'],
     seaLevel: 0.52, ice: 0.08, clouds: { color: '#ffffff', amount: 0.28 }, atmosphere: '#b8f0ff',

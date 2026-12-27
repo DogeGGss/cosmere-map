@@ -310,26 +310,19 @@ export default {
   name: 'Ciudad Thaylen',
   summary:
     'La capital de Thaylenah, en la costa noroeste de su isla mayor. Gran puerto de comercio y banca, construida en la ladera y protegida de las tormentas por las montañas.',
-  facts: [
-    'Distrito Antiguo: el más viejo, con calles en patrón cimático',
-    'La Puerta Juramentada está junto al Distrito Real',
-    'Una de las ciudades más antiguas de Roshar',
-  ],
-  books: ['El Archivo de las Tormentas'],
+  books: ['Juramentada', 'Viento y verdad'],
   map: { ...base, art: () => art() },
   states: [
     {
       from: 'tormenta-eterna',
       summary:
         'La Tormenta Eterna golpea de lleno la ciudad y arrasa los muelles. Al final de Juramentada, la Batalla del Campo de Thaylen enfrenta a la coalición de Dalinar con las fuerzas de Odium.',
-      facts: ['Reina: Fen Rnamdi', 'Se une a la coalición de Dalinar', 'Puerta Juramentada reabierta hacia Urithiru'],
       map: { ...base, art: () => art({ ruined: true }), hotspots: [{ place: 'urithiru', x: GATE.x, y: GATE.y, label: 'Puerta a Urithiru', labelPos: 'above' }] },
     },
     {
       from: 'viento-verdad',
       summary:
         'Odium no la toma por la fuerza: debate con Jasnah delante de la reina Fen, gana la discusión y Thaylenah deja la coalición para pasarse a su lado.',
-      facts: ['Reina: Fen Rnamdi, ahora aliada de Odium', 'Entregada sin una batalla', 'La Puerta Juramentada dejó de funcionar'],
       map: { ...base, art: () => art({ ruined: true, gate: false }) },
     },
   ],

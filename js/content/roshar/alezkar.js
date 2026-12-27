@@ -140,13 +140,7 @@ export default {
   view: 'map',
   name: 'Alezkar',
   summary: 'Reino guerrero del este de Roshar, repartido en diez principados gobernados por altos príncipes. Su capital es Kholinar.',
-  facts: [
-    'Capital: Kholinar',
-    'Diez principados, cada uno con su alto príncipe',
-    'Sociedad dividida entre ojos claros y ojos oscuros',
-    'Piedralar, el pueblo de Kaladin, está en el principado de Sadeas',
-  ],
-  books: ['El Archivo de las Tormentas'],
+  books: ['El camino de los reyes', 'Palabras radiantes', 'Juramentada', 'El ritmo de la guerra', 'Viento y verdad'],
   map: { ...base, theme: THEMES.rosharTerrain, art: () => art() },
   states: [
     {
@@ -159,19 +153,16 @@ export default {
       to: 'guerra-venganza',
       summary:
         'Reino unificado por Gavilar Kholin. Tras su asesinato reina su hijo Elhokar, y los altos príncipes combaten a los parshendi en las Llanuras Quebradas.',
-      facts: ['Rey: Elhokar Kholin', 'Capital: Kholinar', 'El ejército está en las Llanuras Quebradas'],
     },
     {
       from: 'tormenta-eterna',
       summary: 'Alezkar cae ante los cantores y los Fusionados. Kholinar es ocupada y el gobierno alezi se traslada a Urithiru.',
-      facts: ['Ocupada por los cantores', 'Gobierno en el exilio, en Urithiru'],
       map: { ...base, theme: THEMES.rosharTerrain, art: () => art({ occupied: true }) },
     },
     {
       from: 'viento-verdad',
       summary:
         'Sigue bajo Odium. Muerto Dalinar, los alezi que quedan en Urithiru buscan cómo gobernarse: Renarin se pone al frente de las conversaciones, pero no quiere ocupar el lugar de su padre.',
-      facts: ['Ocupada por los cantores', 'Gobierno en el exilio, en Urithiru', 'Renarin rechaza la corona'],
     },
   ],
 };

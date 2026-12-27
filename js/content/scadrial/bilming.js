@@ -146,12 +146,6 @@ export default {
   name: 'Bilming',
   lifespan: { from: 'era-2' },
   summary: 'Ciudad industrial en la costa, al suroeste de Elendel. Es el único puerto grande de la Cuenca además de la capital.',
-  facts: [
-    'Un puerto enorme, con clípers y barcos de carga',
-    'La Torre de la Independencia se levanta en el centro',
-    'Un tren elevado recorre la ciudad',
-    'Un gran centro industrial',
-  ],
   books: ['El metal perdido'],
   map: { ...base, art: () => art() },
   states: [
@@ -159,12 +153,6 @@ export default {
       from: 'metal-perdido',
       summary:
         'Todas las pistas de Wayne y Marasi llevan a Bilming. En el puerto hay un nuevo tipo de barco de guerra, con casco blindado y torretas.',
-      facts: [
-        'A la Torre de la Independencia la llaman «la Shaw», porque recuerda a las agujas de Kredik Shaw',
-        'El Grupo opera en secreto en la ciudad',
-        'Acorazados con torretas en el puerto',
-        'Un tren elevado recorre la ciudad',
-      ],
       map: { ...base, art: () => art({ warships: true }) },
     },
   ],

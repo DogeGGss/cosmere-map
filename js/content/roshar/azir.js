@@ -151,8 +151,7 @@ export default {
   name: 'Azir',
   summary:
     'El corazón del Imperio azishano, famoso por su burocracia: casi todo se resuelve con ensayos, formularios y sellos. Lo gobierna el Primer Aqasix desde Azimir.',
-  facts: ['Capital: Azimir', 'Gobernante: el Primer Aqasix, elegido', 'Vecinos: Tashikk y Emul'],
-  books: ['El Archivo de las Tormentas', 'Danzante del filo'],
+  books: ['Palabras radiantes', 'Danzante del filo', 'Juramentada', 'El ritmo de la guerra', 'Viento y verdad'],
   map: { width: 1000, height: 640, theme: THEMES.rosharTerrain, art, hotspots: [
     { place: 'azimir', x: AZIMIR[0], y: AZIMIR[1] },
     { place: 'urithiru', x: URITHIRU[0], y: URITHIRU[1], labelPos: 'above' },

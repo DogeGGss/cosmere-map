@@ -334,12 +334,7 @@ export default {
   name: 'Kharbranth',
   summary:
     'Ciudad-estado independiente, la "Ciudad de las Campanas", en una bahía resguardada de las tormentas. Famosa por sus hospitales y por el Palanaeum, la biblioteca más grande de Roshar.',
-  facts: [
-    'Palanaeum: más de setecientos mil textos, dentro del Cónclave',
-    'Sus cirujanos y hospitales son famosos en todo Roshar',
-    'Edificios pintados de colores según su función',
-  ],
-  books: ['El Archivo de las Tormentas'],
+  books: ['El camino de los reyes', 'Palabras radiantes', 'Viento y verdad'],
   map: { width: 1000, height: 640, maxZoom: 8, theme: THEMES.rosharTerrain, art: () => art(), hotspots: [] },
   states: [
     {
@@ -347,19 +342,16 @@ export default {
       to: 'guerra-venganza',
       summary:
         'Gobierna el rey Taravangian, querido por el pueblo por su dedicación a los hospitales. Jasnah Kholin estudia en el Palanaeum, y allí Shallan se convierte en su pupila.',
-      facts: ['Rey: Taravangian', 'Jasnah y Shallan estudian en el Palanaeum'],
     },
     {
       from: 'tormenta-eterna',
       summary:
         'Taravangian, ahora también rey de Jah Keved, se une a la coalición de Dalinar y termina traicionándola. Su hija, la reina Savrahalidem, declara neutral a Kharbranth.',
-      facts: ['Reina: Savrahalidem', 'Neutral en la guerra'],
     },
     {
       from: 'viento-verdad',
       summary:
         'El sexto de los diez días, Odium destruye la ciudad. Es la que Taravangian gobernó, y por la que dijo hacer todo, antes de convertirse en el Recipiente de Odium.',
-      facts: ['Destruida en el sexto día', 'Fue la ciudad de Taravangian, ahora Recipiente de Odium'],
       map: { width: 1000, height: 640, maxZoom: 8, theme: THEMES.rosharTerrain, art: () => art({ destroyed: true }), hotspots: [] },
     },
   ],

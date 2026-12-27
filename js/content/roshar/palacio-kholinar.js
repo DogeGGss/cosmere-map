@@ -164,19 +164,12 @@ export default {
   name: 'Palacio de Kholinar',
   summary:
     'La residencia de los reyes de Alezkar, sobre una meseta en el norte de Kholinar. Del lado este, unido por el Paseo del Sol, está el Estrado del Monasterio: la plataforma de la Puerta Juramentada.',
-  facts: [
-    'Residencia real de la dinastía Kholin',
-    'Jardín al norte, al que dan los dos salones de baile',
-    'La cámara que parece un salón del trono es el control de la Puerta Juramentada',
-    'Aposentos reales en los pisos altos; muelles de carga en los sótanos',
-  ],
-  books: ['El Archivo de las Tormentas'],
+  books: ['El camino de los reyes', 'Palabras radiantes', 'Juramentada', 'El ritmo de la guerra', 'Viento y verdad'],
   map: { ...base, theme: THEMES.rosharTerrain, art: () => art(), scene: scene({ look: 'peace' }) },
   states: [
     {
       to: 'era-soledad',
       summary: 'Siglos antes de los libros. El dibujo muestra el palacio tal como se lo conoce en El Archivo de las Tormentas.',
-      facts: ['La Puerta Juramentada lleva siglos sin funcionar'],
     },
     {
       from: 'guerra-venganza',
@@ -186,13 +179,11 @@ export default {
     {
       from: 'tormenta-eterna',
       summary: 'Durante el asedio de Juramentada, un Deshecho se instala en el palacio. Tras la caída de la ciudad, pasa a manos de los Fusionados.',
-      facts: ['Ocupado por los Fusionados', 'La Puerta Juramentada, bajo control enemigo'],
       map: { ...base, theme: THEMES.rosharOccupied, art: () => art({ occupied: true }), scene: scene({ look: 'occupied' }) },
     },
     {
       from: 'viento-verdad',
       summary: 'El palacio de los reyes alezi sigue en manos de los Fusionados.',
-      facts: ['Ocupado por los Fusionados', 'Sin luz tormentosa, la Puerta Juramentada no funciona'],
     },
   ],
 };

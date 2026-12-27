@@ -4,7 +4,7 @@
  */
 import { parseHash, setHash, hashFor } from './core/router.js';
 import { getMoment, setMoment, onMomentChange, isMoment, setActiveTimeline, activeTimeline, momentsOf } from './core/timeline.js';
-import { resolve, ancestry, getPlace, planetOf, hasMap, explorable, timelineOf, placesOfKind } from './core/registry.js';
+import { resolve, ancestry, getPlace, planetOf, hasMap, explorable, timelineOf, placesOfKind, booksOf } from './core/registry.js';
 import { allowed, answered, limitOrder, onLimitChange, setLimit, NOTHING } from './core/reading.js';
 import { DEFAULT_TIMELINE, TIMELINES } from './content/timeline.js';
 import { MapView, setPrefer3D, preload3D } from './views/map.js';
@@ -140,7 +140,8 @@ function cosmosUniverse() {
     if (!sys.exists || !sys.system) continue;
     // de los que se pueden recorrer se dice qué saga es; los demás avisan que falta
     const open = explorable(sys);
-    systems.push({ id: sys.id, name: sys.short ?? sys.name, tagline: open ? sys.books?.[0] ?? sys.tagline : 'Próximamente', explorable: open, ...sys.system });
+    const { saga, books } = booksOf(sys.id);
+    systems.push({ id: sys.id, name: sys.short ?? sys.name, tagline: open ? saga ?? books[0] ?? sys.tagline : 'Próximamente', explorable: open, ...sys.system });
     (sys.system.bodies ?? []).forEach((b, i) => {
       if (b.place) {
         const p = resolve(b.place);

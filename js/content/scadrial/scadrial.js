@@ -342,24 +342,15 @@ export default {
   view: 'map',
   name: 'Scadrial',
   summary: 'El mundo de la alomancia, la feruquimia y la hemalurgia.',
-  facts: ['Esquirlas: Conservación y Ruina'],
-  books: ['Nacidos de la Bruma'],
+  books: ['El Imperio Final', 'El Pozo de la Ascensión', 'El Héroe de las Eras', 'Aleación de ley', 'Sombras de identidad', 'Brazales de duelo', 'El metal perdido'],
+  shards: [{ name: 'Conservación' }, { name: 'Ruina' }],
   states: [
     {
       to: 'imperio-final',
       // Rashek acercó el planeta al sol para quemar la Profundidad; Armonía corrigió la órbita.
       space: { orbit: 11, radius: 1.8 },
       summary:
-        'El Imperio Final del Lord Legislador: cielo rojizo, lluvia de ceniza de los montes de ceniza y brumas cada noche. Las plantas son marrones y los skaa viven esclavizados.',
-      facts: [
-        'Esquirlas: Conservación y Ruina',
-        'Gobernante: el Lord Legislador, desde Luthadel',
-        'Dividido en dominios: Central, Norte, Sur, Este, Oeste y Terris, entre otros',
-        'Los Pozos de Hathsin, al norte de Luthadel, son la única fuente de atium',
-        'Rashek acercó el planeta al sol; los montes de ceniza tapan su luz',
-        'Magia: alomancia, feruquimia y hemalurgia',
-      ],
-      books: ['El Imperio Final', 'El Pozo de la Ascensión', 'El Héroe de las Eras'],
+        'El Imperio Final del Lord Legislador: cielo rojizo, lluvia de ceniza de los montes de ceniza y brumas cada noche. Las plantas son marrones y los skaa viven esclavizados. Unos pocos, los alománticos, queman metales para tener poderes.',
       globe: {
         radius: 6.4, seed: 'scadrial', sea: ['#1b1410', '#3a2b20'], land: ['#3b2f28', '#6b5848'],
         seaLevel: 0.44, ash: 0.6, ashColor: '#17110e', clouds: { color: '#5a4a40', amount: 0.5 }, atmosphere: '#d0602e',
@@ -372,15 +363,9 @@ export default {
     },
     {
       from: 'era-2',
+      shards: [{ name: 'Armonía', note: 'Conservación y Ruina, unidas' }],
       summary:
         'Tras la Catacendre, Sazed rehízo el mundo como Armonía. Siglos después, la Cuenca de Elendel, rodeada por los Ásperos, vive una revolución industrial: ferrocarriles, electricidad y alomancia.',
-      facts: [
-        'Esquirla: Armonía (Conservación y Ruina unidas)',
-        'Capital: Elendel, en la costa del Mar de Tomend',
-        'El ferrocarril une Elendel con los pueblos de la cuenca y de los Ásperos',
-        'Magia: alomancia, feruquimia y hemalurgia',
-      ],
-      books: ['Aleación de ley', 'Sombras de identidad', 'Brazales de duelo', 'El metal perdido'],
       globe: {
         radius: 6.4, seed: 'scadrial', sea: ['#0a2a4f', '#2b6fa1'], land: ['#3f6b3a', '#b0a070'],
         seaLevel: 0.48, ice: 0.1, clouds: { color: '#ffffff', amount: 0.3 }, atmosphere: '#8fc4ff',

@@ -146,12 +146,6 @@ export default {
   name: 'Corte de los Dioses',
   summary:
     'Una meseta amurallada en el corazón de T’Telir donde viven los Retornados, los dioses de Hallandren. Cada uno tiene su palacio, sus sacerdotes y su color. El más grande, negro, es el del Rey-Dios.',
-  facts: [
-    'Los Retornados murieron y volvieron a la vida, sin recuerdos de quiénes eran',
-    'Cada semana, un Retornado necesita recibir un Aliento para seguir vivo',
-    'En el anfiteatro, los dioses escuchan a los sacerdotes debatir los asuntos del reino',
-    'Alrededor de quien junta muchos Alientos, los colores se ven más intensos',
-  ],
   books: ['El aliento de los dioses'],
   map: {
     width: 1000,

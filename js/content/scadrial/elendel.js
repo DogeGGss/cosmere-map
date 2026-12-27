@@ -152,12 +152,6 @@ export default {
   lifespan: { from: 'era-2' },
   summary:
     'La gran ciudad de la Cuenca, fundada tras la Catacendre. Una metrópolis de ferrocarriles, canales, luces eléctricas y casas nobles industriales.',
-  facts: [
-    'Dividida en ocho octantes, separados por canales y por el río Irongate',
-    'En el centro, el Campo del Renacimiento, con las estatuas de Vin y Elend, la Guerrera Ascendente y el Último Emperador, y flores todo el año',
-    'Al oeste, la bahía Hammondar y los muelles',
-    'Centro político y comercial de la Cuenca',
-  ],
   books: ['Aleación de ley', 'Sombras de identidad', 'Brazales de duelo', 'El metal perdido'],
   map: { ...base, scene: scene('atardecer') },
   states: [

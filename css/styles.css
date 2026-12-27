@@ -491,9 +491,15 @@ body.panel-open { --inset-r: 372px; }
 .ip-era { margin: 0 0 12px; color: var(--muted); font-style: italic; font-size: 15px; }
 .ip-summary { margin: 0 0 12px; line-height: 1.45; font-size: 17px; }
 .ip-warn { color: #f0b48a; font-style: italic; }
-.ip-facts { margin: 0 0 6px; padding-left: 18px; line-height: 1.4; font-size: 16px; }
-.ip-facts li { margin-bottom: 4px; }
-.ip-facts li::marker { color: var(--gold); }
+.ip-saga { margin: 0 0 5px; color: var(--gold); font-size: 17px; line-height: 1.3; }
+.ip-saga span { color: var(--muted); font-style: italic; margin-right: 3px; }
+.ip-books, .ip-shards { list-style: none; margin: 0; padding: 0 0 0 12px; border-left: 1px solid var(--gold-soft); font-size: 16px; line-height: 1.3; }
+.ip-books li { padding: 2px 0; font-style: italic; }
+.ip-shards li { padding: 3px 0; }
+.ip-shards b { font-family: var(--font-title); font-weight: 400; font-size: 14.5px; letter-spacing: 0.05em; color: #bff1ff; }
+.ip-shards span { display: block; color: var(--muted); font-size: 14.5px; font-style: italic; }
+.ip-none { margin: 0; font-size: 16px; line-height: 1.35; }
+.ip-help { margin: 7px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.35; }
 #info-panel h3 {
   margin: 16px 0 8px;
   font-family: var(--font-title);
@@ -522,7 +528,7 @@ body.panel-open { --inset-r: 372px; }
 .ip-tag { font-family: var(--font-title); font-size: 9px; letter-spacing: 0.1em; padding: 1px 6px; border-radius: 999px; border: 1px solid rgba(159, 232, 255, 0.45); color: #bff1ff; }
 .ip-tag.ip-soon { border-color: rgba(255, 255, 255, 0.15); color: var(--muted); font-family: var(--font-body); font-style: italic; font-size: 11px; letter-spacing: 0; }
 .ip-link.soon .ip-link-name { color: var(--muted); }
-.ip-books, .ip-moments { display: flex; flex-wrap: wrap; gap: 6px; }
+.ip-moments { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
   display: inline-block;
   padding: 3px 11px;

@@ -193,13 +193,6 @@ export default {
   lifespan: { to: 'imperio-final' },
   summary:
     'La ciudad más grande del Dominio Norte, al noreste de Luthadel. Sus canales se secaron hace un siglo y la gente los usa como calles hundidas entre las casas.',
-  facts: [
-    'Hogar ancestral de la Casa Venture',
-    'Los canales secos, con paredes de unos tres metros, son las calles principales',
-    'La fosa del mercado y los Harrows, el barrio pobre, están en las partes más hundidas',
-    'Sin murallas: el Lord Legislador las prohibía fuera de Luthadel',
-    'Aparece sobre todo en El Héroe de las Eras',
-  ],
   books: ['El Héroe de las Eras'],
   map: { width: 1000, height: 640, maxZoom: 6, theme: { ...THEMES.scadrialAshTerrain, land2: '#8a7362' }, art, hotspots: [] },
 };

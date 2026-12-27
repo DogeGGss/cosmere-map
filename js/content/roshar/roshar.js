@@ -500,13 +500,9 @@ export default {
   name: 'Roshar',
   summary:
     'Un mundo de piedra y tormentas. Las altas tormentas barren el supercontinente desde el Origen, en el este, y la vida se adapta a ellas: plantas que se esconden, animales con caparazón.',
-  facts: [
-    'Esquirlas: Honor y Cultivación',
-    'Sistema: Ashyn, Roshar y Braize',
-    'Tres lunas: Salas, Nomon y Mishim',
-    'Spren: seres del Reino Cognitivo que se manifiestan en el Físico',
-  ],
-  books: ['El Archivo de las Tormentas'],
+  books: ['El camino de los reyes', 'Palabras radiantes', 'Danzante del filo', 'Juramentada', 'Esquirla del amanecer', 'El ritmo de la guerra', 'Viento y verdad'],
+  // las esquirlas se cuentan a medida que los libros las cuentan
+  shards: [{ name: 'Honor' }, { name: 'Cultivación' }],
   globe: {
     radius: 7.2, seed: 'roshar', sea: ['#06303d', '#1d8a96'], land: ['#76624a', '#cdb68c'],
     seaLevel: 0.52, freq: 1.9, continent: { lon: 0.4, lat: 0.1, cut: 0.35, strength: 0.5 },
@@ -527,13 +523,9 @@ export default {
     },
     {
       from: 'tormenta-eterna',
+      shards: [{ name: 'Honor', note: 'su portador murió hace milenios' }, { name: 'Cultivación' }, { name: 'Odium', note: 'confinado en el sistema' }],
       summary:
         'La Tormenta Eterna sopla en sentido contrario a las altas tormentas. Los parshmenios despiertan como cantores, regresan los Fusionados y toman Alezkar y Herdaz.',
-      facts: [
-        'Ocupadas: Alezkar y Herdaz',
-        'La coalición de Dalinar une a Azir, Thaylenah y otros reinos',
-        'Esquirlas: Honor y Cultivación; Odium, confinado en Braize',
-      ],
       globe: {
         radius: 7.2, seed: 'roshar', sea: ['#06303d', '#1d8a96'], land: ['#76624a', '#cdb68c'],
         seaLevel: 0.52, freq: 1.9, continent: { lon: 0.4, lat: 0.1, cut: 0.35, strength: 0.5 },
@@ -545,25 +537,13 @@ export default {
       from: 'ritmo-guerra',
       summary:
         'Un año de guerra. Odium controla Alezkar, Herdaz, Jah Keved (tras la traición de Taravangian), Iri y Marat. La coalición resiste en Azir, Thaylenah y las Llanuras Quebradas, y el frente se estanca en Emul.',
-      facts: [
-        'Bajo Odium: Alezkar, Herdaz, Jah Keved, Iri y Marat',
-        'Coalición: Azir y sus vecinos, Thaylenah, las Llanuras',
-        'Frente principal: Emul',
-      ],
       map: { ...base, art: () => art({ occupied: ['alezkar', 'herdaz', 'jahKeved', 'iri', 'marat'] }) },
     },
     {
       from: 'viento-verdad',
+      shards: [{ name: 'Retribución', note: 'Odium y Honor, unidas' }, { name: 'Cultivación', note: 'huyó de Roshar' }],
       summary:
         'Dalinar renuncia al poder de Honor para no destruir el mundo; Odium lo absorbe y se convierte en Retribución. La luz tormentosa desaparece, la Tormenta Eterna devora a las altas tormentas y Roshar queda aislado del resto del Cosmere.',
-      facts: [
-        'Bajo Odium: también Emul, Tashikk y Thaylenah',
-        'Azir conserva su trono; las Llanuras Quebradas son de los oyentes',
-        'Sin luz tormentosa, las Puertas Juramentadas no funcionan',
-        'Azir y Urithiru quedan a salvo de la Tormenta Eterna',
-        'Kaladin ocupa el lugar de Jezrien entre los Heraldos',
-        'Esquirlas: Retribución (Odium y Honor); Cultivación huyó',
-      ],
       globe: {
         radius: 7.2, seed: 'roshar', sea: ['#0a1c30', '#2a5a78'], land: ['#5c4c48', '#a08c80'],
         seaLevel: 0.52, freq: 1.9, continent: { lon: 0.4, lat: 0.1, cut: 0.35, strength: 0.5 },

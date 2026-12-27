@@ -30,14 +30,6 @@ export default [
     tagline: 'Roshar Mayor · 13 planetas',
     summary:
       'También llamado Roshar Mayor. Un gran sol blanco con tres planetas rocosos (Ashyn, Roshar y Braize), un cinturón de asteroides y diez gigantes gaseosos. Khriss dice que, comparado con el vacío sistema de Scadrial, este siempre parece abarrotado.',
-    facts: [
-      'Esquirlas: Honor, Cultivación y Odium',
-      'Tres planetas habitados o con vida: Ashyn, Roshar y Braize',
-      'Roshar tiene tres lunas: Salas, Nomon y Mishim',
-      'Los diez gigantes llevan números vorin: Jes, Nan, Chach, Vev, Palah, Shash, Betab, Kak, Tanat e Ishi',
-      'En la constelación del Caballero',
-    ],
-    books: ['El Archivo de las Tormentas'],
     system: {
       position: [-308, -20, 260],
       star: { name: 'Sol de Roshar', color: '#f2f5ff', size: 5 },
@@ -69,14 +61,6 @@ export default [
     tagline: '1 mundo habitado · 2 gigantes',
     summary:
       'Un sol amarillo con un solo mundo habitado. Scadrial no existía antes de la Fragmentación: lo crearon Conservación y Ruina. Más afuera hay dos gigantes gaseosos, un cinturón de cometas y dos planetas enanos.',
-    facts: [
-      'Esquirlas: Conservación y Ruina',
-      'Scadrial es el primer planeta y no tiene luna',
-      'Aagal Nod, "el Ojo Cercano": gigante azul con al menos seis lunas',
-      'Aagal Uch, "el Ojo Lejano": gigante rojo con anillos',
-      'El sistema más cercano es el de Roshar',
-    ],
-    books: ['Nacidos de la Bruma'],
     system: {
       position: [-16, 30, 32],
       star: { name: 'Sol de Scadrial', color: '#ffe9b8', size: 4 },
@@ -100,13 +84,6 @@ export default [
     tagline: 'Mashe · 4 planetas',
     summary:
       'La estrella Mashe (por el aon Ashe, "luz") tiene cuatro planetas y un planeta enano. Sel, el segundo, es el único habitado. Es el sistema más cercano a Roshar.',
-    facts: [
-      'Esquirlas: Devoción y Dominio, ambas fragmentadas',
-      'Donne: árido, caluroso y con tormentas de polvo',
-      'Sel tiene una luna, Oem, de un blanco azulado',
-      'Ky y Ralen son gigantes gaseosos; Ralen es el mayor',
-    ],
-    books: ['Elantris', 'El alma del emperador'],
     system: {
       position: [-300, 20, 580],
       star: { name: 'Mashe', color: '#fff1c8', size: 4 },
@@ -130,14 +107,6 @@ export default [
     tagline: '3 planetas · cinturón de cometas',
     summary:
       'Un sol amarillo, como los de Scadrial y Sel. Además de Nalthis hay un gigante gaseoso rojo y un pequeño planeta violeta, ambos con nombres al estilo de los Retornados. Muy visitado por los viajeros entre mundos: hay hasta un control de aduana junto a su perpendicularidad.',
-    facts: [
-      'Esquirla: Dotación',
-      'Nalthis tiene una luna, Rrendos',
-      'Farkeeper the Bright: gigante rojo con al menos seis lunas',
-      'Nightstar the Hidden: pequeño planeta violeta, más allá está el cinturón de cometas',
-      'En la constelación del Dador; su vecino más cercano es Sel',
-    ],
-    books: ['El aliento de los dioses'],
     system: {
       position: [-70, -40, 510],
       star: { name: 'Sol de Nalthis', color: '#ffeab0', size: 4 },
@@ -159,13 +128,6 @@ export default [
     tagline: 'Estrella doble',
     summary:
       'Un sistema binario: AisDa, una supergigante blanco azulada, y el Ojo de Ridos, una enana blanca tenue envuelta en el Anillo de Partículas. Taldain está en un punto de Lagrange entre las dos: el Lado Diurno mira siempre a AisDa y el Lado Oscuro, a Ridos. Todo parece diseñado a propósito, seguramente por Autonomía.',
-    facts: [
-      'Esquirla: Autonomía',
-      'Taldain es el único planeta del sistema',
-      'Su luna, Nizh Da, tiene una órbita polar sobre la línea del crepúsculo',
-      'Ridos emite pulsos de luz e Investidura cada siete órbitas de Nizh Da',
-    ],
-    books: ['Arena blanca'],
     system: {
       position: [-576, -40, -114],
       star: { name: 'AisDa', color: '#cfe0ff', size: 8 },
@@ -185,13 +147,6 @@ export default [
     tagline: '4 planetas · cantos de duelo',
     summary:
       'Casi todos sus cuerpos llevan nombres de cantos fúnebres. Aquí Odium y Ambición se enfrentaron en el espacio vacío: Ambición quedó herida de muerte y varios planetas que existían fueron destruidos. Ninguna Esquirla vive en el sistema.',
-    facts: [
-      'Monodia, Elegía (con su luna Coronach), Threnody y Pureza',
-      'Pureza es mucho más grande y está muy lejos de los otros tres',
-      'Threnody no tiene luna',
-      'La herida de Ambición explica en parte la Investidura retorcida de Threnody',
-    ],
-    books: ['Sombras por silencio en los bosques del infierno'],
     system: {
       position: [-700, 60, -744],
       star: { name: 'Sol de Threnody', color: '#ffd8b0', size: 4 },
@@ -213,14 +168,6 @@ export default [
     tagline: '7 planetas · 4 con océanos',
     summary:
       'Siete planetas y un cinturón de asteroides. Los cuatro de la zona habitable están cubiertos de agua, y según Khriss tres tienen sociedades humanas: más que ningún otro sistema. En la carta estelar se nombran con números al estilo eelakin.',
-    facts: [
-      'Primero del Sol tiene una luna: Primero del Primero',
-      'El Ojo de Patji es una perpendicularidad muy codiciada',
-      'Cuarto del Sol tiene anillos; después viene el cinturón de asteroides',
-      'Quinto, Sexto y Séptimo son gigantes gaseosos con lunas',
-      'Está a menos de un año de viaje de Lumar',
-    ],
-    books: ['Sexto del Ocaso'],
     system: {
       position: [490, 20, 364],
       star: { name: 'Sol de Drominad', color: '#fff4d0', size: 4.5 },
@@ -246,8 +193,6 @@ export default [
     tagline: 'Un mundo con doce lunas',
     summary:
       'No se sabe en qué sistema está Lumar ni qué otros planetas lo acompañan. Fue un rincón olvidado del Cosmere hasta que las grandes potencias empezaron a depender de los aethers. Desde la perpendicularidad de Drominad se llega en alrededor de un año de viaje.',
-    facts: ['Doce lunas inmóviles sobre el planeta, cada una con su aether', 'Cerca del sistema Drominad'],
-    books: ['Trenza del mar Esmeralda'],
     system: {
       position: [640, -60, 560],
       star: { name: 'Sol de Lumar', color: '#fff0d8', size: 3.5 },
@@ -264,12 +209,6 @@ export default [
     tagline: 'Dos planetas gemelos',
     summary:
       'Un sol grande y rojo anaranjado. Komashi y UTol forman un par: giran uno alrededor del otro mientras orbitan juntos la estrella. Cerca de aquí Virtuosidad se fragmentó a sí misma.',
-    facts: [
-      'Komashi: el mundo de Yumi y de los hijo',
-      'UTol: casi todo océano, habitado por los sho del',
-      'Virtuosidad dejó Esquirlas menores en Komashi',
-    ],
-    books: ['Yumi y el pintor de pesadillas'],
     system: {
       position: [300, -30, -360],
       star: { name: 'Sol de UTol', color: '#ffb070', size: 6 },
@@ -286,8 +225,6 @@ export default [
     tagline: 'Un sol que quema',
     summary:
       'No se sabe si hay otros planetas junto a Canticle. Su estrella está muy Investida: baña al pequeño planeta con una luz abrasadora que se refleja en sus enormes anillos.',
-    facts: ['Canticle mide apenas unos 160 km de radio', 'Sus anillos emiten Investidura incluso en el lado oscuro'],
-    books: ['El hombre iluminado'],
     system: {
       position: [-380, -80, -560],
       star: { name: 'Sol de Canticle', color: '#ffd090', size: 5 },
@@ -304,8 +241,6 @@ export default [
     tagline: 'El origen · ubicación desconocida',
     summary:
       'El sistema donde aparecieron los primeros humanos y donde Adonalsium fue fragmentado. Khriss escribe que está "envuelto y oculto" en algún lugar del Cosmere: su posición aquí es solo simbólica.',
-    facts: ['Mundo natal de los primeros Recipientes, de Hoid y de Frost'],
-    books: [],
     system: {
       position: [120, 140, -860],
       star: { name: 'Sol de Yolen', color: '#e8e0ff', size: 4 },

@@ -1,6 +1,6 @@
 import { PLACES } from '../content/index.js';
 import { DEFAULT_TIMELINE } from '../content/timeline.js';
-import { ancestry, hasMap, momentsWhereExists, timelineOf } from '../core/registry.js';
+import { ancestry, hasMap, momentsWhereExists, timelineOf, booksOf } from '../core/registry.js';
 import { getMoment, momentInfo, momentsOf } from '../core/timeline.js';
 import { allowed } from '../core/reading.js';
 import { esc } from '../art/svg.js';
@@ -9,7 +9,8 @@ import { esc } from '../art/svg.js';
  * Buscador: una lupa arriba (o Ctrl+K, o /) abre una caja donde se escribe
  * cualquier lugar y se salta directo, sin tener que saber en qué mundo está.
  * Busca por nombre, por los nombres que tuvo en otras épocas, por dónde queda
- * y, más abajo, por lo que dice su ficha ("estatuas de Kelsier" → Elendel).
+ * y, más abajo, por lo que dice su ficha y por el libro o la saga en que está
+ * ("Brazales de duelo" → Nueva Seran).
  * Si el lugar no existe en la época que se está mirando de su mundo, lleva a
  * la primera en la que existe y lo avisa.
  */
@@ -24,6 +25,7 @@ function entries() {
     const chain = ancestry(p.id).slice(1, -1); // sin el Cosmere ni el lugar mismo
     const shown = chain.some((a) => a.kind !== 'sistema') ? chain.filter((a) => a.kind !== 'sistema') : chain;
     const names = [...new Set([p.name, p.short, ...(p.states ?? []).map((s) => s.name)].filter(Boolean))];
+    const { saga, books } = booksOf(p.id);
     const scene = !!(p.map?.scene || p.states?.some((s) => s.map?.scene));
     return {
       id: p.id,
@@ -33,7 +35,7 @@ function entries() {
       names: [...new Set(names.map(fold).flatMap((n) => [n, n.replace(/'/g, '')]))], // "ttelir" también encuentra T’Telir
       path: shown.map((a) => (a.kind === 'sistema' ? a.name : a.short ?? a.name)).join(' › '),
       kind: KIND[p.kind] ?? '',
-      text: fold([p.summary, p.tagline, ...(p.facts ?? []), ...(p.states ?? []).map((s) => s.summary)].filter(Boolean).join(' ')),
+      text: fold([p.summary, p.tagline, saga, ...books, ...(p.shards ?? []).map((s) => s.name), ...(p.states ?? []).map((s) => s.summary)].filter(Boolean).join(' ')),
       hasView: hasMap(p) || p.kind === 'planeta' || p.kind === 'sistema',
       drawn: !!(p.map || p.states?.some((s) => s.map)),
       scene,

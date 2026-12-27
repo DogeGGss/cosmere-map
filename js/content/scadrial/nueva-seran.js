@@ -139,13 +139,6 @@ export default {
   lifespan: { from: 'era-2' },
   summary:
     'En el borde sur de la Cuenca, donde el tren cruza la cordillera Seran. Está construida sobre más de una docena de terrazas de piedra, y el agua cae en cascada de una a otra.',
-  facts: [
-    'Góndolas aéreas, a unos treinta metros de altura, unen las terrazas',
-    'También hay rampas y puentes para carruajes y peatones',
-    'Casas más chicas que las de Elendel y sólo tres rascacielos',
-    'Mansión de la familia Shores',
-    'Los arroyos terminan en el río que va hacia Elendel',
-  ],
   books: ['Brazales de duelo'],
   map: {
     width: 1000,

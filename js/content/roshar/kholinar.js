@@ -314,13 +314,7 @@ export default {
   name: 'Kholinar',
   summary:
     'La capital de Alezkar, una de las antiguas ciudades del alba. La protegen de las tormentas las cuchillas de viento: enormes aletas de roca con vetas rojas, blancas y naranjas, como las paredes de Urithiru.',
-  facts: [
-    'Trazado cimático con simetría de tres',
-    'El palacio está en el norte, sobre una meseta',
-    'La Puerta Juramentada es el Estrado del Monasterio, sede de los fervorosos Kholin',
-    'Muralla de sesenta pies que incorpora las cuchillas de viento, con una puerta en el medio de cada lado',
-  ],
-  books: ['El Archivo de las Tormentas'],
+  books: ['El camino de los reyes', 'Palabras radiantes', 'Juramentada', 'El ritmo de la guerra', 'Viento y verdad'],
   map: { ...base, theme: THEMES.rosharTerrain, art: () => art(), scene: scene({ look: 'peace' }) },
   states: [
     {
@@ -336,13 +330,11 @@ export default {
       from: 'tormenta-eterna',
       summary:
         'Tras el asedio de Juramentada, un truenoclasto abre la muralla y la ciudad cae: es la primera vez en la historia moderna que Kholinar es tomada. Queda en manos de los cantores y los Fusionados.',
-      facts: ['Ocupada por los cantores', 'La Puerta Juramentada, corrompida por Sja-anat, deja de funcionar'],
       map: { ...base, theme: THEMES.rosharOccupied, art: () => art({ occupied: true }), scene: scene({ look: 'occupied' }) },
     },
     {
       from: 'viento-verdad',
       summary: 'La capital alezi sigue en manos de los cantores y los Fusionados, ahora bajo una Tormenta Eterna que ya no se va.',
-      facts: ['Ocupada por los cantores', 'Sin luz tormentosa, ninguna Puerta Juramentada funciona'],
     },
   ],
 };

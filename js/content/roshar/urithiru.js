@@ -171,14 +171,7 @@ export default {
   name: 'Urithiru',
   summary:
     'La ciudad-torre de los Caballeros Radiantes y antiguo centro de los Reinos de Plata, en las montañas del centro de Roshar. Está tan alto que las tormentas pasan por debajo.',
-  facts: [
-    'Diez niveles de 18 pisos cada uno: una base muy ancha, con arbotantes, y ocho que suben casi a plomo',
-    'Diez Puertas Juramentadas sobre columnas de roca, alrededor de la meseta',
-    'La pared este es lisa y sin balcones; mira al Origen de las tormentas',
-    'En las montañas de Ur, entre Emul y Hexi',
-    'La torre es la manifestación física de un spren vinculador',
-  ],
-  books: ['El Archivo de las Tormentas'],
+  books: ['Palabras radiantes', 'Juramentada', 'Esquirla del amanecer', 'El ritmo de la guerra', 'Viento y verdad'],
   map: { ...base, theme: THEMES.urithiruAbandoned, art: () => art(), hotspots: [], scene: scene({ look: 'abandoned' }) },
   states: [
     {
@@ -195,11 +188,6 @@ export default {
       from: 'tormenta-eterna',
       summary:
         'Sede de la coalición de monarcas, del gobierno alezi en el exilio y de los Caballeros Radiantes refundados. Los alezi se reparten la torre en "principados", aunque no logran hacer funcionar la calefacción ni el elevador principal.',
-      facts: [
-        'Gobernada por Dalinar y Navani Kholin',
-        'Las Puertas Juramentadas de Vedenar, Azimir y Ciudad Thaylen vuelven a abrirse',
-        'Shallan expulsa de la torre a Re-Shephir, una de los Deshechos',
-      ],
       map: {
         ...base,
         theme: THEMES.urithiru,
@@ -212,23 +200,12 @@ export default {
       from: 'ritmo-guerra',
       summary:
         'Los Fusionados toman la torre y empiezan a corromper al Hermano, el spren que la habita: casi todos los Radiantes caen inconscientes. Kaladin resiste desde adentro y Navani termina vinculándose con el Hermano, que vuelve a despertar la torre.',
-      facts: [
-        'Ocupada por los Fusionados y los cantores',
-        'Sólo Kaladin queda despierto entre los Radiantes',
-        'Navani se vuelve la Vinculadora del Hermano',
-      ],
       map: { ...base, theme: THEMES.rosharOccupied, art: () => art({ inhabited: true, occupied: true }), hotspots: [], scene: scene({ look: 'occupied' }) },
     },
     {
       from: 'viento-verdad',
       summary:
         'El certamen de campeones se decide en lo alto de la torre: ahí Dalinar renuncia al poder de Honor y muere para salvar a su nieto Gavinor. El Hermano envuelve a Navani en cristal, y Urithiru es el lugar donde los Radiantes siguen activos.',
-      facts: [
-        'Un pilar de luz la protege de la Tormenta Eterna',
-        'Navani, dentro de un cristal, unida al Hermano',
-        'El Padre Tormenta muere con el juramento de Dalinar',
-        'Las Puertas Juramentadas dejaron de funcionar',
-      ],
       map: { ...base, theme: THEMES.urithiru, art: () => art({ inhabited: true, beacon: true }), hotspots: [], scene: scene({ look: 'beacon' }) },
     },
   ],

@@ -164,13 +164,6 @@ export default {
   lifespan: { to: 'imperio-final' },
   summary:
     'La capital del Imperio Final, ennegrecida por la ceniza. Desde Kredik Shaw gobierna el Lord Legislador; los nobles viven en grandes fortalezas y los skaa, en barrios miserables.',
-  facts: [
-    'Kredik Shaw: el palacio del Lord Legislador, la colina de las mil agujas',
-    'Ocho puertas con nombres de metales: Acero, Estaño, Peltre, Zinc, Latón, Cobre, Bronce y Hierro',
-    'Fortalezas de las grandes casas nobles, como la Venture y la Lekal',
-    'Los cantones del Ministerio de Acero tienen sus sedes en la ciudad',
-    'Atravesada por el río Channerel',
-  ],
   books: ['El Imperio Final', 'El Pozo de la Ascensión', 'El Héroe de las Eras'],
   map: {
     width: 1000,
