@@ -168,8 +168,11 @@ const EDGES = [-1, 1].map((s) => {
   return [...table, [-400, LEVELS[TOP]]];
 });
 /* La costa norte (x del borde del acantilado) y la del frente (z, según x). */
-const NORTH = [[60, -74], [44, -83], [10, -79], [-40, -80], [-90, -76], [-126, -77], [-150, -86], [-190, -100], [-250, -106], [-320, -102], [-560, -110]];
-const FRONT = [[-61, SHORE + 2], [-66, SHORE + 6], [-73, SHORE + 7], [-84, SHORE - 2]], SOUTH = [[61, SHORE + 2], [70, 55], [84, 70], [104, 82], [130, 86], [170, 78], [260, 56], [640, 10]];
+const NORTH = [[60, -76], [44, -84], [31, -96], [18, -99], [4, -86], [-12, -79], [-28, -87], [-44, -106], [-58, -110], [-74, -93], [-90, -81], [-108, -87], [-126, -97], [-142, -90], [-156, -84], [-172, -104], [-190, -132], [-210, -142], [-230, -120], [-250, -112], [-275, -138], [-305, -168], [-340, -150], [-380, -128], [-430, -150], [-480, -120], [-530, -40], [-560, 80]];
+const FRONT = [[-61, SHORE + 2], [-66, SHORE + 6], [-74, SHORE + 7], [-84, SHORE - 1], [-96, 34], [-120, 24]];
+const SOUTH = [[61, SHORE + 2], [68, 54], [78, 66], [88, 67], [98, 52], [110, 38], [122, 41], [134, 60], [147, 80], [160, 86], [174, 72], [188, 44], [206, 30], [228, 46], [250, 66], [275, 50], [305, 10], [340, 4], [375, -30], [420, -60], [470, -150], [520, -300], [560, -480]];
+/* Los peñones sueltos: [x, z, radio, alto]. */
+const ISLETS = [[-116, 38, 8.5, 9], [-128, 27, 5.5, 5], [-134, -34, 11, 17], [-121, -20, 5, 7], [-124, -152, 8, 13], [-178, -86, 17, 22], [186, 88, 12, 15], [201, 76, 6.5, 7], [116, 62, 4.6, 6], [240, 96, 16, 13]];
 const shoreZ = (x) => {
   if (abs(x) <= 61) return SHORE;
   const T = x < 0 ? FRONT : SOUTH, a = abs(x);
@@ -180,15 +183,22 @@ const shoreZ = (x) => {
 /** Qué tan adentro de la roca está un punto (negativo: la ciudad o el mar) y desde qué altura arranca. */
 export function rockAt(x, z) {
   const s = x < 0 ? -1 : 1, city = max((abs(x) - limit(z, s) - 0.6) * 0.95, BACK - z);
-  const sea = min(shoreZ(x) - z, x - along(NORTH, z) + (fbm(noise, 4, 1, z / 13, 2) - 0.5) * 9 * soft(-66, -72, x));
+  // cabos y caletas: la costa se tuerce a lo grande y también de a poco, salvo contra la ciudad
+  const wild = soft(66, 88, abs(x)), wave = wild && (fbm(noise, x / 44 + 9, 1, z / 44, 3) - 0.5) * 46 + (fbm(noise, x / 12, 6, z / 12, 2) - 0.5) * 11;
+  let sea = min(shoreZ(x) - z, x - along(NORTH, z), z + 548) + wave * wild;
+  if (x > -72 && x < 66) sea = max(sea, min(x + 73, shoreZ(x) - z));
+  for (const [a, b, R, h] of ISLETS) {
+    const far = hypot(x - a, z - b);
+    if (far < R * 1.7) sea = max(sea, (R - far) + (fbm(noise, x / 6 + 70, h, z / 6, 2) - 0.5) * R * 0.9);
+  }
   const wc = 1 / max(0.3, city), ws = 1 / max(0.3, sea), y = along(EDGES[s < 0 ? 0 : 1], z);
-  return { d: min(city, sea), base: (y * wc - 6 * ws) / (wc + ws), city };
+  return { d: min(city, sea), base: (y * wc - 6 * ws) / (wc + ws), city, sea };
 }
 
 const RIDGE = [[50, 5], [30, 7.5], [0, 11], [-40, 16], [-80, 23], [-112, 30], [-140, 35], [-165, 46], [-200, 66]];
 /** La altura de la roca: acantilados al norte, estribaciones al sur y la sierra atrás. */
 export function mountain(x, z) {
-  const { d, base, city } = rockAt(x, z), s = x < 0 ? -1 : 1;
+  const { d, base, city, sea } = rockAt(x, z), s = x < 0 ? -1 : 1;
   const hug = z > WALL.z(61) + 2 || city > 40 ? -99 : along(EDGES[s < 0 ? 0 : 1], z) + min(3.4, (city + 0.4) * 3);
   if (d <= 0) return max(base - 5 + max(-6, d), city > -0.6 && d > -1 ? hug : -99);
   const ridge = 1 - abs(fbm(noise, x / 78 + 7, 0, z / 78 + 3, 4) - 0.5) * 3.4, bump = fbm(noise, x / 22, 5, z / 22, 3) - 0.5;
@@ -197,6 +207,10 @@ export function mountain(x, z) {
   let top = x < 0 ? lerp(north, behind, soft(-150, -205, z) * soft(-150, -40, x + max(0, BACK - z) * 0.4)) : max(south, lerp(0, behind, soft(-130, -165, z)));
   if (z < BACK && abs(x) < 70) top = lerp(top, behind, 1 - soft(40, 70, abs(x)));
   top = min(top, 128 + (ridge - 0.4) * 50) * (1 - 0.35 * soft(160, 480, abs(x)));
+  // hacia el mar la isla baja: una barranca, alta o casi playa según el lugar, y de ahí para arriba en ladera
+  const bluff = max(2.5 + 25 * soft(0.38, 0.66, fbm(noise, x / 52 + 3, 8, z / 52, 2)), x < 0 ? north * soft(-215, -160, z) * soft(-128, -100, x) : 0);
+  top = min(top, bluff + (0.42 + 0.9 * soft(0.34, 0.66, fbm(noise, x / 36 + 20, 8, z / 36, 2))) * max(0, sea - 6) + bump * 6);
+  for (const [a, b, R, h] of ISLETS) if (hypot(x - a, z - b) < R * 1.7) top = h * (0.75 + bump);
   const seat = hypot(x - GATE.x, z - GATE.z), flatten = 1 - soft(GATE.r + 1.2, GATE.r + 6, seat);
   top = lerp(top, GATE.y - 0.9, flatten);
   const pass = x > GATE.x && x < -40 ? 1 - soft(2.4, 6, abs(z - GATE.z)) : 0; // el paso de la Puerta al Distrito Real

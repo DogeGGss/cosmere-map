@@ -100,6 +100,7 @@ export class Sprout {
   /** Mata de hojas: un corazón oscuro y hojitas sueltas alrededor, iluminadas como si fuera una sola copa. */
   canopy([x, y, z], rx, ry, count, size, dark, light) {
     // el corazón: abollado y moteado, para que se lea como follaje y no como un globo
+    if (this.smooth) [count, size] = [count * 3, size * 0.72]; // más hojas, más chicas, y el corazón manchado de a poco: de cerca no se ven caras
     const core = new this.THREE.IcosahedronGeometry(1, rx > 0.4 && !LITE ? 2 : rx > 0.3 ? 1 : 0).attributes.position, q = this.r() * 9;
     const at = (i) => {
       const a = core.getX(i), b = core.getY(i), c = core.getZ(i), k = 0.88 + 0.09 * sin(a * 7 + q) * cos(c * 6 - q) + 0.05 * sin(b * 9 + a * 4 + q);
@@ -107,7 +108,10 @@ export class Sprout {
     };
     for (let i = 0; i < core.count; i += 3) {
       const v = [at(i), at(i + 1), at(i + 2)], spot = 0.74 + this.r() * 0.34, t = this.r() * 0.35;
-      this.tri(v.map(([a, b, c]) => [x + a * rx, y + b * ry * (b < 0 ? 0.6 : 0.92), z + c * rx]), v.map(([a, b, c]) => [a * 0.8, b * 0.8 + 0.35, c * 0.8]), v.map(([, b]) => this.mix(dark, light, max(0, b) * 0.55 + t, spot * (0.8 + b * 0.22))));
+      const shade = this.smooth
+        ? ([a, b, c]) => { const m = sin(a * 5 + q) * cos(c * 6 + q * 2) * 0.5 + 0.5; return this.mix(dark, light, max(0, b) * 0.45 + m * 0.3, (0.66 + m * 0.2) * (0.86 + b * 0.24)); }
+        : ([, b]) => this.mix(dark, light, max(0, b) * 0.55 + t, spot * (0.8 + b * 0.22));
+      this.tri(v.map(([a, b, c]) => [x + a * rx, y + b * ry * (b < 0 ? 0.6 : 0.92), z + c * rx]), v.map(([a, b, c]) => [a * 0.8, b * 0.8 + 0.35, c * 0.8]), v.map(shade));
     }
     for (let i = 0; i < count; i++) {
       // repartidas parejo por la copa, menos por abajo
@@ -227,8 +231,8 @@ function arbor(k, tops, dark, light) {
   }
 }
 
-/** Color en los vértices, sin que se apague el revés de las hojas; `sway`: cuánto se mece con el viento. */
-export function leafMaterial(THREE, clock, sway) {
+/** Color en los vértices, sin que se apague el revés de las hojas; `sway`: cuánto se mece con el viento; `leaves`: textura de hojas en grises, que se pinta sólo en lo verde. */
+export function leafMaterial(THREE, clock, sway, leaves = null) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   mat.onBeforeCompile = (s) => {
     s.uniforms.uTime = clock;
@@ -239,8 +243,15 @@ export function leafMaterial(THREE, clock, sway) {
         transformed.xz += vec2(0.8, 0.45) * lfGust * lfUp * lfUp * ${sway.toFixed(3)};
       #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
+    if (!leaves) return;
+    s.uniforms.uLeaves = { value: leaves };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLfP, vLfN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLfP = position; vLfN = normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLfP, vLfN; uniform sampler2D uLeaves;').replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 lfW = pow(abs(normalize(vLfN)), vec3(4.0)); lfW /= lfW.x + lfW.y + lfW.z;
+      float lfT = texture2D(uLeaves, vLfP.zy * 0.9).r * lfW.x + texture2D(uLeaves, vLfP.xz * 0.9).r * lfW.y + texture2D(uLeaves, vLfP.xy * 0.9).r * lfW.z;
+      diffuseColor.rgb *= mix(1.0, lfT * 2.1, smoothstep(0.66, 0.8, vColor.g / max(vColor.r, 0.001)));`);
   };
-  mat.customProgramCacheKey = () => `llanuras-hojas-${sway}`;
+  mat.customProgramCacheKey = () => `llanuras-hojas-${sway}${leaves ? '-pintadas' : ''}`;
   return mat;
 }
 

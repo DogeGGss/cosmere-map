@@ -242,6 +242,7 @@ export function buildGround(THREE, { K, lay, fixed, spread, root, razed }) {
       merlons.push({ x: x + nx * (w - 0.18), y: yw + H + 0.7, z: WALL.z(x) + nz * (w - 0.18), ry: atan2(nx, nz) });
     }
     for (let x = a + 3.4; x < b - 3; x += 7.3) {
+      if (GATES.some((g) => abs(abs(x - g.x) - g.open - 2.5) < 2.9)) continue; // ahí ya hay un torreón
       const [nx, nz] = normal(x);
       ribs.push({ x: x + nx * w, y: yw, z: WALL.z(x) + nz * w, ry: atan2(nx, nz) });
     }
@@ -274,7 +275,7 @@ export function buildGround(THREE, { K, lay, fixed, spread, root, razed }) {
     for (const s of [-1, 1]) fixed.add('claro', body(0.3, ring), new THREE.Matrix4().makeTranslation(x, yw, z + s * 2.34));
     fixed.box('claro', half * 2 + 0.2, 0.2, 4.9, x, yw + top, z);
     for (const s of [-1, 1]) for (let q = -half + 0.5; q <= half - 0.4; q += (half * 2 - 1) / 3) fixed.box('bloque', 0.62, 0.55, 0.38, x + q, yw + top + 0.2, z + s * 2.2);
-    for (const s of [-1, 1]) fixed.absorb(K.bastion(x ? 5.8 : 7.2), x + s * (half + 1.5), yw - 0.1, z + 0.25, 0, x ? 1 : 1.12);
+    for (const s of [-1, 1]) fixed.absorb(K.bastion(x ? 5.8 : 7.2), x + s * (half + 1.5), yw - 0.1, WALL.z(x + s * (half + 1.5)) + 0.75, 0, x ? 1 : 1.12);
   }
   if (razed) {
     // el tramo que se llevó la tormenta: los bordes rotos y las piedras adentro y afuera

@@ -139,7 +139,7 @@ export function shoreRocks() {
  * @returns `spots`: lugares para plantas, `{ x, y, z, flat, thick }` (qué tan llano, y qué tan tupido es ahí); `walls`: para enredaderas, con su `ry`.
  */
 export function buildSlopes(THREE, { root, slopes, rock, shore, place, noise, land = {} }) {
-  const { rockAt: rockAt_ = rockAt, mountain: mountain_ = mountain, within = (x, y, z) => abs(x) <= 150 && z >= -165 && y >= 1.5 && hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) >= 10 } = land;
+  const { rockAt: rockAt_ = rockAt, mountain: mountain_ = mountain, more = 1, edge = 1.35, within = (x, y, z) => abs(x) <= 150 && z >= -165 && y >= 1.5 && hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) >= 10 } = land;
   const r = rng('kh-laderas'), { pos, idx } = slopes, at = (i) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
   const steep = [], level = [];
   for (let t = 0; t < idx.length; t += 3) {
@@ -171,12 +171,12 @@ export function buildSlopes(THREE, { root, slopes, rock, shore, place, noise, la
     while (a < b) heap[(a + b) >> 1] < q ? (a = ((a + b) >> 1) + 1) : (b = (a + b) >> 1);
     return steep[a];
   };
-  for (let i = 0, n = LITE ? 80 : 170; i < n; i++) {
+  for (let i = 0, n = (LITE ? 80 : 170) * more; i < n; i++) {
     const t = bySize(), [x, y, z] = on(t), s = 0.8 + r() ** 2 * 2;
-    if (rockAt_(x, z).d < s * 1.35 + 0.8 || y < 1) continue; // lejos de las casas
+    if (rockAt_(x, z).d < s * edge + 0.8 || y < 1) continue; // lejos de las casas
     crags[floor(r() * KINDS)].push([x - t.n[0] * s * 0.5, y, z - t.n[2] * s * 0.5, r() * TAU, [s * (1.1 + r() * 0.7), s * (0.3 + r() * 0.35), s * (0.9 + r() * 0.5)]]);
   }
-  for (let i = 0, n = LITE ? 160 : 520; i < n; i++) {
+  for (let i = 0, n = (LITE ? 160 : 520) * more; i < n; i++) {
     const t = pick(level), [x, y, z] = on(t), s = 0.22 + r() ** 3 * 1.5;
     if (rockAt_(x, z).d < s + 1 || noise(x / 9 + 60, 1, z / 9) < 0.47) continue;
     stones[floor(r() * KINDS)].push([x, y + s * 0.12, z, r() * TAU, [s * (1 + r() * 0.4), s * (0.6 + r() * 0.5), s]]);
@@ -200,11 +200,11 @@ export function buildSlopes(THREE, { root, slopes, rock, shore, place, noise, la
 
   /* dónde crece algo: en manchones, tupidos al medio y ralos en el borde */
   const spots = [], walls = [];
-  for (let i = 0, n = LITE ? 1500 : 4600; i < n; i++) {
+  for (let i = 0, n = (LITE ? 1500 : 4600) * more; i < n; i++) {
     const t = pick(level), [x, y, z] = on(t), thick = noise(x / 13, 4, z / 13) * 0.65 + noise(x / 5 + 20, 4, z / 5) * 0.35;
     if (t.d > 1.4 && thick > 0.43 && r() < (thick - 0.4) * 5) spots.push({ x, y, z, flat: t.n[1], thick });
   }
-  for (let i = 0, n = LITE ? 300 : 900; i < n; i++) {
+  for (let i = 0, n = (LITE ? 300 : 900) * more; i < n; i++) {
     const t = pick(steep), [x, y, z] = on(t);
     if (t.n[1] < 0.24 && t.d > 1.6 && y > 6 && noise(x / 9 + 9, y / 9, z / 9) > 0.57) walls.push({ x: x + t.n[0] * 0.05, y, z: z + t.n[2] * 0.05, ry: Math.atan2(t.n[0], t.n[2]) });
   }

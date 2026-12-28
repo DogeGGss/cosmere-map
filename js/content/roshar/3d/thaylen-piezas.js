@@ -175,10 +175,12 @@ export function thaylenKit(THREE) {
    */
   const gable = (p, w, d, y, rise, { x = 0, z = 0, front = false, over = 0.16, end = 'revoque' } = {}) => {
     const [len, half] = front ? [d, w / 2] : [w, d / 2], k = rise / half, lip = over * k, ry = front ? PI / 2 : 0;
-    p.along(end, [[-half, 0], [half, 0], [0, rise]], -len / 2 + 0.01, len / 2 - 0.01, x, y, z, ry);
+    p.along(end, [[-half + 0.02, -0.15], [half - 0.02, -0.15], [half - 0.02, 0.02 * k], [0, rise], [-half + 0.02, 0.02 * k]], -len / 2 + 0.03, len / 2 - 0.03, x, y, z, ry); // entra un poco en el muro: sin rendija
     p.along('techo', [[-half - over, -lip], [0, rise], [half + over, -lip], [half + over, -lip + 0.11], [0, rise + 0.13], [-half - over, -lip + 0.11]], -len / 2 - over, len / 2 + over, x, y + 0.015, z, ry);
     return p;
   };
+  /** Ventanas del altillo en los dos hastiales de una casa puesta de costado. */
+  const attic = (p, w, y, z = 0, s = 1) => [-1, 1].forEach((k) => p.arch(k * (w / 2 - 0.02), y, z, (k * PI) / 2, 0.36 * s, 0.6 * s, { mullion: false, border: 0.08 }));
   const chimney = (p, x, y, z, h = 0.9) => p.box('piedra', 0.34, h, 0.34, x, y, z).box('claro', 0.44, 0.08, 0.44, x, y + h, z).box('oscuro', 0.14, 0.12, 0.14, x, y + h + 0.08, z);
   /** Buhardilla con su ventana, saliendo de un techo que mira a +z. */
   const dormer = (p, x, y, z) => {
@@ -193,6 +195,7 @@ export function thaylenKit(THREE) {
     } },
     { w: 3.75, tall: 4.1, make: (p) => { // de costado, con buhardillas
       gable(walls(p, 3.75, 2.5, 2.3), 3.75, 2.3, 2.5, 1.5);
+      attic(p, 3.75, 2.75);
       for (const x of [-0.95, 0.95]) dormer(p, x, 2.62, 0.5);
       chimney(p, 0, 3.6, -0.3, 0.75);
     } },
@@ -209,6 +212,7 @@ export function thaylenKit(THREE) {
     } },
     { w: 5, tall: 4.7, make: (p) => { // casa de mercader: el cuerpo del medio avanza
       gable(walls(p, 5, 2.5, 2), 5, 2, 2.5, 1.25, { z: -0.15 });
+      attic(p, 5, 2.68, -0.15, 0.85);
       gable(walls(p, 2.5, 3.75, 2.3), 2.5, 2.3, 3.75, 1.3, { front: true });
       p.arch(0, 3.95, 1.13, 0, 0.36, 0.55, { mullion: false, border: 0.08 });
       for (const x of [-1.9, 1.9]) chimney(p, x, 3.3, -0.5, 0.9);
@@ -220,6 +224,7 @@ export function thaylenKit(THREE) {
     } },
     { w: 3.75, tall: 5.4, make: (p) => { // con torrecita en la esquina
       gable(walls(p, 3.75, 2.5, 2.2), 3.75, 2.2, 2.5, 1.35);
+      attic(p, 3.75, 2.7, 0, 0.9);
       p.lathe('revoque', [[0.62, 0], [0.62, 3.7]], -1.35, 0, 0.8, 12).lathe('claro', [[0.62, 2.42], [0.7, 2.48], [0.7, 2.56], [0.62, 2.6]], -1.35, 0, 0.8, 12);
       for (const y of [0.55, 1.75, 2.8]) for (const a of [-0.8, 0, 0.8]) p.arch(-1.35 + sin(a) * 0.58, y, 0.8 + cos(a) * 0.58, a, 0.24, 0.5, { mullion: false, border: 0.05 });
       p.lathe('techo', [[0.8, 3.6], [0.5, 4.15], [0, 5.1]], -1.35, 0, 0.8, 12).lathe('bronce', [[0.05, 5.02], [0.07, 5.14], [0, 5.4]], -1.35, 0, 0.8, 5);
@@ -302,7 +307,7 @@ export function thaylenKit(THREE) {
   /** Cuerpo central con pórtico y cúpula de cobre, dos alas que abrazan el patio y cuatro torres. */
   const palace = () => piece((p) => {
     p.box('bloque', 31, 1.5, 15, 0, 0, -1.5).box('claro', 31.3, 0.2, 15.3, 0, 1.5, -1.5);
-    p.stairs(7, 1.68, 3.4, 9, 0, 0, 6.155);
+    p.absorb(flight(7, 1.68, 3.4), 0, 0, 6.155);
     const y = 1.7, wing = (x, z, w, d, floors, front) => {
       const h = floors * 2.5 + 0.4;
       p.box('sillar', w, h, d, x, y, z).box('claro', w + 0.16, 0.5, d + 0.16, x, y, z);

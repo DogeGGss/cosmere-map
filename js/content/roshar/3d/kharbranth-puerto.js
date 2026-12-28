@@ -387,7 +387,10 @@ export function walkMaterial(THREE, still, time) {
 
 /* ---------- las anguilas del cielo ---------- */
 
-/** Planean en ronda sobre la bahía, ondulando. */
+/**
+ * Como morenas con aletas largas y bolsas de aire debajo; miden poco más que una
+ * persona. Planean en ronda sobre la bahía y cada tanto se tiran a pescar.
+ */
 function skyeels(THREE, root, time) {
   const n = LITE ? 16 : 30, pos = [], col = [], len = 2.6, hue = (h) => new THREE.Color(h).toArray();
   const back = hue('#4f7f86'), belly = hue('#d6dcc0'), fin = hue('#e08a5a'), dark = hue('#12100f');
@@ -401,12 +404,15 @@ function skyeels(THREE, root, time) {
   for (let k = 0; k < 7; k++) tri([[X(0) + 0.05, -0.012, 0], ring(0, k), ring(0, k + 1)], [back, tone(k), tone(k + 1)]);
   for (const s of [-1, 1]) {
     // las aletas largas, como cintas onduladas, y dos más anchas detrás de la cabeza
-    const rim = (u) => wide(u) + 0.075 * sin(min(1, max(0, u - 0.13) * 1.16) * PI) ** 0.5 * (1 + 0.28 * sin(u * 46)), q = 0.13;
+    const rim = (u) => wide(u) + 0.12 * sin(min(1, max(0, u - 0.13) * 1.16) * PI) ** 0.5 * (1 + 0.28 * sin(u * 46)), q = 0.13;
     for (let i = 0; i < n * 2; i++) {
       const a = q + (i / n / 2) * (1 - q), b = q + ((i + 1) / n / 2) * (1 - q), at = (u, w) => [X(u), 0.012 * sin(u * 46), s * w];
       quad(at(a, wide(a) * 0.8), at(b, wide(b) * 0.8), at(a, rim(a)), at(b, rim(b)), back, back, fin, fin);
     }
-    quad([X(0.06), 0, s * 0.05], [X(0.12), 0, s * 0.05], [X(0.11), 0.03, s * 0.24], [X(0.16), 0.02, s * 0.2], back, back, fin, fin);
+    quad([X(0.06), 0, s * 0.05], [X(0.15), 0, s * 0.05], [X(0.12), 0.05, s * 0.36], [X(0.21), 0.03, s * 0.3], back, back, fin, fin);
+    // las bolsas de aire, debajo de las aletas
+    const bag = (i, k) => { const a = (i / 4) * PI, b = (k / 6) * TAU; return [X(0.17) - cos(a) * 0.15, -0.05 + sin(a) * sin(b) * 0.05, s * (0.085 + sin(a) * cos(b) * 0.05)]; };
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 6; k++) quad(bag(i, k), bag(i + 1, k), bag(i, k + 1), bag(i + 1, k + 1), belly, belly, belly, belly);
     tri([[X(0.012), 0.035, s * 0.052], [X(0.028), 0.052, s * 0.05], [X(0.034), 0.03, s * 0.064]], [dark, dark, dark]);
   }
   const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -420,16 +426,18 @@ function skyeels(THREE, root, time) {
       transformed.z += sin(eel * 5.0 - uT * 2.6 + float(gl_InstanceID)) * 0.24 * eel;`);
   };
   mat.customProgramCacheKey = () => 'kh-anguilas';
-  const list = [[-24, 15, 22, 9, 1, 0], [-24, 17.5, 22, 11, 1, 2.6], [8, 13, 20, 8, -1, 1], [10, 19, 26, 13, -1, 4], [36, 16, 24, 9, 1, 3], [36, 14, 24, 11.5, 1, 0.4]];
+  // centro de la ronda, altura, radio, sentido y desfase
+  const list = [[-27, 8, 37, 4.5, 1, 0], [-27, 9.2, 37, 5.6, 1, 0.5], [-26, 7.4, 38, 3.8, 1, 2.9], [10, 8.6, 38, 5, -1, 1], [11, 10, 39, 6.2, -1, 1.7], [10, 7.6, 37, 4.1, -1, 4], [34, 9, 40, 5.4, 1, 3], [35, 8, 40, 4.4, 1, 5]];
   const eels = new THREE.InstancedMesh(geo, mat, list.length), at = new THREE.Object3D();
   eels.frustumCulled = false;
   root.add(eels);
   return (t) => {
     list.forEach(([x, y, z, R, way, from], i) => {
-      const a = from + (way * t * 1.5) / R;
-      at.position.set(x + cos(a) * R, y + sin(t * 0.33 + from) * 1.3, z + sin(a) * R * 0.75);
-      at.rotation.set(way * -0.35, atan2(-cos(a) * 0.75 * way, -sin(a) * way), 0, 'YXZ');
-      at.scale.setScalar(1 + (i % 3) * 0.18);
+      const a = from + (way * t * 1.1) / R, u = min(1, max(0, (((t * 0.045 + i * 0.37) % 1) - 0.86) / 0.14)); // u: la zambullida, de 0 a 1
+      const high = y + sin(t * 0.33 + from) * 0.7;
+      at.position.set(x + cos(a) * R, high + (0.16 - high) * sin(u * PI) ** 2, z + sin(a) * R * 0.75);
+      at.rotation.set(way * -0.35, atan2(-cos(a) * 0.75 * way, -sin(a) * way), -1.15 * sin(u * TAU), 'YXZ');
+      at.scale.setScalar(0.25 + (i % 3) * 0.03);
       at.updateMatrix();
       eels.setMatrixAt(i, at.matrix);
     });

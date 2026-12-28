@@ -99,18 +99,44 @@ export function build(THREE, { look = 'dia', gate = look !== 'dia' } = {}) {
   const ticks = (from, to, near, a, b) => {
     const list = [];
     for (let v = from; v <= to; v += near) list.push(v);
-    for (let v = to + near, s = near; v < b; s *= 1.28, v += s) list.push(v);
-    for (let v = from - near, s = near; v > a; s *= 1.28, v -= s) list.unshift(v);
+    for (let v = to + near, s = near; v < b; s = min(14, s * 1.16), v += s) list.push(v);
+    for (let v = from - near, s = near; v > a; s = min(14, s * 1.16), v -= s) list.unshift(v);
     return list;
   };
   const fine = LITE ? 2.6 : 1.6, slopes = { pos: null, idx: null };
-  let rock;
+  let rock, ground;
   {
-    const X = ticks(-118, 122, fine, -640, 640), Z = ticks(-196, 84, fine, -580, 100), pos = [], open = [], idx = [], nz = Z.length;
+    const X = ticks(-146, 170, fine, -240, 620), Z = ticks(-205, 96, fine, -580, 150), pos = [], open = [], idx = [], nz = Z.length;
+    const at = [], high = [], loose = [], ease = (a, b, v) => ((v = min(1, max(0, (v - a) / (b - a)))), v * v * (3 - 2 * v));
     for (const x of X) for (const z of Z) {
-      const { d } = rockAt(x, z), y = mountain(x, z), wild = d > 1.5 && d < 60 && hypot(x - GATE.x, z - GATE.z) > GATE.r + 3 ? min(1, (d - 1.5) / 4) : 0;
+      const q = rockAt(x, z);
+      at.push(q);
+      high.push(mountain(x, z));
+      loose.push(q.sea > -4 ? ease(3, 8, q.city) * (1 - ease(9, 20, q.sea)) * ease(GATE.r + 2, GATE.r + 7, hypot(x - GATE.x, z - GATE.z)) : 0);
+    }
+    // el acantilado va en diagonal a la grilla: promediar con los vecinos le saca los dientes
+    for (let pass = 0; pass < 3; pass++) {
+      const old = high.slice();
+      for (let k = nz + 1; k < old.length - nz - 1; k++) if (loose[k]) {
+        const mean = (old[k - 1] + old[k + 1] + old[k - nz] + old[k + nz]) / 6 + (old[k - nz - 1] + old[k - nz + 1] + old[k + nz - 1] + old[k + nz + 1]) / 12;
+        high[k] = lerp(old[k], mean, loose[k]);
+      }
+    }
+    for (let k = 0; k < high.length; k++) if (loose[k] && high[k] < 0.8 && high[k] > -4) high[k] = high[k] * 3 - 1.6; // y que corte el agua en pendiente, no a ras
+    const cell = (list, v) => {
+      let a = 0, b = list.length - 2;
+      while (a < b) { const m = (a + b + 1) >> 1; if (list[m] <= v) a = m; else b = m - 1; }
+      return a;
+    };
+    ground = (x, z) => {
+      const i = cell(X, x), j = cell(Z, z), u = min(1, max(0, (x - X[i]) / (X[i + 1] - X[i]))), v = min(1, max(0, (z - Z[j]) / (Z[j + 1] - Z[j]))), k = i * nz + j;
+      return lerp(lerp(high[k], high[k + 1], v), lerp(high[k + nz], high[k + nz + 1], v), u);
+    };
+    let q = 0;
+    for (const x of X) for (const z of Z) {
+      const { d, city } = at[q], y = high[q++], wild = d > 1.5 && d < 60 && hypot(x - GATE.x, z - GATE.z) > GATE.r + 3 ? min(1, (d - 1.5) / 4) : 0;
       pos.push(x + (n(x / 5, y / 4, z / 5) - 0.5) * 2.6 * wild, y, z + (n(x / 5 + 40, y / 4, z / 5) - 0.5) * 2.6 * wild);
-      open.push(d < -1.2);
+      open.push(d < -1.2 && (city < -1 || y < -1.2));
     }
     for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < nz - 1; j++) {
       const a = i * nz + j, b = a + 1, c = a + nz, d = c + 1;
@@ -118,7 +144,7 @@ export function build(THREE, { look = 'dia', gate = look !== 'dia' } = {}) {
       if (!(open[b] && open[c] && open[d])) idx.push(b, d, c);
     }
     const near = (x, z) => ({ d: hypot(x - GATE.x, z - GATE.z) < GATE.r + 2.5 || (x > GATE.x && x < -38 && abs(z - GATE.z) < 4) ? 0 : rockAt(x, z).d });
-    Object.assign(slopes, carve({ pos, idx }, n, { rockAt: near, box: [-126, 128, -190, 1e6] }));
+    Object.assign(slopes, carve({ pos, idx }, n, { rockAt: near, box: [-146, 170, -205, 1e6] }));
     // abajo, pasto ralo; arriba, nieve
     const [cover, dry] = L.grass, p = slopes.pos;
     rock = towerRock(THREE, 'th-roca', { ...L.rock, bands: 0.22, layer: 24, scale: 0.62, relief: 0.8, snow: -30, cover, dry, peak: 82, hold: [0.58, 0.86], mist: L.fog, reach: 0.9, warp: 7 });
@@ -134,17 +160,17 @@ export function build(THREE, { look = 'dia', gate = look !== 'dia' } = {}) {
     root.add(m);
   };
   shade(0, 0, -196, 150, 74, 40);
-  shade(102, -4, -60, 44, 34, 170);
+  shade(98, -4, -75, 36, 30, 140);
 
   /* ---------- el mar ---------- */
 
-  const box = [-180, -240, 360, 400], cells = LITE ? 128 : 224;
+  const box = [-220, -270, 500, 430], cells = LITE ? 144 : 272;
   const coast = new THREE.DataTexture((() => {
     // cuánto falta para la tierra que de verdad asoma: se mide de celda en celda, de ida y de vuelta
     const data = new Uint8Array(cells * cells * 4), far = new Float32Array(cells * cells), step = box[2] / cells, deep = box[3] / cells;
     for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) {
       const x = box[0] + (i + 0.5) * step, z = box[1] + (j + 0.5) * deep;
-      const y = abs(x) < 66 && z > -150 ? SHORE - z : rockAt(x, z).d > 0 ? mountain(x, z) : -99;
+      const y = abs(x) < 66 && z > -150 ? SHORE - z : ground(x, z);
       far[j * cells + i] = y > 0 ? -min(1, y * 0.5) : 99;
     }
     const pull = (i, j, di, dj) => {
@@ -301,6 +327,28 @@ export function build(THREE, { look = 'dia', gate = look !== 'dia' } = {}) {
   }
   for (const x of [-4.7, 4.7]) for (const z of [-133, -126.4]) beds.push({ x, y: LEVELS[TOP], z });
   spread(root, K.basin(), basins.map(([x, y, z, s]) => ({ x, y, z, s })));
+  // el agua que cae de taza en taza
+  const pour = canvasTexture(THREE, 128, 64, (g) => {
+    const q = rng('th-chorro');
+    g.fillStyle = '#3a3a3a';
+    g.fillRect(0, 0, 128, 64);
+    for (let i = 0; i < 150; i++) {
+      const y = q() * 64, h = 8 + q() * 30;
+      g.fillStyle = `rgba(255,255,255,${0.15 + q() * 0.4})`;
+      const x = q() * 127;
+      for (const d of [-64, 0]) g.fillRect(x, y + d, 1 + q() * 1.6, h);
+    }
+  }, { repeat: [5, 1], color: false });
+  {
+    const veil = (r0, y0, r1, y1) => new THREE.LatheGeometry(Array.from({ length: 7 }, (_, i) => new THREE.Vector2(lerp(r0, r1, i / 6), lerp(y0, y1, (i / 6) ** 2))), 28);
+    const mat = new THREE.MeshLambertMaterial({ color: '#eaf6fa', emissive: '#6f8e98', alphaMap: pour, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide });
+    for (const geo of [veil(0.41, 2.09, 0.66, 1.44), veil(0.91, 1.42, 1.3, 0.41)]) {
+      const m = new THREE.InstancedMesh(geo, mat, basins.length);
+      basins.forEach(([x, y, z, s = 1], i) => m.setMatrixAt(i, K.place(x, y, z, 0, s)));
+      m.userData.occludes = false;
+      root.add(m);
+    }
+  }
   spread(root, K.planter(), beds);
   for (const b of beds) grow('tree', b.x, b.y + 0.28, b.z, 2.1), claim(b.x, b.z, 0, b.y > 9 ? 3.6 : 1.8, b.y > 9 ? 3.6 : 1.8);
   for (const [x, , z, s] of basins) claim(x, z, 0, 4.2 * s, 4.2 * s);
@@ -327,7 +375,11 @@ export function build(THREE, { look = 'dia', gate = look !== 'dia' } = {}) {
     if (q < 0.55) grow('tree', x, y, z, 1.4 + r() * 0.7);
     else grow(pick(['budOpen', 'shalebark', 'bud']), x, y, z, 0.3 + r() * 0.25);
   }
-  if (!razed) for (const [x, z] of K.GARDEN(GATE.r)) for (let i = 0; i < 5; i++) grow(pick(['budOpen', 'shalebark', 'shalebark', 'grass']), GATE.x + x + (r() - 0.5) * 0.9, GATE.y + 1.26, GATE.z + z + (r() - 0.5) * 0.9, 0.22 + r() * 0.16);
+  // los canteros de la Puerta: rocabrotes en el medio y corteza de colores alrededor
+  if (!razed) for (const [x, z] of K.GARDEN(GATE.r)) for (let i = 0; i < 16; i++) {
+    const a = i * 2.4, q = 0.17 * Math.sqrt(i);
+    grow(i < 3 ? 'budOpen' : pick(['shalebark', 'shalebark', 'bud', 'grass']), GATE.x + x + cos(a) * q, GATE.y + 1.26, GATE.z + z + sin(a) * q, (i < 3 ? 0.34 : 0.2) + r() * 0.1);
+  }
   // los muros que ninguna casa tapa
   const nooks = K.NOOKS.map(() => []);
   RINGS.forEach((R, i) => {
@@ -417,7 +469,7 @@ export function build(THREE, { look = 'dia', gate = look !== 'dia' } = {}) {
 
   const { spots, walls } = buildSlopes(THREE, {
     root, slopes, rock, shore: [], place: K.place, noise: n,
-    land: { rockAt, mountain, within: (x, y, z) => x > -132 && x < 134 && z > -205 && y > 1.5 && y < 60 && hypot(x - GATE.x, z - GATE.z) > GATE.r + 2.5 && !(x > GATE.x && x < -38 && abs(z - GATE.z) < 5) },
+    land: { rockAt, mountain, more: 1.5, edge: 2.8, within: (x, y, z) => x > -150 && x < 172 && z > -210 && y > 1.5 && y < 60 && hypot(x - GATE.x, z - GATE.z) > GATE.r + 2.5 && !(x > GATE.x && x < -38 && abs(z - GATE.z) < 5) },
   });
   for (const { x, y, z, flat, thick } of spots) {
     if (y > 52) continue;
@@ -433,12 +485,29 @@ export function build(THREE, { look = 'dia', gate = look !== 'dia' } = {}) {
     const x = (r() * 2 - 1) * 59, z = 10.5 + r() * 27;
     if (areaAt(x, z) === 'campo' && roadGap(x, z) > 0.5 && free(x, z, 0.4) && n(x / 7, 0, z / 7) > 0.44) grow(r() < 0.86 ? 'grass' : pick(['bud', 'budOpen']), x, LEVELS[0], z, 0.4 + r() * 0.4);
   }
-  const leaves = [leafMaterial(THREE, time, 0.004), leafMaterial(THREE, time, 0.02)];
+  // hojitas encimadas, de las de abajo (oscuras) a las que tocan el sol
+  const crowns = canvasTexture(THREE, 256, 256, (g) => {
+    const q = rng('th-hojas');
+    g.fillStyle = 'rgb(58,58,58)';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1500; i++) {
+      const x = q() * 256, y = q() * 256, s = 5 + q() * 5, a = q() * TAU, v = Math.round(72 + (i / 1500) * 92 + q() * 36);
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) {
+        if (x + dx < -s || x + dx > 256 + s || y + dy < -s || y + dy > 256 + s) continue;
+        g.beginPath();
+        g.ellipse(x + dx, y + dy, s, s * 0.46, a, 0, TAU);
+        g.fill();
+      }
+    }
+  }, { repeat: [1, 1], color: false });
+  const leaves = [leafMaterial(THREE, time, 0.004), leafMaterial(THREE, time, 0.02), leafMaterial(THREE, time, 0.02, crowns)];
   for (const [kind, list] of Object.entries(plants)) {
     if (!list.length) continue;
     const k = new Sprout(THREE, `kh-${kind}`);
+    k.smooth = true;
     GREEN[kind](k);
-    const m = new THREE.InstancedMesh(k.geometry(), leaves[kind === 'bud' || kind === 'shalebark' ? 0 : 1], list.length);
+    const m = new THREE.InstancedMesh(k.geometry(), leaves[kind === 'bud' || kind === 'shalebark' ? 0 : /tree|vine/.test(kind) ? 2 : 1], list.length);
     list.forEach((o, i) => {
       m.setMatrixAt(i, K.place(o.x, o.y, o.z, o.ry, o.s));
       m.setColorAt(i, o.tint);
@@ -581,6 +650,7 @@ export function build(THREE, { look = 'dia', gate = look !== 'dia' } = {}) {
     update(dt) {
       const t = (time.value += dt);
       water.uniforms.uT.value = t;
+      pour.offset.y = (t * 0.9) % 1;
       sail(t);
       harbor.update(t);
       stroll(t);

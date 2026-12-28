@@ -254,7 +254,9 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   `look: 'tormenta'` es la ciudad golpeada y `gate`, si la Puerta está abierta. El puerto y las
   laderas son los de Kharbranth, con la planta de Thaylen (`plan` en `buildHarbor`, `land` en
   `buildSlopes`, `rockAt` en `carve`): sin esos parámetros hacen Kharbranth, y al cambiarlos
-  hay que mirar las dos ciudades.
+  hay que mirar las dos ciudades. La costa de la isla sale de `NORTH`, `FRONT` y `SOUTH` (con
+  las caletas y los cabos que suma `rockAt`) y los islotes, de `ISLETS`. En `land`, `more` pone
+  más matas y `edge` dice cuánta pendiente aguantan.
 - `js/art/agua3d.js` es el agua animada, que usan Elendel, la Corte, Kharbranth y Thaylen.
 - `rockMaterial` (en `piezas3d.js`) pinta roca según su lugar en el mundo, con
   vetas y nieve, sin estirarse en las paredes verticales. `skyDome` (en
