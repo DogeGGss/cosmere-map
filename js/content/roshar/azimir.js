@@ -209,6 +209,11 @@ function art({ gateOpen = false, siege = false } = {}) {
   ].join('');
 }
 
+/** La planta, para el modelo 3D (3d/azimir.js). */
+export const PLAN = { PALACE, PARK, MARKET, STEP, HALF, PLAZAS, ROADS, edge, trim };
+
+const scene = (options) => ({ load: () => import('./3d/azimir.js'), options });
+
 const base = { width: 1000, height: 640, maxZoom: 8, theme: THEMES.azirTerrain, hotspots: [] };
 
 export default {
@@ -220,7 +225,7 @@ export default {
   summary:
     'La capital de Azir, una de las ciudades más grandes y antiguas de Roshar. Sus calles forman una grilla perfecta y muchos techos son de bronce, creados por un Moldeador de Almas.',
   books: ['Palabras radiantes', 'Danzante del filo', 'Juramentada', 'Viento y verdad'],
-  map: { ...base, art: () => art() },
+  map: { ...base, art: () => art(), scene: scene({ look: 'dia' }) },
   states: [
     {
       to: 'era-soledad',
@@ -235,13 +240,13 @@ export default {
       from: 'tormenta-eterna',
       summary:
         'Gawx, salvado por Lift, es coronado Primer Aqasix como Yanagawn I. Azir se une a la coalición de Dalinar y la Puerta Juramentada del Gran Mercado se reabre hacia Urithiru.',
-      map: { ...base, art: () => art({ gateOpen: true }), hotspots: [{ place: 'urithiru', x: MARKET.x, y: MARKET.y, label: 'Puerta a Urithiru' }] },
+      map: { ...base, art: () => art({ gateOpen: true }), scene: scene({ look: 'puerta' }), hotspots: [{ place: 'urithiru', x: MARKET.x, y: MARKET.y, label: 'Puerta a Urithiru' }] },
     },
     {
       from: 'viento-verdad',
       summary:
         'Durante diez días Odium intenta tomarla a través de la Puerta Juramentada, sitiada bajo la cúpula del Gran Mercado. La ciudad cae al noveno, pero Adolin y los suyos conservan el palacio y el trono hasta el final, y Azir sigue siendo libre.',
-      map: { ...base, art: () => art({ siege: true }) },
+      map: { ...base, art: () => art({ siege: true }), scene: scene({ look: 'asedio' }) },
     },
   ],
 };

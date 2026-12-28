@@ -16,7 +16,7 @@ import { resolve, momentsWhereExists } from '../js/core/registry.js';
 
 const W = 480, H = 300;
 /** Cuánto se acerca cada una respecto de la vista de entrada (menos es más cerca). */
-const NEAR = { default: 1.75, urithiru: 2.5, 'kredik-shaw': 2.3, luthadel: 1.95, kharbranth: 2.5, 'corte-dioses': 2.25 };
+const NEAR = { default: 1.75, urithiru: 2.5, 'kredik-shaw': 2.3, luthadel: 1.95, azimir: 1.7, kharbranth: 2.5, 'corte-dioses': 2.25 };
 const log = document.querySelector('#log');
 async function photo(id) {
   const { load, options } = resolve(id, momentsWhereExists(id)[0]).map.scene;

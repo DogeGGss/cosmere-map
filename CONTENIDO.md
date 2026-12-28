@@ -191,7 +191,7 @@ const ZONES = [
 ### Estructuras en 3D
 
 Algunos lugares importantes (Urithiru, Kholinar y su palacio, las Llanuras
-Quebradas, Kharbranth, Luthadel, Kredik Shaw, Elendel y la Corte de los Dioses) se entienden mejor en volumen que desde arriba. Para esas, el mapa lleva un
+Quebradas, Kharbranth, Azimir, Luthadel, Kredik Shaw, Elendel y la Corte de los Dioses) se entienden mejor en volumen que desde arriba. Para esas, el mapa lleva un
 modelo 3D que se abre primero; el botón **2D / 3D** pasa al plano y vuelve.
 
 ```js
@@ -235,6 +235,12 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   así no queda nada en el aire ni pisando el camino, una escalinata o la roca;
   `3d/kharbranth-piezas.js` tiene las casas, el Cónclave, el puerto y los barcos, y
   también sus versiones destruidas (`look: 'ruina'`).
+- `js/content/roshar/3d/azimir.js` es Azimir, con la planta de `js/content/roshar/azimir.js` (`PLAN`). La
+  ciudad es simétrica: `layout` arma la mitad este y la refleja (`pair`). Primero pone los frentes de las
+  avenidas y después las manzanas, y nada se encima porque cada casa se prueba con `hits`. La arquitectura está
+  inventada a partir de lo poco que dicen los libros (cuadrícula, piedra, cúpulas y árboles de bronce, estampados):
+  las casas están en `HOUSES`, en `azimir-piezas.js`, y cada fachada es una fila de paños de una sola lámina
+  (`BAYS`, en `azimir-laminas.js`). Para sumar un tipo de casa alcanza con decir qué paño va en cada lado.
 - `js/art/agua3d.js` es el agua animada, que usan Elendel, la Corte y Kharbranth.
 - `rockMaterial` (en `piezas3d.js`) pinta roca según su lugar en el mundo, con
   vetas y nieve, sin estirarse en las paredes verticales. `skyDome` (en
