@@ -53,7 +53,7 @@ const arbor = (tops) => (k) => {
     k.canopy([x, y, z], s, s * 0.5, 9, 0.13, '#4a5a2c', '#a3ab5a');
   }
 };
-const GREEN = {
+export const GREEN = {
   bud: (k) => k.sheet(19, 4, (u, v) => {
     const a = u * TAU, rib = abs(cos(a * 3)), q = 0.78 + 0.22 * rib;
     return [cos(a) * sin(0.95 + v * 2.18) * q * 1.05, 0.96 * (1 - (1 - v) ** 1.7) * (0.92 + 0.08 * rib), sin(a) * sin(0.95 + v * 2.18) * q * 1.05];

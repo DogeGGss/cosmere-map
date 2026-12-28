@@ -968,6 +968,6 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
 
   return {
     Pieza, V, place, mats, piece, spread, HOUSES, TALL, NOOKS, cart, post, lantern, basin, planter, hospital, bell, belfry, BELL_AT, chime, conclave, lighthouse, awning, ship, robed,
-    wrecks, heap, fallenBell, brokenConclave, brokenLighthouse,
+    wrecks, heap, fallenBell, brokenConclave, brokenLighthouse, painted, pillar, row, railing, stud, window, statue, shard, rubble,
   };
 }

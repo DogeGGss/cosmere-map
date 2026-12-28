@@ -64,7 +64,7 @@ function stack(THREE, seed, noise) {
  * corre cada punto para afuera o para adentro, con capas que sobresalen, grietas
  * y contrafuertes. Donde empieza la ciudad no se mueve nada.
  */
-export function carve(slopes, noise) {
+export function carve(slopes, noise, { rockAt: rockAt_ = rockAt, box: [x0, x1, z0, z1] = [-135, 135, -150, 1e6] } = {}) {
   let { pos, idx } = slopes;
   const nor = new Float64Array(pos.length), STEP = LITE ? 4.4 : 2.1;
   for (let t = 0; t < idx.length; t += 3) {
@@ -78,7 +78,8 @@ export function carve(slopes, noise) {
     dir.push((nor[i] / l) * s, (nor[i + 1] / l) * s, (nor[i + 2] / l) * s);
   }
   pos = pos.slice();
-  const cut = (a, b) => abs(pos[a * 3 + 1] - pos[b * 3 + 1]) > STEP && abs(pos[a * 3]) < 135 && pos[a * 3 + 2] > -150 && abs(pos[b * 3]) < 135 && pos[b * 3 + 2] > -150;
+  const near = (a) => pos[a * 3] > x0 && pos[a * 3] < x1 && pos[a * 3 + 2] > z0 && pos[a * 3 + 2] < z1;
+  const cut = (a, b) => abs(pos[a * 3 + 1] - pos[b * 3 + 1]) > STEP && near(a) && near(b);
   for (let pass = 0; pass < 5; pass++) {
     const mids = new Map(), next = [];
     const mid = (a, b) => {
@@ -108,8 +109,8 @@ export function carve(slopes, noise) {
   }
   for (let i = 0; i < pos.length; i += 3) {
     const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]], ny = dir[i + 1], up = 1 - min(1, max(0, (ny - 0.45) / 0.35));
-    if (!up || abs(x) > 140 || z < -156) continue;
-    const { d } = rockAt(x, z), free = min(1, max(0, (d - 1.6) / 3)), l = hypot(dir[i], dir[i + 2]) || 1;
+    if (!up || x < x0 - 5 || x > x1 + 5 || z < z0 - 6) continue;
+    const { d } = rockAt_(x, z), free = min(1, max(0, (d - 1.6) / 3)), l = hypot(dir[i], dir[i + 2]) || 1;
     if (!free) continue;
     // capas: cada una sale de golpe y se mete de a poco; el alto cambia de un lado al otro
     const bed = y / 3.1 + noise(x / 21, 3, z / 21) * 2.4, fine = y / 1.05 + noise(x / 9, 8, z / 9) * 1.6, f = bed - floor(bed), layer = floor(bed);
@@ -137,13 +138,14 @@ export function shoreRocks() {
  * @param slopes la malla de la montaña: `pos` e `idx`; `rock`, su material.
  * @returns `spots`: lugares para plantas, `{ x, y, z, flat, thick }` (qué tan llano, y qué tan tupido es ahí); `walls`: para enredaderas, con su `ry`.
  */
-export function buildSlopes(THREE, { root, slopes, rock, shore, place, noise }) {
+export function buildSlopes(THREE, { root, slopes, rock, shore, place, noise, land = {} }) {
+  const { rockAt: rockAt_ = rockAt, mountain: mountain_ = mountain, within = (x, y, z) => abs(x) <= 150 && z >= -165 && y >= 1.5 && hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) >= 10 } = land;
   const r = rng('kh-laderas'), { pos, idx } = slopes, at = (i) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
   const steep = [], level = [];
   for (let t = 0; t < idx.length; t += 3) {
     const [A, B, C] = [at(idx[t]), at(idx[t + 1]), at(idx[t + 2])], x = (A[0] + B[0] + C[0]) / 3, y = (A[1] + B[1] + C[1]) / 3, z = (A[2] + B[2] + C[2]) / 3;
-    if (abs(x) > 150 || z < -165 || y < 1.5 || hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) < 10) continue;
-    const { d } = rockAt(x, z);
+    if (!within(x, y, z)) continue;
+    const { d } = rockAt_(x, z);
     if (d < 1) continue;
     const e = B.map((q, j) => q - A[j]), f = C.map((q, j) => q - A[j]);
     let n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
@@ -171,17 +173,17 @@ export function buildSlopes(THREE, { root, slopes, rock, shore, place, noise }) 
   };
   for (let i = 0, n = LITE ? 80 : 170; i < n; i++) {
     const t = bySize(), [x, y, z] = on(t), s = 0.8 + r() ** 2 * 2;
-    if (rockAt(x, z).d < s * 1.35 + 0.8 || y < 1) continue; // lejos de las casas
+    if (rockAt_(x, z).d < s * 1.35 + 0.8 || y < 1) continue; // lejos de las casas
     crags[floor(r() * KINDS)].push([x - t.n[0] * s * 0.5, y, z - t.n[2] * s * 0.5, r() * TAU, [s * (1.1 + r() * 0.7), s * (0.3 + r() * 0.35), s * (0.9 + r() * 0.5)]]);
   }
   for (let i = 0, n = LITE ? 160 : 520; i < n; i++) {
     const t = pick(level), [x, y, z] = on(t), s = 0.22 + r() ** 3 * 1.5;
-    if (rockAt(x, z).d < s + 1 || noise(x / 9 + 60, 1, z / 9) < 0.47) continue;
+    if (rockAt_(x, z).d < s + 1 || noise(x / 9 + 60, 1, z / 9) < 0.47) continue;
     stones[floor(r() * KINDS)].push([x, y + s * 0.12, z, r() * TAU, [s * (1 + r() * 0.4), s * (0.6 + r() * 0.5), s]]);
   }
   shore.forEach(([x, z, s, h], i) => {
     if (h > 4) towers[i % 2].push([x, h * 0.5 - 1, z, r() * TAU, [s * 1.15, h, s * 1.15]]);
-    else stones[i % KINDS].push([x, max(-0.1, mountain(x, z)) + s * 0.05, z, r() * TAU, [s * (1 + r() * 0.4), h, s]]);
+    else stones[i % KINDS].push([x, max(-0.1, mountain_(x, z)) + s * 0.05, z, r() * TAU, [s * (1 + r() * 0.4), h, s]]);
   });
   const lay = (geo, list) => {
     if (!list.length) return;

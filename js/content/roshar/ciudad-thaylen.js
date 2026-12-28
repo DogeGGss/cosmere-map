@@ -301,6 +301,7 @@ function art({ ruined = false, gate: open = ruined } = {}) {
 }
 
 const base = { width: 1000, height: 640, maxZoom: 8, theme: THEMES.rosharTerrain, hotspots: [] };
+const city3d = () => import('./3d/ciudad-thaylen.js');
 
 export default {
   id: 'ciudad-thaylen',
@@ -311,19 +312,19 @@ export default {
   summary:
     'La capital de Thaylenah, en la costa noroeste de su isla mayor. Gran puerto de comercio y banca, construida en la ladera y protegida de las tormentas por las montañas.',
   books: ['Juramentada', 'Viento y verdad'],
-  map: { ...base, art: () => art() },
+  map: { ...base, art: () => art(), scene: { load: city3d } },
   states: [
     {
       from: 'tormenta-eterna',
       summary:
         'La Tormenta Eterna golpea de lleno la ciudad y arrasa los muelles. Al final de Juramentada, la Batalla del Campo de Thaylen enfrenta a la coalición de Dalinar con las fuerzas de Odium.',
-      map: { ...base, art: () => art({ ruined: true }), hotspots: [{ place: 'urithiru', x: GATE.x, y: GATE.y, label: 'Puerta a Urithiru', labelPos: 'above' }] },
+      map: { ...base, art: () => art({ ruined: true }), hotspots: [{ place: 'urithiru', x: GATE.x, y: GATE.y, label: 'Puerta a Urithiru', labelPos: 'above' }], scene: { load: city3d, options: { look: 'tormenta' } } },
     },
     {
       from: 'viento-verdad',
       summary:
         'Odium no la toma por la fuerza: debate con Jasnah delante de la reina Fen, gana la discusión y Thaylenah deja la coalición para pasarse a su lado.',
-      map: { ...base, art: () => art({ ruined: true, gate: false }) },
+      map: { ...base, art: () => art({ ruined: true, gate: false }), scene: { load: city3d, options: { look: 'tormenta', gate: false } } },
     },
   ],
 };

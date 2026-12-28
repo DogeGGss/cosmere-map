@@ -16,6 +16,10 @@ const ease = (t) => ((t = max(0, min(1, t))), t * t * (3 - 2 * t));
 /** Dónde están los muelles, y a qué altura queda su piso. */
 export const PIERS = [-50, -33, -16, 12, 29, 46];
 const DECK = 0.97, CRANES = [-41, -7, 21, 38];
+const KHARBRANTH = {
+  PIERS, CRANES, STAIRS, stairX, roadNear, terraceAt, seed: 'kh-puerto',
+  rada: [[-58, 38, 0.4], [-41.5, 36, 2.8], [-7, 33, 0.9], [2, 39, 3.6], [20.5, 36, 5.6], [38, 37, 2.2], [57, 34, 1]],
+};
 
 /* ---------- la gente: miran hacia +x ---------- */
 
@@ -438,10 +442,12 @@ function skyeels(THREE, root, time) {
 /**
  * @param K las piezas de la ciudad; `fixed`, lo que va fundido en una sola malla;
  *   `walkers`, las mallas que se mueven (no se funden ni dan sombra).
+ *   `plan`: para otra ciudad, sus muelles, sus grúas y por dónde pasan sus caminos (la ribera va siempre en z = 7).
  * @returns `busy(x, z)`: si un punto del muelle está ocupado; `crew`: gente quieta, por clase; `update(t)`.
  */
-export function buildHarbor(THREE, { K, H, root, fixed, walkers, time, ruined, tint, paint, sails, dress }) {
-  const { spread, mats } = K, r = rng('kh-puerto'), front = QUAY.front;
+export function buildHarbor(THREE, { K, H, root, fixed, walkers, time, ruined, tint, paint, sails, dress, plan = {} }) {
+  const { PIERS, CRANES, STAIRS, stairX, roadNear, terraceAt, seed, rada } = { ...KHARBRANTH, ...plan };
+  const { spread, mats } = K, r = rng(seed), front = QUAY.front;
   const pick = (list) => list[floor(r() * list.length)], taken = [];
   const busy = (x, z, gap = 0.3) => taken.some(([a, b, q]) => hypot(a - x, b - z) < q + gap);
   const folk = { ...harborFolk(THREE, K.Pieza), robed: K.robed() }, crew = Object.fromEntries(Object.keys(folk).map((k) => [k, []]));
@@ -565,7 +571,7 @@ export function buildHarbor(THREE, { K, H, root, fixed, walkers, time, ruined, t
     rope([x, QUAY.y + 0.3, front - 0.1], [x + 0.9, 0.3, front + 0.62], 0.05, 0.013);
   }
   spread(root, H.dinghy(), boats);
-  const rada = [[-58, 38, 0.4], [-41.5, 36, 2.8], [-7, 33, 0.9], [2, 39, 3.6], [20.5, 36, 5.6], [38, 37, 2.2], [57, 34, 1]];
+
   const smack = [...H.smack().instances(mats, rada.map(([x, z, ry], i) => ({ x, y: 0, z, ry, tint: tint(sails[(i * 2 + 1) % sails.length], 0.1) }))).children];
   for (const m of smack) {
     if (m.material.name !== 'vela') m.instanceColor = null;

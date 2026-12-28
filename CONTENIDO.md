@@ -245,7 +245,17 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
 - `js/content/roshar/3d/kharbranth-laderas.js` son las laderas: `carve` da relieve a los
   paredones sin tocar el borde de la ciudad, `shoreRocks` pone las piedras y farallones de la
   costa (los barcos pasan por afuera) y `buildSlopes` elige dónde van piedras y plantas.
-- `js/art/agua3d.js` es el agua animada, que usan Elendel, la Corte y Kharbranth.
+- `js/content/roshar/thaylen-plano.js` es la planta de Ciudad Thaylen: la muralla, los
+  distritos, las terrazas (`RINGS`, `LEVELS`), las calles y la montaña. `heightOf(x, z)` da la
+  altura del suelo y `areaAt` en qué distrito cae un punto: todo se apoya con esas dos. Una
+  calle con `k` existe sólo en esa terraza. En `3d/`, `thaylen-suelo.js` arma el piso, las
+  rampas y la muralla (`BREACH` es la brecha de la batalla), `thaylen-piezas.js` las casas
+  (`HOUSES`), los templos, el palacio y la Puerta Jurada, y `ciudad-thaylen.js` junta todo:
+  `look: 'tormenta'` es la ciudad golpeada y `gate`, si la Puerta está abierta. El puerto y las
+  laderas son los de Kharbranth, con la planta de Thaylen (`plan` en `buildHarbor`, `land` en
+  `buildSlopes`, `rockAt` en `carve`): sin esos parámetros hacen Kharbranth, y al cambiarlos
+  hay que mirar las dos ciudades.
+- `js/art/agua3d.js` es el agua animada, que usan Elendel, la Corte, Kharbranth y Thaylen.
 - `rockMaterial` (en `piezas3d.js`) pinta roca según su lugar en el mundo, con
   vetas y nieve, sin estirarse en las paredes verticales. `skyDome` (en
   `js/views/scene3d.js`) es un cielo que en el horizonte tiene el color de la
