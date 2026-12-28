@@ -2,7 +2,8 @@
  * Kharbranth en 3D, vista desde la bahía: la ciudad en terrazas que sube por
  * una grieta de la montaña, la Ralinsa en zigzag de los muelles al Cónclave,
  * los campanarios, el puerto y los cabos que la protegen de las tormentas. La
- * planta está en ../kharbranth-plano.js y las piezas en kharbranth-piezas.js.
+ * planta está en ../kharbranth-plano.js, las piezas en kharbranth-piezas.js y el
+ * puerto entero en kharbranth-puerto.js.
  *
  * `look`: 'dia', la ciudad viva; 'ruina', después de que Odium la destruye.
  */
@@ -17,6 +18,7 @@ import {
   TERRACES, TOP, QUAY, BACK, ROAD, ROAD_W, ROAD_CUT, ROAD_STEP, ROAD_DIR, STAIRS, LIGHTHOUSE, levelOf, halfWidth, limit, front, terraceAt, roadNear, stairX, rockAt, mountain,
 } from '../kharbranth-plano.js';
 import { kharbranthKit } from './kharbranth-piezas.js';
+import { harborKit, buildHarbor } from './kharbranth-puerto.js';
 
 const { sin, cos, PI, abs, min, max, floor, hypot, atan2 } = Math;
 const TAU = PI * 2;
@@ -88,7 +90,7 @@ export function build(THREE, { look = 'dia' } = {}) {
   const L = LOOKS[look], ruined = look === 'ruina';
   const root = new THREE.Group(), time = { value: 0 };
   const fog = new THREE.Fog(L.fog, 260, 900);
-  const K = kharbranthKit(THREE, { ruined }), { Pieza, mats, spread } = K;
+  const K = kharbranthKit(THREE, { ruined }), { Pieza, mats, spread } = K, H = harborKit(THREE, K, { ruined });
   const r = rng('kharbranth-3d'), n = makeNoise3('kharbranth-3d');
   const pick = (list) => list[floor(r() * list.length)];
   const tint = (hex, k = 0.12) => new THREE.Color(hex).multiplyScalar(1 - k / 2 + r() * k);
@@ -543,7 +545,7 @@ export function build(THREE, { look = 'dia' } = {}) {
   const beds = [-14.5, -5, 5, 14.5].map((x) => ({ x, y: square, z: rowZ }));
   spread(root, K.planter(), beds);
   K.NOOKS.forEach((p, i) => nooks[i].length && spread(root, p, nooks[i]));
-  if (!ruined && yards.length) spread(root, K.stall(), yards.map((o) => ({ ...o, tint: tint(pick(PAINT), 0.2) })));
+  if (!ruined && yards.length) for (const k of [0, 1, 2]) spread(root, H.stall(k), yards.filter((_, i) => i % 3 === k).map((o) => ({ ...o, tint: tint(pick(PAINT), 0.2) })));
 
   // las escalinatas
   const flight = K.piece((p) => {
@@ -570,36 +572,14 @@ export function build(THREE, { look = 'dia' } = {}) {
 
   /* ---------- el puerto ---------- */
 
-  const piers = [-50, -33, -16, 12, 29, 46], berths = [];
-  piers.forEach((x, i) => {
-    const l = ruined ? 4 + (i % 3) * 3.4 : 15 + (i % 3) * 5;
-    fixed.absorb(K.pier(l), x, 0, QUAY.front - 0.2);
-    berths.push([x + 3.1, QUAY.front + l * 0.58, i], [x - 3.1, QUAY.front + l * 0.62, i + 3]);
-  });
-  // la boca de los depósitos, en arcos, bajo el muelle
-  for (let x = -62; x <= 62; x += 3.6) if (piers.every((p) => abs(p - x) > 1.9)) fixed.arch(x, -0.9, QUAY.front + 0.01, 0, 1.7, 1.85, { fill: 'hueco', mullion: false, border: 0.2 });
-  fixed.box('claro', 134, 0.24, 0.5, 0, QUAY.y - 0.06, QUAY.front - 0.2);
-  for (let x = -62; x <= 62; x += 3.6) fixed.lathe('oscuro', [[0.16, 0], [0.13, 0.3], [0.2, 0.36], [0.2, 0.46], [0, 0.5]], x + 1.8, QUAY.y + 0.18, QUAY.front - 0.3, 8);
-  if (!ruined) {
-    for (const x of [-41, -7, 21, 38]) fixed.absorb(K.crane(), x, QUAY.y, QUAY.front - 2, 0.2);
-    for (let i = 0; i < 15; i++) fixed.absorb(K.crates(`kh-cajas-${i}`), -60 + i * 8.5 + r() * 2, QUAY.y, QUAY.front - 1.7 - r() * 0.6, (r() - 0.5) * 0.5);
-    const stalls = [];
-    for (let x = -58; x < 60; x += 3.1 + r() * 2.6) if (roadNear(x, 2).d > 3.2 && roadNear(x - 1, 0).d > 2.6 && roadNear(x + 1, 0).d > 2.6) stalls.push({ x, y: QUAY.y, z: 1.2 + r() * 1.4, ry: (r() - 0.5) * 0.3, tint: tint(pick(PAINT), 0.2) });
-    spread(root, K.stall(), stalls);
-  }
+  const dress = () => new THREE.Color(pick(CLOTHES)), walkers = [];
+  const harbor = buildHarbor(THREE, { K, H, root, fixed, walkers, ruined, tint, dress, time, paint: PAINT, sails: SAILS });
   for (const m of fixed.group(mats, { occludes: false }).children.slice()) root.add(m);
 
   /* ---------- barcos ---------- */
 
-  const fleet = [], docked = [];
+  const fleet = [];
   if (!ruined) {
-    const hulls = [K.ship({ masts: 2, furled: true }), K.ship({ masts: 3, furled: true })];
-    berths.forEach(([x, z, i], j) => {
-      if ((j * 5) % 7 === 2) return;
-      docked.push({ kind: j % 3 ? 0 : 1, x, z, ry: PI / 2 + (r() - 0.5) * 0.06, s: 0.92 + r() * 0.22, tint: tint(SAILS[i % SAILS.length], 0.05) });
-    });
-    hulls.forEach((h, k) => docked.some((d) => d.kind === k) && spread(root, h, docked.filter((d) => d.kind === k)));
-    spread(root, K.dinghy(), Array.from({ length: 16 }, (_, i) => ({ x: piers[i % 6] + (r() < 0.5 ? 1.75 : -1.75), y: 0.06, z: QUAY.front + 1.6 + r() * 2.2, ry: PI / 2 + (r() - 0.5) * 0.5, s: 0.9 })));
     // los que navegan dan vueltas por la bahía, cada uno por su camino: [centro z, ancho, largo, dónde arranca, vueltas]
     const sailing = K.ship({ masts: 3 });
     for (const [cz, a, b, at, dir, s, c] of [[96, 48, 26, 0.1, 1, 1.15, 0], [96, 48, 26, 0.6, 1, 1, 2], [96, 104, 50, 0.32, 1, 1.35, 1], [96, 104, 50, 0.77, 1, 1.2, 5]]) {
@@ -663,12 +643,11 @@ export function build(THREE, { look = 'dia' } = {}) {
 
   /* ---------- la gente ---------- */
 
-  const walkers = [], person = K.robed();
+  const person = K.robed();
   let stroll = () => {}, ring = () => {};
   if (!ruined) {
-    const folk = [], dress = () => new THREE.Color(pick(CLOTHES));
+    const folk = harbor.crew.robed;
     const stand = (x, y, z, ry = r() * TAU) => folk.push({ x, y, z, ry, s: 1.15 + r() * 0.2, tint: dress() });
-    for (let i = 0; i < (LITE ? 90 : 230); i++) stand((r() * 2 - 1) * 60, QUAY.y + 0.02, 2.9 + r() * 1.9);
     for (let i = 0; i < (LITE ? 130 : 380); i++) { // en las veredas de las terrazas
       const k = 1 + floor(r() * TERRACES), x = (r() * 2 - 1) * (halfWidth(k) - 2), z = front(k, x) - 0.4 - r() * 0.8;
       if (roadNear(x, z).d > ROAD_CUT + 0.4 && !used.has(spot(x, z)) && abs(x) < limit(k, x) - 1.5 && STAIRS.every((_, i) => abs(stairX(i, k + 1) - x) > 1)) stand(x, levelOf(k) + 0.02, z);
@@ -678,6 +657,7 @@ export function build(THREE, { look = 'dia' } = {}) {
       if ([-9, 9].every((c) => hypot(x - c, z - rowZ) > 2.4) && beds.every((b) => hypot(x - b.x, z - b.z) > 1.4)) stand(x, square + 0.02, z);
     }
     spread(root, person, folk);
+    for (const kind of ['peon', 'dama', 'pescador']) spread(root, harbor.folk[kind], harbor.crew[kind]);
     // los que suben y bajan por la Ralinsa
     const crowd = Array.from({ length: LITE ? 70 : 170 }, () => ({ at: r() * (ROAD.length - 1), v: (0.55 + r() * 0.5) * (r() < 0.5 ? 1 : -1), lane: 0.65 + r() * 0.4, s: 1.15 + r() * 0.2, step: r() * 6, x: 0, z: 0, tint: dress() }));
     // los carritos van despacio por el medio, uno por mano, y adelante de cada uno va quien lo lleva
@@ -808,6 +788,7 @@ export function build(THREE, { look = 'dia' } = {}) {
       const t = (time.value += dt);
       water.uniforms.uT.value = t;
       sail(t);
+      harbor.update(t);
       stroll(t);
       ring(t);
       fume(t);

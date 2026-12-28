@@ -233,9 +233,13 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   sus propios muros, que se abren donde queda a la altura de una calle. En
   `3d/kharbranth.js` nada se apoya sin pasar por `fits` (casas), `firm` (plantas) o `pile` (escombros):
   así no queda nada en el aire ni pisando el camino, una escalinata o la roca;
-  `3d/kharbranth-piezas.js` tiene las casas, el Cónclave, el puerto y los barcos, y
+  `3d/kharbranth-piezas.js` tiene las casas, el Cónclave y los barcos, y
   también sus versiones destruidas (`look: 'ruina'`): `shard` arma un muro roto con
   ventanas huecas de verdad, y `WRECKS` son las casas quemadas, cada una de otra forma.
+- `js/content/roshar/3d/kharbranth-puerto.js` es el puerto: muelles, grúas, carga (`CARGO`),
+  puestos y la gente que trabaja ahí. Lo que ocupa lugar en la ribera pasa por `quayFree` y
+  se anota en `taken`, y la gente lo esquiva; los cargadores van y vienen por el `path` de
+  cada barco amarrado (cubierta, planchada, muelle, rampa, ribera).
 - `js/art/agua3d.js` es el agua animada, que usan Elendel, la Corte y Kharbranth.
 - `rockMaterial` (en `piezas3d.js`) pinta roca según su lugar en el mundo, con
   vetas y nieve, sin estirarse en las paredes verticales. `skyDome` (en

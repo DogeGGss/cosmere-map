@@ -297,7 +297,7 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
     madera: painted(THREE, scaled(blocks(THREE, soot('#a98a63', 0.55), 'kb-madera', { rows: 10, cols: 1, vary: 0.13, gap: 1, size: 192 }), 2.2)),
     oscuro: lam({ color: soot('#4a3424', 0.68) }),
     casco: painted(THREE, (() => {
-      const t = blocks(THREE, '#8a5f3c', 'kb-casco', { rows: 12, cols: 2, vary: 0.12, gap: 2, size: 256 });
+      const t = blocks(THREE, soot('#8a5f3c', 0.6), 'kb-casco', { rows: 12, cols: 2, vary: 0.12, gap: 2, size: 256 });
       return scaled(t, 2.6);
     })(), { extra: { side: THREE.DoubleSide } }),
     vela: painted(THREE, scaled(sail, 1.6), { extra: { side: THREE.DoubleSide } }),
@@ -633,31 +633,6 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
 
   /* ---------- el puerto ---------- */
 
-  const pier = (l) => piece((p) => {
-    p.box('madera', 2.6, 0.22, l, 0, 0.75, l / 2);
-    for (let z = 1.2; z < l; z += 2.6) {
-      p.box('oscuro', 2.9, 0.18, 0.3, 0, 0.55, z);
-      for (const s of [-1, 1]) p.box('oscuro', 0.3, 3.6, 0.3, s * 1.28, -2.2, z);
-    }
-  });
-  /** Grúa de madera, con su carga colgando. */
-  const crane = () => piece((p) => {
-    p.prism('madera', oct(1.5, 1.5), 0, 0.3).box('madera', 0.34, 3.6, 0.34, 0, 0.3, 0);
-    p.beam('madera', [0, 3.5, -1.1], [0, 4.7, 3.2], 0.13).beam('oscuro', [0, 1.4, 0], [0, 4, 1.4], 0.09).beam('oscuro', [0, 4.62, 3.05], [0, 2.1, 3.05], 0.03);
-    p.box('madera', 0.75, 0.55, 0.75, 0, 1.6, 3.05).lathe('oscuro', [[0.42, 1.1], [0.42, 1.2]], 0.25, 0, 0, 10);
-  });
-  const crates = (seed) => piece((p) => {
-    const r = rng(seed);
-    for (let i = 0; i < 6; i++) p.box('madera', 0.45 + r() * 0.25, 0.4 + r() * 0.2, 0.45 + r() * 0.2, (r() - 0.5) * 1.9, i > 3 ? 0.52 : 0.02 * i, (r() - 0.5) * 1.2, r() * 0.5);
-    for (let i = 0; i < 4; i++) p.lathe('casco', [[0.18, 0], [0.24, 0.2], [0.24, 0.35], [0.18, 0.55], [0, 0.55]], 1 + (i % 2) * 0.5, 0, (i >> 1) * 0.5 - 0.3, 9);
-  });
-  /** Puesto de mercado con toldo del color de cada copia. */
-  const stall = () => piece((p) => {
-    p.box('madera', 1.9, 0.6, 0.7, 0, 0, 0.25);
-    for (const x of [-0.95, 0.95]) for (const [z, h] of [[-0.6, 1.7], [0.75, 1.4]]) p.box('oscuro', 0.07, h, 0.07, x, 0, z);
-    p.add('vela', new THREE.PlaneGeometry(2.3, 1.75, 4, 1).rotateX(-PI / 2 + 0.21).translate(0, 1.58, 0.12));
-    for (let i = 0; i < 7; i++) p.lathe(i % 2 ? 'teja' : 'bronce', [[0, 0], [0.12, 0.03], [0.1, 0.12], [0, 0.15]], -0.75 + i * 0.25, 0.6, 0.25, 6);
-  });
   /** Toldo sobre una puerta. */
   const awning = () => piece((p) => {
     p.add('vela', new THREE.PlaneGeometry(1.7, 0.95, 4, 1).rotateX(-PI / 2 + 0.45).translate(0, 1.12, 0.45));
@@ -665,7 +640,7 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
   });
 
   /** Barco de mercaderes: casco redondo, castillo a popa, `masts` palos con velas cuadradas. La proa mira a +x y la línea de agua está en y = 0. */
-  function ship({ masts = 2, furled = false, color = '#ffffff' } = {}) {
+  function ship({ masts = 2, furled = false, wreck = false, color = '#ffffff' } = {}) {
     const p = new Pieza(), L = 4.6, half = (u) => 1.25 * (1 - abs(u * 1.02) ** 2.6 * (u > 0 ? 0.98 : 0.34)), top = (u) => 1.05 + 0.55 * u * u + (u < -0.45 ? 0.62 : 0);
     const grid = (nu, nv, fn) => {
       const pos = [], idx = [];
@@ -702,33 +677,60 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
       const u = a * 2 - 1, y = 0.82 + 0.5 * u * u, wide = min(1, (y + 0.7) / (top(u) + 0.7)) ** (0.55 / 0.7);
       return [u * L + 0.55 * max(0, u) * (y + 0.4), y, half(u) * wide * 0.99 * (1 - b * 2)];
     }));
-    p.box('casco', 1.9, 1.35, 1.9, -3.4, 0.8, 0).box('madera', 2.1, 0.12, 2.1, -3.4, 2.15, 0).arches(3, 1.25, -4.62, 1.2, 0, -PI / 2, 0.3, 0.6, { mullion: false, border: 0.06 });
+    p.box('casco', 1.9, 1.35, 1.9, -3.4, 0.8, 0).box('madera', 2.1, 0.12, 2.1, -3.4, 2.15, 0);
+    // el espejo: tres ventanas con marco dorado, balcón y farol
+    for (let i = -1; i < 2; i++) {
+      p.box('bronce', 0.08, 0.6, 0.4, -4.62, 1.25, i * 0.46).box('vidrio', 0.1, 0.48, 0.3, -4.63, 1.31, i * 0.46);
+      p.box('bronce', 0.12, 0.44, 0.03, -4.63, 1.33, i * 0.46).box('bronce', 0.12, 0.03, 0.28, -4.63, 1.54, i * 0.46);
+    }
+    p.box('bronce', 0.14, 0.07, 1.56, -4.62, 1.96, 0).box('oscuro', 0.2, 0.07, 1.5, -4.64, 1.1, 0);
+    p.beam('oscuro', [-4.58, 2.1, 0], [-4.72, 2.75, 0], 0.03).lathe('faro', [[0, 0], [0.09, 0.05], [0.11, 0.2], [0.05, 0.28], [0, 0.34]], -4.72, 2.73, 0, 8);
+    // en cubierta: escotilla con su enrejado, cabrestante, timón y carga amarrada
+    if (!wreck) {
+      const lie = (x) => 0.82 + 0.5 * (x / L) ** 2;
+      p.box('oscuro', 1.1, 0.16, 0.9, 0.15, lie(0.15), 0).box('madera', 0.96, 0.03, 0.76, 0.15, lie(0.15) + 0.15, 0);
+      for (let i = 0; i < 5; i++) p.box('oscuro', 0.04, 0.04, 0.78, -0.23 + i * 0.19, lie(0) + 0.16, 0);
+      p.lathe('oscuro', [[0.2, 0], [0.12, 0.1], [0.12, 0.32], [0.2, 0.36], [0.2, 0.44], [0, 0.46]], 2.75, lie(2.75) - 0.02, 0, 8);
+      for (const a of [0, PI / 2]) p.beam('madera', [2.75 - cos(a) * 0.45, lie(2.75) + 0.38, -sin(a) * 0.45], [2.75 + cos(a) * 0.45, lie(2.75) + 0.38, sin(a) * 0.45], 0.022);
+      p.add('oscuro', new THREE.TorusGeometry(0.24, 0.025, 5, 14).rotateY(PI / 2).translate(-2.95, 2.62, 0)).box('oscuro', 0.1, 0.36, 0.1, -3.03, 2.25, 0);
+      for (let i = 0; i < 3; i++) p.beam('madera', [-2.95, 2.62 - cos((i / 3) * PI) * 0.31, -sin((i / 3) * PI) * 0.31], [-2.95, 2.62 + cos((i / 3) * PI) * 0.31, sin((i / 3) * PI) * 0.31], 0.014);
+      for (const [x, z, s] of [[-0.75, 0.62, 0.34], [-0.75, -0.65, 0.3], [2.1, -0.6, 0.32]]) p.box('madera', s, s * 0.8, s, x, lie(x) - 0.01, z, x).box('oscuro', s * 0.12, s * 0.84, s * 1.04, x, lie(x) - 0.01, z, x);
+      for (const [x, z] of [[0.88, 0.76], [2.15, 0.55]]) p.lathe('casco', [[0.1, 0], [0.135, 0.12], [0.135, 0.22], [0.1, 0.34], [0, 0.34]], x, lie(x) - 0.01, z, 9);
+      p.beam('oscuro', [-2.42, 0.86, 0.6], [-2.12, 0.86, 0.6], 0.02); // el primer peldaño de la toldilla
+      for (let i = 0; i < 5; i++) p.box('madera', 0.16, 0.05, 0.42, -1.95 - i * 0.1, 0.98 + i * 0.25, 0.62);
+    }
     for (const z of [-1, 1]) p.box('oscuro', 2.1, 0.06, 0.06, -3.4, 2.6, z);
     for (let i = 0; i < 5; i++) for (const z of [-1, 1]) p.box('oscuro', 0.05, 0.4, 0.05, -4.4 + i * 0.5, 2.25, z);
-    p.beam('oscuro', [4.4, 1.5, 0], [6.9, 2.7, 0], 0.08);
+    if (!wreck) p.beam('oscuro', [4.4, 1.5, 0], [6.9, 2.7, 0], 0.08);
     const at = masts === 3 ? [[1.9, 6.6], [-0.4, 7.8], [-2.9, 6.2]] : [[1.5, 6.4], [-1.3, 7.2]], cloth = [];
+    if (wreck) at.forEach((m, i) => (m[1] *= i ? 0.42 : 0.72));
     for (const [x, h] of at) {
       p.beam('oscuro', [x, 0.8, 0], [x, h + 0.9, 0], 0.1);
+      if (wreck) {
+        p.beam('oscuro', [x, h * 0.8, -1.5], [x + 0.25, h * 0.62, 1.1], 0.05); // la verga, caída
+        continue;
+      }
       for (const [a, b, w] of [[0.24, 0.62, 1.95], [0.66, 0.95, 1.45]]) {
         const y0 = h * a + 0.5, y1 = h * b + 0.5;
         p.beam('oscuro', [x + 0.1, y1, -w], [x + 0.1, y1, w], 0.055);
         if (furled) p.beam('vela', [x + 0.2, y1 - 0.13, -w * 0.92], [x + 0.2, y1 - 0.13, w * 0.92], 0.13);
         else cloth.push(grid(5, 5, (u, v) => [x + 0.14 + sin(v * PI * 0.85 + 0.3) * 0.62 * (1 - (u * 2 - 1) ** 2 * 0.7), lerp(y1, y0, v), (u * 2 - 1) * w * (0.92 + 0.14 * v)]));
       }
-      for (const z of [-1, 1]) for (const dx of [-0.35, 0.25]) p.beam('oscuro', [x + dx, 1.05, z * 1.15], [x, h * 0.93, 0], 0.018); // obenques
+      if (!wreck) for (const z of [-1, 1]) for (const dx of [-0.35, 0.25]) p.beam('oscuro', [x + dx, 1.05, z * 1.15], [x, h * 0.93, 0], 0.018); // obenques
+      // flechastes: los peldaños de soga de los obenques
+      if (!LITE && !wreck) for (const z of [-1, 1]) for (let i = 1; i < 9; i++) {
+        const q = i / 11, y = lerp(1.05, h * 0.93, q);
+        p.beam('oscuro', [x - 0.35 * (1 - q), y, z * 1.15 * (1 - q)], [x + 0.25 * (1 - q), y, z * 1.15 * (1 - q)], 0.011);
+      }
+      if (!wreck) p.beam('oscuro', [x, h * 0.93, 0], [x === at[0][0] ? 6.5 : at[at.findIndex((m) => m[0] === x) - 1][0], x === at[0][0] ? 2.52 : h * 0.62, 0], 0.016); // estay
     }
-    if (!furled) cloth.push(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([6.7, 2.7, 0, at[0][0] + 0.3, at[0][1] * 0.9, 0.05, 2.6, 2, 0.4], 3)));
+    if (!furled && !wreck) cloth.push(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([6.7, 2.7, 0, at[0][0] + 0.3, at[0][1] * 0.9, 0.05, 2.6, 2, 0.4], 3)));
     for (const g of cloth) p.add('vela', g);
-    p.add('vela', new THREE.PlaneGeometry(1.1, 0.4, 3, 1).translate(-0.55, 0, 0).translate(at.at(-1)[0], at.at(-1)[1] + 0.75, 0));
+    if (!wreck) p.add('vela', new THREE.PlaneGeometry(1.1, 0.4, 3, 1).translate(-0.55, 0, 0).translate(at.at(-1)[0], at.at(-1)[1] + 0.75, 0));
     p.color = new THREE.Color(color);
     return p;
   }
   const lerp = (a, b, t) => a + (b - a) * t;
-  /** Bote de remos. */
-  const dinghy = () => piece((p) => {
-    p.loft('casco', oct(1.5, 0.45, 0.2), -0.12, oct(2.1, 0.8, 0.36), 0.3, 0, 0, { capMat: 'oscuro' });
-    for (const x of [-0.4, 0.3]) p.box('madera', 0.16, 0.05, 0.7, x, 0.31, 0);
-  });
 
   /* ---------- lo que queda después ---------- */
 
@@ -956,7 +958,7 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
   };
 
   return {
-    Pieza, V, place, mats, piece, spread, HOUSES, TALL, NOOKS, cart, post, lantern, basin, planter, hospital, bell, belfry, BELL_AT, chime, conclave, lighthouse, pier, crane, crates, stall, awning, ship, dinghy, robed,
+    Pieza, V, place, mats, piece, spread, HOUSES, TALL, NOOKS, cart, post, lantern, basin, planter, hospital, bell, belfry, BELL_AT, chime, conclave, lighthouse, awning, ship, robed,
     wrecks, heap, fallenBell, brokenConclave, brokenLighthouse,
   };
 }
