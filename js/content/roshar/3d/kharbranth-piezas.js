@@ -181,7 +181,7 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
   const lam = (o) => new THREE.MeshLambertMaterial(o);
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const stone = (color, seed, size, o) => painted(THREE, scaled(blocks(THREE, color, seed, { size: 256, ...o }), size));
-  const soot = (hex, k = 0.62) => (ruined ? `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}` : hex);
+  const soot = (hex, k = 0.62) => (ruined ? `#${new THREE.Color(hex).lerp(new THREE.Color('#8f8a8c'), 0.45).multiplyScalar(k).getHexString()}` : hex);
 
   /** Tela de velas y toldos: paños cosidos, en gris para teñirlos. */
   const sail = canvasTexture(THREE, 128, 128, (g) => {
@@ -196,18 +196,32 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
     for (let x = 0; x < 128; x += 32) g.fillRect(x, 0, 2, 128);
   }, { repeat: [1, 1] });
 
+  /** Revoque liso, en gris: el murete de cada azotea va del color de su casa. */
+  const plaster = canvasTexture(THREE, 128, 128, (g) => {
+    const r = rng('kh-revoque');
+    g.fillStyle = '#e6e6e6';
+    g.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 160; i++) {
+      g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '150,150,150'},${0.05 + r() * 0.08})`;
+      g.fillRect(r() * 128, r() * 128, 6 + r() * 30, 3 + r() * 16);
+    }
+  }, { repeat: [1, 1] });
+
   const mats = {
-    fachada: painted(THREE, facades(THREE), { shift: COLS, soot: ruined }),
-    azotea: painted(THREE, scaled(flagstones(THREE, '#e8e8e8', 'kh-azotea', 7), 3.4), { fade: ruined ? 0 : 0.62 }),
+    fachada: painted(THREE, facades(THREE), { shift: COLS, fade: ruined ? 0 : 0.2, soot: ruined }),
+    azotea: painted(THREE, scaled(blocks(THREE, '#e2e2e2', 'kh-azotea', { rows: 9, cols: 9, vary: 0.07, gap: 2, size: 256 }), 2.6), { fade: ruined ? 0 : 0.62 }),
     piedra: stone(soot('#b9a583'), 'kb-piedra', 3.2, { vary: 0.09 }),
     claro: stone(soot('#eadfc3', 0.68), 'kb-claro', 3.4, { rows: 3, cols: 2, vary: 0.04, gap: 2 }),
-    muro: stone(soot('#9c8a70'), 'kb-muro', 2.6, { rows: 7, cols: 5, vary: 0.14 }),
-    calle: painted(THREE, scaled(flagstones(THREE, soot('#bda98a'), 'kb-calle', 8), 4.4)),
-    ralinsa: painted(THREE, scaled(flagstones(THREE, soot('#e0d0ab', 0.68), 'kb-ralinsa', 7), 3.6)),
-    teja: stone(soot('#b4573c'), 'kb-teja', 1.1, { rows: 6, cols: 6, vary: 0.12, slate: true, size: 192 }),
+    muro: stone(soot('#a39177'), 'kb-muro', 3, { rows: 10, cols: 6, vary: 0.085, size: 320 }),
+    calle: painted(THREE, scaled(flagstones(THREE, soot('#bda98a'), 'kb-calle', 11), 4)),
+    ralinsa: painted(THREE, scaled(flagstones(THREE, soot('#e0d0ab', 0.68), 'kb-ralinsa', 10), 3.6)),
+    revoque: painted(THREE, scaled(plaster, 3), { fade: ruined ? 0 : 0.2 }),
+    agua: lam({ color: soot('#6b9296') }),
+    teja: stone(soot('#a96046'), 'kb-teja', 1.1, { rows: 6, cols: 6, vary: 0.12, slate: true, size: 192 }),
     pizarra: stone(soot('#6f7f8c'), 'kb-pizarra', 2, { rows: 6, cols: 6, vary: 0.1, slate: true, size: 192 }),
     bronce: std({ color: soot('#d9a64a'), roughness: 0.36, metalness: 0.4, emissive: '#5a3208', emissiveIntensity: ruined ? 0 : 0.5 }),
-    vidrio: lam({ color: ruined ? '#0f0b0d' : '#2a3a48' }),
+    vidrio: lam({ color: ruined ? '#0f0b0d' : '#3b4046' }),
+    hueco: lam({ color: ruined ? '#0d0a0b' : '#241c18' }),
     madera: painted(THREE, scaled(blocks(THREE, soot('#a98a63', 0.55), 'kb-madera', { rows: 10, cols: 1, vary: 0.13, gap: 1, size: 192 }), 2.2)),
     oscuro: lam({ color: soot('#4a3424', 0.68) }),
     casco: painted(THREE, (() => {
@@ -219,7 +233,7 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
     avios: kitMaterial(THREE),
   };
   for (const [name, m] of Object.entries(mats)) m.name = name;
-  const UNTINTED = new Set(['claro', 'piedra', 'muro', 'bronce', 'vidrio', 'madera', 'oscuro', 'casco', 'teja', 'pizarra', 'calle']);
+  const UNTINTED = new Set(['claro', 'piedra', 'muro', 'bronce', 'vidrio', 'madera', 'oscuro', 'casco', 'teja', 'pizarra', 'calle', 'agua', 'hueco']);
 
   const piece = (fn) => {
     const p = new Pieza();
@@ -241,17 +255,32 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
 
   const walls = (p, w, h, d, x = 0, y = 0, z = 0) => p.prism('fachada', oct(w, d), y, h, x, z, { cap: false });
   /** Techo plano con su murete, un poco salido. */
-  const deck = (p, w, d, x, y, z, lip = 0.22) => {
-    p.prism('azotea', oct(w - 0.03, d + 0.14), y - 0.08, 0.1, x, z);
-    return p.rim('azotea', oct(w - 0.03, d + 0.14), oct(w - 0.16, d - 0.16), y + 0.02, lip, x, z);
+  const deck = (p, w, d, x, y, z, lip = 0.24) => {
+    p.box('claro', w - 0.05, 0.1, d + 0.12, x, y - 0.3, z); // la moldura
+    p.prism('azotea', oct(w - 0.03, d + 0.05), y - 0.05, 0.07, x, z);
+    p.rim('revoque', oct(w - 0.03, d + 0.05), oct(w - 0.2, d - 0.16), y + 0.02, lip, x, z);
+    return LITE ? p : p.rim('claro', oct(w - 0.01, d + 0.12), oct(w - 0.24, d - 0.2), y + 0.02 + lip, 0.06, x, z);
   };
+  /** Pérgola de azotea: cuatro palos y un cañizo. */
+  const pergola = (p, w, d, x, y, z) => {
+    for (const a of [-1, 1]) for (const b of [-1, 1]) p.box('madera', 0.07, 0.95, 0.07, x + a * (w / 2 - 0.06), y, z + b * (d / 2 - 0.06));
+    for (let i = 0; i < 6; i++) p.box('madera', 0.08, 0.05, d + 0.2, x + (i / 5 - 0.5) * w, y + 0.97, z);
+  };
+  const jars = (p, list) => list.forEach(([x, y, z, s]) => p.lathe('casco', [[0.1 * s, 0], [0.19 * s, 0.16 * s], [0.16 * s, 0.32 * s], [0.09 * s, 0.4 * s], [0.12 * s, 0.45 * s], [0, 0.42 * s]], x, y, z, 7));
   const HOUSES = [
-    { w: 2.5, make: (p) => deck(walls(p, 2.5, 2.5, 2.2), 2.5, 2.2, 0, 2.5, 0) },
+    { w: 2.5, make: (p) => {
+      deck(walls(p, 2.5, 2.5, 2.2), 2.5, 2.2, 0, 2.5, 0);
+      p.box('revoque', 0.75, 0.5, 0.7, -0.68, 2.5, -0.55).box('madera', 0.85, 0.07, 0.8, -0.68, 3, -0.55); // la salida de la escalera
+      jars(p, [[0.75, 2.52, 0.55, 1.1], [0.42, 2.52, 0.68, 0.8]]);
+    } },
     { w: 3.75, make: (p) => {
       deck(walls(p, 3.75, 2.5, 2.3), 3.75, 2.3, 0, 2.5, 0);
       deck(walls(p, 1.25, 1.25, 1.4, 1.1, 2.52, -0.3), 1.25, 1.4, 1.1, 3.77, -0.3, 0.14);
     } },
-    { w: 2.5, make: (p) => deck(walls(p, 2.5, 3.75, 2.2), 2.5, 2.2, 0, 3.75, 0) },
+    { w: 2.5, make: (p) => {
+      deck(walls(p, 2.5, 3.75, 2.2), 2.5, 2.2, 0, 3.75, 0);
+      pergola(p, 1.5, 1.2, 0.2, 3.77, -0.2);
+    } },
     { w: 2.5, make: (p) => { // techo a un agua, para que corra la lluvia de las tormentas
       walls(p, 2.5, 2.5, 2.2);
       p.along('teja', [[-1.25, 3.25], [1.3, 2.42], [1.3, 2.56], [-1.25, 3.4]], -1.4, 1.4);
@@ -264,16 +293,72 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
     { w: 3.75, make: (p) => { // dos cuerpos: el de atrás más alto
       deck(walls(p, 3.75, 2.5, 2.3), 3.75, 2.3, 0, 2.5, 0);
       deck(walls(p, 2.5, 1.25, 1.5, -0.55, 2.52, -0.36), 2.5, 1.5, -0.55, 3.77, -0.36, 0.16);
-      for (const x of [-1.5, 0.35]) p.box('madera', 0.08, 0.95, 0.08, x, 2.5, 0.9);
+      jars(p, [[1.35, 2.52, -0.55, 1.2], [1.5, 2.52, -0.15, 0.9], [-1.55, 2.52, 0.6, 1]]);
     } },
     { w: 2.5, make: (p) => { // bóveda
       walls(p, 2.5, 2.5, 2.2);
       const arc = (e) => Array.from({ length: 9 }, (_, i) => [cos((i / 8) * PI) * (1.25 + e), 2.5 + sin((i / 8) * PI) * (0.72 + e)]);
-      p.add('azotea', new THREE.ExtrudeGeometry(new THREE.Shape(arc(0.1).map(([a, b]) => new THREE.Vector2(a, b))), { depth: 2.36, bevelEnabled: false }).translate(0, 0, -1.18));
+      p.add('revoque', new THREE.ExtrudeGeometry(new THREE.Shape(arc(-0.02).map(([a, b]) => new THREE.Vector2(a, b))), { depth: 2.22, bevelEnabled: false }).translate(0, 0, -1.11));
+      p.add('azotea', new THREE.ExtrudeGeometry(new THREE.Shape([...arc(0.09), ...arc(0).reverse()].map(([a, b]) => new THREE.Vector2(a, b))), { depth: 2.4, bevelEnabled: false }).translate(0, 0, -1.2));
+    } },
+    { w: 2.5, make: (p) => { // tres pisos y techo de tejas a cuatro aguas
+      walls(p, 2.5, 3.75, 2.2);
+      p.box('claro', 2.45, 0.1, 2.32, 0, 3.45, 0).loft('teja', oct(2.48, 2.7), 3.7, oct(1.1, 0.12), 4.55).loft('claro', oct(2.3, 2.3), 3.62, oct(2.48, 2.7), 3.7, 0, 0, { cap: false });
+      p.box('revoque', 0.3, 0.8, 0.3, 0.75, 3.95, -0.45).box('claro', 0.4, 0.08, 0.4, 0.75, 4.75, -0.45); // la chimenea
+    } },
+    { w: 5, make: (p) => { // casa de comerciante: recova abajo y terraza con pérgola
+      deck(walls(p, 5, 2.5, 2.2), 5, 2.2, 0, 2.5, 0);
+      p.arches(5, 0.94, 0, 0.02, 1.1, 0, 0.6, 0.98, { fill: 'hueco', mullion: false, border: 0.1 });
+      deck(walls(p, 2.5, 1.25, 1.5, -1.2, 2.52, -0.3), 2.5, 1.5, -1.2, 3.77, -0.3, 0.16);
+      pergola(p, 1.9, 1.4, 1.35, 2.52, -0.1);
+      jars(p, [[-2.1, 2.52, 0.72, 1.1], [0.35, 2.52, 0.7, 0.9]]);
     } },
   ].map(({ w, make }) => ({ w, piece: piece(make) }));
   /** Cuánto suben, para saber qué tapan. */
-  const TALL = [2.8, 4, 4, 3.4, 4.1, 4, 3.3];
+  const TALL = [2.8, 4, 4, 3.4, 4.1, 4, 3.3, 4.5, 4];
+
+  /* ---------- lo que tapa los muros: miran a +z y apoyan contra la pared ---------- */
+
+  const NOOKS = [
+    // un depósito con portón de madera
+    (p) => p.arch(0, 0, -0.03, 0, 0.95, 1.55, { fill: 'madera', mullion: false, border: 0.17 }).box('claro', 1.5, 0.12, 0.5, 0, 0, 0.22),
+    // una tienda metida en la ladera
+    (p) => {
+      p.arch(0, 0, -0.03, 0, 1.7, 1.75, { fill: 'hueco', mullion: false, border: 0.17 }).box('madera', 1.5, 0.55, 0.42, 0, 0, 0.36);
+      for (let i = 0; i < 5; i++) p.lathe(i % 2 ? 'teja' : 'bronce', [[0, 0], [0.13, 0.03], [0.11, 0.13], [0, 0.16]], -0.56 + i * 0.28, 0.55, 0.36, 6);
+    },
+    // dos ventanas altas de una casa cavada
+    (p) => [-0.62, 0.62].forEach((x) => p.arch(x, 0.75, -0.03, 0, 0.5, 0.85, { border: 0.1 }).box('claro', 0.8, 0.08, 0.26, x, 0.62, 0.1)),
+    // contrafuertes
+    (p) => [-0.8, 0.8].forEach((x) => p.along('piedra', [[-0.1, 0], [0.62, 0], [0.5, 0.5], [0.2, 2], [-0.1, 2.2]], x - 0.22, x + 0.22)),
+    // una fuente de pared
+    (p) => {
+      p.arch(0, 0.1, -0.03, 0, 0.9, 1.5, { fill: 'claro', mullion: false, border: 0.16 }).lathe('bronce', [[0, 0], [0.11, 0.05], [0.08, 0.16], [0, 0.18]], 0, 0.92, 0.2, 7);
+      p.lathe('claro', [[0.85, 0], [0.85, 0.42], [0.72, 0.42], [0.72, 0.3], [0, 0.3]], 0, 0, 0.35, 16).lathe('agua', [[0.72, 0.36], [0, 0.36]], 0, 0, 0.35, 14);
+    },
+  ].map(piece);
+  /** Pilar donde el muro del camino se abre a una calle, y farol de esfera para el pretil. */
+  const post = () => piece((p) => p.box('claro', 0.4, 0.78, 0.4, 0, -0.1, 0).box('claro', 0.5, 0.09, 0.5, 0, 0.68, 0));
+  const lantern = () => piece((p) => {
+    p.lathe('oscuro', [[0.09, 0], [0.04, 0.1], [0.035, 0.85], [0.1, 0.9], [0.1, 0.95]], 0, 0, 0, 6).lathe('faro', [[0.08, 0.95], [0.15, 1.05], [0.15, 1.15], [0.07, 1.25], [0, 1.27]], 0, 0, 0, 8);
+  });
+  /** Fuente redonda de la explanada, y cantero con un árbol. */
+  const basin = () => piece((p) => {
+    p.lathe('claro', [[2.1, 0], [2.1, 0.5], [1.85, 0.5], [1.85, 0.3], [0, 0.3]], 0, 0, 0, 24).lathe('agua', [[1.85, 0.4], [0, 0.4]], 0, 0, 0, 20);
+    p.lathe('claro', [[0.3, 0.3], [0.2, 0.6], [0.2, 1.1], [0.9, 1.35], [0.9, 1.45], [0.16, 1.42], [0.14, 1.9], [0.4, 2.05], [0.38, 2.12], [0, 2.1]], 0, 0, 0, 16);
+    p.finial(0, 2.1, 0, 0.35);
+  });
+  const planter = () => piece((p) => p.rim('claro', oct(1.7, 1.7), oct(1.35, 1.35), 0, 0.42).box('oscuro', 1.4, 0.3, 1.4, 0, 0, 0));
+  /** Carrito de dos ruedas, de los que llevan gente cuesta arriba. Avanza hacia +x. */
+  const cart = () => piece((p) => {
+    for (const z of [-1, 1]) {
+      p.add('oscuro', new THREE.TorusGeometry(0.34, 0.045, 5, 14).translate(-0.1, 0.36, z * 0.4));
+      for (let i = 0; i < 3; i++) p.beam('oscuro', [-0.1 + cos(i * 1.047) * 0.33, 0.36 + sin(i * 1.047) * 0.33, z * 0.4], [-0.1 - cos(i * 1.047) * 0.33, 0.36 - sin(i * 1.047) * 0.33, z * 0.4], 0.018);
+      p.beam('madera', [0.2, 0.45, z * 0.26], [1.35, 0.62, z * 0.22], 0.03);
+    }
+    p.box('madera', 0.8, 0.09, 0.66, -0.1, 0.42, 0).box('revoque', 0.26, 0.24, 0.6, -0.22, 0.51, 0).box('madera', 0.08, 0.62, 0.66, -0.46, 0.45, 0);
+    p.add('vela', new THREE.CylinderGeometry(0.52, 0.52, 0.72, 8, 1, true, 0, PI * 0.8).rotateX(PI / 2).rotateZ(PI * 0.62).translate(-0.1, 0.98, 0));
+  });
 
   /** Hospital: una casa grande y clara, de tres cuerpos, con cúpula y campana. */
   const hospital = () => piece((p) => {
@@ -322,7 +407,7 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
   const conclave = () => piece((p) => {
     // la explanada y la escalinata del centro
     p.box('claro', 33, 1.2, 9, 0, 0, 0);
-    p.stairs(8, 1.2, 2.6, 6, 0, 0, 4.5);
+    p.stairs(8, 1.2, 2.6, 8, 0, 0, 4.5);
     // las alas: dos pisos de galerías
     for (const s of [-1, 1]) {
       const x = s * 10.4;
@@ -571,7 +656,7 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
   };
 
   return {
-    Pieza, V, place, mats, piece, spread, HOUSES, TALL, hospital, bell, belfry, BELL_AT, chime, conclave, lighthouse, pier, crane, crates, stall, awning, ship, dinghy, robed,
+    Pieza, V, place, mats, piece, spread, HOUSES, TALL, NOOKS, cart, post, lantern, basin, planter, hospital, bell, belfry, BELL_AT, chime, conclave, lighthouse, pier, crane, crates, stall, awning, ship, dinghy, robed,
     wrecks, heap, fallenBell, brokenConclave, brokenLighthouse,
   };
 }

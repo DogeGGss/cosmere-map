@@ -14,7 +14,7 @@ import { skyAndSun, smoke } from '../../scadrial/3d/aire.js';
 import { towerRock } from './urithiru-roca.js';
 import { PLANTS, Sprout, leafMaterial } from './llanuras-plantas.js';
 import {
-  TERRACES, TOP, QUAY, BACK, ROAD, ROAD_W, STAIRS, LIGHTHOUSE, levelOf, halfWidth, limit, front, terraceAt, floorAt, roadNear, stairX, rockAt, mountain,
+  TERRACES, TOP, QUAY, BACK, ROAD, ROAD_W, ROAD_CUT, ROAD_STEP, ROAD_DIR, STAIRS, LIGHTHOUSE, levelOf, halfWidth, limit, front, terraceAt, roadNear, stairX, rockAt, mountain,
 } from '../kharbranth-plano.js';
 import { kharbranthKit } from './kharbranth-piezas.js';
 
@@ -35,7 +35,7 @@ const LOOKS = {
     sun: 2.5, sunColor: '#ffc79c', hemi: ['#c4bcc8', '#5c4c46', 1.7], fill: ['#ffb088', 0.6],
     water: ['#262c38', '#a88478', '#6a5a62', '#ffc08a'], shoal: '#5a5a62',
     rock: { dark: '#3c3432', light: '#94847a', tones: [[96, 84, 78], [120, 104, 94], [106, 90, 84], [134, 118, 106], [88, 76, 72], [124, 106, 94], [110, 94, 86], [140, 124, 112]], cover: '#5c5848' },
-    puffs: ['128,100,98', '74,60,68'], exposure: 1.15,
+    puffs: ['128,100,98', '74,60,68'], exposure: 1.5,
   },
 };
 /* Los colores de las casas: rojos y naranjas sobre todo, y cada tanto uno azul, amarillo o verde. */
@@ -65,6 +65,10 @@ const GREEN = {
     }
   },
   bramble: (k) => PLANTS.bramble(k), grass: (k) => PLANTS.grass(k),
+  // enredadera que cuelga de un muro: y = 0 es el borde de arriba
+  vine: (k) => {
+    for (const [x, y, s] of [[-0.8, -0.1, 0.3], [-0.35, -0.2, 0.36], [0.15, -0.12, 0.34], [0.65, -0.22, 0.32], [-0.5, -0.62, 0.27], [0.05, -0.75, 0.3], [0.55, -0.68, 0.23], [0.12, -1.2, 0.2], [-0.42, -1.02, 0.16]]) k.canopy([x, y, 0.02], s, s * 0.8, 9, 0.17, '#44582c', '#97a955');
+  },
   budOpen: (k) => {
     for (let i = 0; i < 6; i++) k.sheet(3, 3, (u, v) => {
       const b = (i / 6) * TAU + (u - 0.5) * 0.98 * (1 - v * v * 0.75), rad = 0.82 + sin(v * PI * 0.62) * 0.3 + v * v * 0.28;
@@ -88,7 +92,7 @@ export function build(THREE, { look = 'dia' } = {}) {
   const r = rng('kharbranth-3d'), n = makeNoise3('kharbranth-3d');
   const pick = (list) => list[floor(r() * list.length)];
   const tint = (hex, k = 0.12) => new THREE.Color(hex).multiplyScalar(1 - k / 2 + r() * k);
-  const char = () => new THREE.Color(pick(['#6a5a50', '#574943', '#4b4144', '#7a6558', '#5d4238'])).multiplyScalar(0.75 + r() * 0.5);
+  const char = () => new THREE.Color(pick(['#8a7d74', '#6b6260', '#59545a', '#978474', '#7c5e50', '#a08a70'])).multiplyScalar(0.75 + r() * 0.5);
   const sunAt = [-0.55, 1];
   skyAndSun(THREE, root, { dir: sunAt, span: 84, target: [0, 34, -46], look: L });
   const lay = (geo, mat, { cast = false, order = 0 } = {}) => {
@@ -141,7 +145,7 @@ export function build(THREE, { look = 'dia' } = {}) {
     for (let v = from - near, s = near; v > a; s *= 1.28, v -= s) list.unshift(v);
     return list;
   };
-  const fine = LITE ? 2.4 : 1.45;
+  const fine = LITE ? 2.4 : 1.45, slopes = { pos: null, idx: null };
   {
     const X = ticks(-124, 124, fine, -620, 620), Zs = ticks(-150, 54, fine, -560, 56), pos = [], open = [], idx = [], nz = Zs.length;
     for (const x of X) for (const z of Zs) {
@@ -155,6 +159,7 @@ export function build(THREE, { look = 'dia' } = {}) {
       if (!(open[a] && open[b] && open[c])) idx.push(a, b, c);
       if (!(open[b] && open[c] && open[d])) idx.push(b, d, c);
     }
+    Object.assign(slopes, { pos, idx });
     const rock = towerRock(THREE, 'kh-roca', { ...L.rock, bands: 0.24, layer: 24, scale: 0.62, relief: 0.8, snow: -30, mist: L.fog, hold: [0.58, 0.86], reach: 0.9 });
     lay(mesh(pos, pos.flatMap((v, i) => (i % 3 === 1 ? [] : [v])), idx), rock, { cast: true });
   }
@@ -190,86 +195,147 @@ export function build(THREE, { look = 'dia' } = {}) {
 
   /* ---------- las terrazas ---------- */
 
-  const COLS = LITE ? 64 : 112, ROWS = LITE ? [0, 0.35, 0.7, 1] : [0, 0.2, 0.4, 0.6, 0.8, 1];
+  const COLS = LITE ? 64 : 112, ROWS = LITE ? [0, 0.5, 1] : [0, 0.33, 0.67, 1];
   {
-    const fp = [], fu = [], fi = [], wp = [], wu = [], kerb = new Pieza();
-    const rail = [];
+    const fp = [], fu = [], wp = [], wu = [], kp = [], ku = [];
+    /** Un tramo de pretil entre dos puntos del borde, a la altura `y`. */
+    const kerb = (x0, z0, x1, z1, y) => {
+      const l = hypot(x1 - x0, z1 - z0), nx = (-(z1 - z0) / l) * 0.1, nz = ((x1 - x0) / l) * 0.1, lo = y - 0.05, hi = y + 0.31;
+      const P = [[x0 + nx, z0 + nz], [x1 + nx, z1 + nz], [x1 - nx, z1 - nz], [x0 - nx, z0 - nz]];
+      P.forEach((a, i) => {
+        const b = P[(i + 1) % 4], w = i % 2 ? 0.2 : l;
+        kp.push(a[0], lo, a[1], b[0], lo, b[1], a[0], hi, a[1], a[0], hi, a[1], b[0], lo, b[1], b[0], hi, b[1]);
+        ku.push(x0, lo, x0 + w, lo, x0, hi, x0, hi, x0 + w, lo, x0 + w, hi);
+      });
+      const [a, b, c, d] = P;
+      kp.push(a[0], hi, a[1], b[0], hi, b[1], d[0], hi, d[1], d[0], hi, d[1], b[0], hi, b[1], c[0], hi, c[1]);
+      ku.push(x0, 0.2, x0 + l, 0.2, x0, 0, x0, 0, x0 + l, 0.2, x0 + l, 0);
+    };
+    const point = (x, z) => ({ x, z, d: roadNear(x, z).d });
+    const mix = (a, b, t) => ({ x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), d: ROAD_CUT });
+    /** Un triángulo del piso, sin la parte por donde pasa la Ralinsa. */
+    const tile = (y, tri) => {
+      const poly = [];
+      tri.forEach((a, i) => {
+        const b = tri[(i + 1) % 3], ina = a.d >= ROAD_CUT, inb = b.d >= ROAD_CUT;
+        if (ina) poly.push(a);
+        if (ina !== inb) poly.push(mix(a, b, (ROAD_CUT - a.d) / (b.d - a.d)));
+      });
+      for (let i = 2; i < poly.length; i++) for (const p of [poly[0], poly[i - 1], poly[i]]) {
+        fp.push(p.x, y, p.z);
+        fu.push(p.x, p.z);
+      }
+    };
     for (let k = 0; k <= TOP; k++) {
-      const [left, right] = [-1, 1].map((s) => s * ((k === 0 ? 67 : limit(k, s)) + (k === TOP ? 3 : 5))), at = (i) => lerp(left, right, i / COLS), first = fp.length / 3, back = (x) => (k === TOP ? BACK - 3 : front(k + 1, x) - 0.25);
-      const line = (x) => (k === 0 ? QUAY.front : front(k, x));
-      for (let i = 0; i <= COLS; i++) {
-        const x = at(i), a = line(x), b = back(x);
-        for (const t of ROWS) {
-          const z = lerp(a, b, t);
-          fp.push(x, floorAt(x, z, k), z);
-          fu.push(x, z);
+      const [left, right] = [-1, 1].map((s) => s * ((k === 0 ? 67 : limit(k, s)) + (k === TOP ? 3 : 5))), y = levelOf(k);
+      const line = (x) => (k === 0 ? QUAY.front : front(k, x)), back = (x) => (k === TOP ? BACK - 3 : front(k + 1, x) - 0.25);
+      const grid = Array.from({ length: COLS + 1 }, (_, i) => {
+        const x = lerp(left, right, i / COLS), a = line(x), b = back(x);
+        return ROWS.map((t) => point(x, lerp(a, b, t)));
+      });
+      const wide = (list) => list.every((p) => p.d > 2.6);
+      for (let i = 0; i < COLS; i++) if (wide(grid[i]) && wide(grid[i + 1])) {
+        const [a, b, c, d] = [grid[i][0], grid[i].at(-1), grid[i + 1][0], grid[i + 1].at(-1)];
+        tile(y, [a, c, b]);
+        tile(y, [b, c, d]);
+      } else for (let j = 0; j < ROWS.length - 1; j++) {
+        const a = grid[i][j], b = grid[i][j + 1], c = grid[i + 1][j], d = grid[i + 1][j + 1], near = min(a.d, b.d, c.d, d.d);
+        if (near > 2.6 || max(a.d, b.d, c.d, d.d) < ROAD_CUT - 0.8) {
+          tile(y, [a, c, b]);
+          tile(y, [b, c, d]);
+          continue;
+        }
+        // junto al camino la grilla es más fina, para que el corte siga sus curvas
+        const N = LITE ? 6 : 4, sub = (u, v) => point(lerp(lerp(a.x, c.x, u), lerp(b.x, d.x, u), v), lerp(lerp(a.z, c.z, u), lerp(b.z, d.z, u), v));
+        const q = Array.from({ length: N + 1 }, (_, u) => Array.from({ length: N + 1 }, (_, v) => sub(u / N, v / N)));
+        for (let u = 0; u < N; u++) for (let v = 0; v < N; v++) {
+          tile(y, [q[u][v], q[u + 1][v], q[u][v + 1]]);
+          tile(y, [q[u][v + 1], q[u + 1][v], q[u + 1][v + 1]]);
         }
       }
-      const m = ROWS.length;
-      for (let i = 0; i < COLS; i++) for (let j = 0; j < m - 1; j++) {
-        const a = first + i * m + j, b = a + 1, c = a + m, d = c + 1, h = [a, b, c, d].map((q) => fp[q * 3 + 1]);
-        // donde la Ralinsa corta la terraza queda un talud: va con la piedra de los muros
-        if (max(...h) - min(...h) > 0.4) for (const q of [a, c, b, b, c, d]) {
-          wp.push(fp[q * 3], fp[q * 3 + 1], fp[q * 3 + 2]);
-          wu.push(fp[q * 3], fp[q * 3 + 1] - fp[q * 3 + 2] * 0.6);
-        }
-        else fi.push(a, c, b, b, c, d);
-      }
-      // el muro de contención que la sostiene
+      const flightsAt = STAIRS.map((_, i) => stairX(i, k)), ends = [limit(k, -1) + 1, limit(k, 1) + 1];
+      // el muro de contención que la sostiene y, encima, su pretil
       for (let i = 0; i < COLS; i++) {
-        const p = [i, i + 1].map((q) => {
-          const x = at(q), z = line(x), y = floorAt(x, z, k), low = k === 0 ? -5 : min(y, floorAt(x, z + 0.3, k - 1)) - 0.6;
-          return { x, z, y, low };
-        });
-        const [a, b] = p;
-        wp.push(a.x, a.low, a.z, b.x, b.low, b.z, a.x, a.y, a.z, a.x, a.y, a.z, b.x, b.low, b.z, b.x, b.y, b.z);
-        wu.push(a.x, a.low, b.x, b.low, a.x, a.y, a.x, a.y, b.x, b.low, b.x, b.y);
-        if (k && k < TOP && (LITE ? i % 2 === 0 : true)) rail.push({ a, b, k });
+        const A = grid[i][0], B = grid[i + 1][0], N = min(A.d, B.d) > 3 ? 1 : 8;
+        const low = (x) => (k === 0 ? -5 : levelOf(k - 1) - (abs(x) > limit(k - 1, x) - 2 ? 9 : 0.5));
+        let run = null;
+        const close = () => {
+          if (run && run[1] - run[0] > 0.8 && !(ruined && r() < 0.5)) {
+            const z = (x) => lerp(A.z, B.z, (x - A.x) / (B.x - A.x)) - 0.04;
+            kerb(run[0], z(run[0]), run[1], z(run[1]), y);
+          }
+          run = null;
+        };
+        const bars = k ? (LITE ? 2 : 8) : 0;
+        for (let q = 0; q < N; q++) {
+          let a = N === 1 ? A : point(lerp(A.x, B.x, q / N), lerp(A.z, B.z, q / N)), b = N === 1 ? B : point(lerp(A.x, B.x, (q + 1) / N), lerp(A.z, B.z, (q + 1) / N));
+          if (a.d < ROAD_CUT && b.d < ROAD_CUT) continue;
+          if (a.d < ROAD_CUT) a = mix(a, b, (ROAD_CUT - a.d) / (b.d - a.d));
+          else if (b.d < ROAD_CUT) b = mix(a, b, (ROAD_CUT - a.d) / (b.d - a.d));
+          const la = low(a.x), lb = low(b.x);
+          wp.push(a.x, la, a.z, b.x, lb, b.z, a.x, y, a.z, a.x, y, a.z, b.x, lb, b.z, b.x, y, b.z);
+          wu.push(a.x, la, b.x, lb, a.x, y, a.x, y, b.x, lb, b.x, y);
+        }
+        for (let q = 0; q < bars; q++) {
+          const x0 = lerp(A.x, B.x, q / bars), x1 = lerp(A.x, B.x, (q + 1) / bars), x = (x0 + x1) / 2, z = lerp(A.z, B.z, (q + 0.5) / bars);
+          const free = abs(x) < ends[x < 0 ? 0 : 1] && flightsAt.every((s) => abs(s - x) > 0.72) && (N === 1 || roadNear(x, z).d > ROAD_CUT + 0.16);
+          if (!free) close();
+          else run = [run ? run[0] : x0, x1];
+        }
+        close();
       }
     }
-    lay(mesh(fp, fu, fi), mats.calle, { cast: true });
+    lay(mesh(fp, fu), mats.calle, { cast: true });
     lay(mesh(wp, wu), mats.muro, { cast: true });
-    // el pretil de cada terraza, salvo donde pasa la Ralinsa o llega una escalinata
-    for (const { a, b, k } of rail) {
-      const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
-      if (roadNear(x, z).d < ROAD_W / 2 + 1.5 || abs(x) > limit(k, x) + 0.5 || STAIRS.some((_, i) => abs(stairX(i, k) - x) < 1.1)) continue;
-      kerb.box('claro', hypot(b.x - a.x, b.z - a.z) + 0.04, 0.36, 0.22, x, a.y - 0.05, z - 0.04, -atan2(b.z - a.z, b.x - a.x));
-    }
-    for (const m of kerb.group(mats, { occludes: false }).children.slice()) root.add(m);
+    lay(mesh(kp, ku), mats.claro, { cast: true });
   }
 
   /* ---------- la Ralinsa ---------- */
 
-  const roadDir = ROAD.map((p, i) => {
-    const a = ROAD[max(0, i - 2)], b = ROAD[min(ROAD.length - 1, i + 2)], d = hypot(b[0] - a[0], b[2] - a[2]) || 1;
-    return [(b[0] - a[0]) / d, (b[2] - a[2]) / d];
-  });
+  const posts = [], lamps = [], uphillRy = (i) => atan2(-ROAD_DIR[i][1], ROAD_DIR[i][0]);
+  const uphill = [], below = []; // los tramos con un muro alto: el de la ladera, que da al camino, y el que lo sostiene, que da a la terraza de abajo
   {
-    const strip = (offs, mat) => { // `offs`: el corte del camino, de lado a lado: [al costado, alto]
-      const pos = [], uv = [], idx = [], m = offs.length;
-      let len = 0;
-      ROAD.forEach((p, i) => {
-        if (i) len += hypot(p[0] - ROAD[i - 1][0], p[2] - ROAD[i - 1][2]);
-        const [dx, dz] = roadDir[i];
-        for (const [o, h] of offs) {
-          pos.push(p[0] - dz * o, p[1] + h, p[2] + dx * o);
-          uv.push(len, o + h);
-        }
-        if (i) for (let j = 0; j < m - 1; j++) {
-          const a = (i - 1) * m + j, b = a + 1, c = a + m, d = c + 1;
-          idx.push(a, b, c, b, d, c);
-        }
-      });
-      const g = mesh(pos, uv, idx).toNonIndexed();
-      g.computeVertexNormals();
-      return lay(g, mat, { cast: true });
+    const w = ROAD_W / 2, out = w + 0.26, bank = { claro: [[], []], muro: [[], []], ralinsa: [[], []] };
+    const side = (i, o) => [ROAD[i][0] - ROAD_DIR[i][1] * o, ROAD[i][2] + ROAD_DIR[i][0] * o];
+    /** Un paño entre dos lugares: `a` y `b` con sus alturas [abajo, arriba]; `flip` elige la cara. */
+    const face = (mat, a, b, [a0, a1], [b0, b1], u0, u1, flip) => {
+      const [pos, uv] = bank[mat], A = [a[0], a0, a[1], u0, a0], B = [b[0], b0, b[1], u1, b0], C = [a[0], a1, a[1], u0, a1], D = [b[0], b1, b[1], u1, b1];
+      for (const p of flip ? [A, C, B, B, C, D] : [A, B, C, C, B, D]) pos.push(p[0], p[1], p[2]), uv.push(p[3], p[4]);
     };
-    const w = ROAD_W / 2;
-    strip([[-w, 0], [0, 0.03], [w, 0]], mats.ralinsa);
-    for (const s of [-1, 1]) {
-      const wall = [[s * (w - 0.02), 0], [s * (w - 0.02), 0.42], [s * (w + 0.24), 0.42], [s * (w + 0.24), -1.6]];
-      strip(s < 0 ? wall.reverse() : wall, mats.claro);
+    const flat = (mat, a, b, c, d, ys, us, flip) => { // a, b: un borde; c, d: el otro
+      const [pos, uv] = bank[mat], P = [a, b, c, d].map((p, i) => [p[0], ys[i], p[1], us[i][0], us[i][1]]);
+      for (const i of flip ? [0, 2, 1, 1, 2, 3] : [0, 1, 2, 2, 1, 3]) pos.push(P[i][0], P[i][1], P[i][2]), uv.push(P[i][3], P[i][4]);
+    };
+    const last = [null, null], was0 = [null, null];
+    for (let i = 0; i < ROAD.length - 1; i++) {
+      const y0 = ROAD[i][1], y1 = ROAD[i + 1][1], u0 = i * ROAD_STEP, u1 = u0 + ROAD_STEP;
+      const mid = [[ROAD[i][0], ROAD[i][2]], [ROAD[i + 1][0], ROAD[i + 1][2]]];
+      for (const s of [-1, 1]) {
+        const a = side(i, s * w), b = side(i + 1, s * w), c = side(i, s * out), d = side(i + 1, s * out);
+        flat('ralinsa', ...mid, a, b, [y0 + 0.03, y1 + 0.03, y0, y1], [[u0, 0], [u1, 0], [u0, s * w], [u1, s * w]], s > 0);
+        const fs = [i, i + 1].map((j) => levelOf(terraceAt(...side(j, s * (out + 0.2))))), hi = max(...fs), lo = min(...fs), y = (y0 + y1) / 2;
+        // a la misma altura que la terraza, el muro se abre: ahí la calle sale a la Ralinsa
+        const gone = ruined && hi - y < 0.3 && sin(i * 0.21 + s * 2) + sin(i * 0.083 + s) > 0.55; // en la ciudad destruida, tramos sin pretil
+        const open = gone || (abs(hi - y) < 0.3 && abs(lo - y) < 0.3);
+        const t0 = open ? max(y0, hi) + 0.015 : max(y0 + 0.4, hi + 0.31), t1 = open ? max(y1, hi) + 0.015 : max(y1 + 0.4, hi + 0.31), low = min(lo, y0, y1) - 0.6, cap = open ? 0 : 0.34;
+        face('claro', a, b, [t0 - cap, t0], [t1 - cap, t1], u0, u1, s > 0);
+        face('muro', a, b, [y0 - 0.1, t0 - cap], [y1 - 0.1, t1 - cap], u0, u1, s > 0);
+        face('claro', c, d, [t0 - cap, t0], [t1 - cap, t1], u0, u1, s < 0);
+        face('muro', c, d, [low, t0 - cap], [low, t1 - cap], u0, u1, s < 0);
+        flat('claro', a, b, c, d, [t0, t1, t0, t1], [[u0, 0], [u1, 0], [u0, 0.26], [u1, 0.26]], s > 0);
+        const q = s < 0 ? 0 : 1, was = last[q];
+        if (was !== null && abs(was - t0) > 0.02) for (const f of [false, true]) face(abs(was - t0) > 0.6 ? 'muro' : 'claro', a, c, [min(was, t0) - 0.02, max(was, t0)], [min(was, t0) - 0.02, max(was, t0)], 0, 0.26, f);
+        last[q] = t1;
+        // un pilar en cada punta del pretil y, cada tanto, un farol
+        const px = (a[0] + c[0]) / 2, pz = (a[1] + c[1]) / 2;
+        if (was0[q] !== null && was0[q] !== open && i > 2 && i < ROAD.length - 6) posts.push({ x: px, y: y0, z: pz, ry: uphillRy(i) });
+        else if (i % 26 === (s < 0 ? 4 : 17) && !open) lamps.push({ x: px, y: t0, z: pz });
+        was0[q] = open;
+        if (hi - y > 1.9 && lo === hi) uphill.push({ i, s, x: a[0], y: min(y0, y1), z: a[1], ry: atan2(ROAD_DIR[i][1] * s, -ROAD_DIR[i][0] * s), h: hi - y });
+        if (y - lo > 1 && lo === hi) below.push({ i, s, x: c[0], y: lo, z: c[1], ry: atan2(-ROAD_DIR[i][1] * s, ROAD_DIR[i][0] * s), h: min(y0, y1) - lo });
+      }
     }
+    for (const [mat, [pos, uv]] of Object.entries(bank)) lay(mesh(pos, uv), mats[mat], { cast: true });
   }
 
   /* ---------- lo que se construye ---------- */
@@ -277,17 +343,36 @@ export function build(THREE, { look = 'dia' } = {}) {
   const fixed = new Pieza(), taken = []; // lugares reservados: { k, x, w }
   const faces = (k, x) => atan2(-(front(k + 1, x + 0.5) - front(k + 1, x - 0.5)), 1); // hacia dónde mira una casa
   const back = (k, x, d) => front(k + 1, x) + d / 2 + 0.12;
+  /** Si una casa entra: toda sobre su terraza, sin pisar la Ralinsa, las escalinatas ni la roca. */
   const clear = (k, x, w, d = 2.3) => {
-    const z = back(k, x, d);
-    for (const u of [-0.5, 0, 0.5]) for (const v of [-0.5, 0.5]) if (roadNear(x + u * w, z + v * d).d < ROAD_W / 2 + 0.5) return false;
-    return abs(x) + w / 2 < min(limit(k, x), limit(k + 1, x)) - 0.3 && STAIRS.every((_, i) => abs(stairX(i, k + 1) - x) > w / 2 + 0.75) && taken.every((t) => t.k !== k || abs(t.x - x) > (t.w + w) / 2 + 0.1);
+    if (abs(x) + w / 2 > min(limit(k, x), limit(k + 1, x)) - 0.3) return false;
+    if (!STAIRS.every((_, i) => abs(stairX(i, k + 1) - x) > w / 2 + 0.75) || !taken.every((t) => t.k !== k || abs(t.x - x) > (t.w + w) / 2 + 0.1)) return false;
+    return fits(k, x, back(k, x, d), faces(k, x), w, d);
+  };
+  /** Lo mismo en cualquier lugar y mirando a cualquier lado; `gap`, cuánto se aparta del camino. */
+  const fits = (k, x, z, a, w, d, gap = 0.32) => {
+    const c = cos(a), s = sin(a);
+    for (const u of [-0.5, -0.17, 0.17, 0.5]) for (const v of [-0.5, 0, 0.56]) {
+      const px = x + u * w * c + v * d * s, pz = z - u * w * s + v * d * c;
+      if (roadNear(px, pz).d < ROAD_CUT + gap || pz > front(k, px) - 0.3 || used.has(spot(px, pz))) return false;
+    }
+    return true;
+  };
+  const used = new Set(), spot = (x, z) => floor(x / 0.45) * 4096 + floor(z / 0.45);
+  /** Reserva el lugar de lo que mide `w` × `d`. */
+  const claim = (x, z, a, w, d) => {
+    const c = cos(a), s = sin(a), nu = ceil2(w * 5) + 1, nv = ceil2(d * 5) + 1;
+    for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+      const u = (i / nu - 0.5) * (w - 0.1), v = (j / nv - 0.5) * (d - 0.1);
+      used.add(spot(x + u * c + v * s, z - u * s + v * c));
+    }
   };
   /** El lugar libre más cerca de donde se pide. */
   const seat = (k0, u, w, d) => {
     for (const dk of [0, 1, -1, 2]) for (let j = 0; j < 40; j++) {
       const k = k0 + dk, x = u * halfWidth(k) + (j % 2 ? 1 : -1) * ceil2(j) * 0.8;
       if (k > 0 && clear(k, x, w, d)) {
-        taken.push({ k, x, w });
+        taken.push({ k, x, z: back(k, x, d), w });
         return { k, x, z: back(k, x, d), y: levelOf(k), ry: faces(k, x) };
       }
     }
@@ -297,8 +382,31 @@ export function build(THREE, { look = 'dia' } = {}) {
   const towers = BELFRIES.map(([k, u]) => seat(k, u, 1.9, 1.9)).filter(Boolean);
   const wards = HOSPITALS.map(([k, u]) => seat(k, u, 7.8, 2.6)).filter(Boolean);
 
+  const covered = Array.from({ length: TOP + 2 }, () => []); // qué parte de cada muro ya tiene una casa adelante
+  for (const { k, x, w } of taken) covered[k].push([x - w / 2, x + w / 2]);
+  const yards = []; // rincones bajos junto a la Ralinsa, para puestos
   const homes = K.HOUSES.map(() => []), hulks = ruined ? K.wrecks() : [], broken = hulks.map(() => []), heaps = [[], []];
   const chimes = [], awnings = [], gardens = [];
+  // primero las que se apoyan contra el muro de la Ralinsa, de espaldas al camino
+  for (let j = 0, next = [-9, -9]; j < below.length; j++) {
+    const b = below[j], q = b.s < 0 ? 0 : 1, k = terraceAt(b.x + sin(b.ry) * 0.3, b.z + cos(b.ry) * 0.3);
+    if (b.i < next[q] || k < 1 || k > TERRACES) continue;
+    const kinds = K.HOUSES.map((_, i) => i).filter((i) => K.HOUSES[i].w < 3 && K.TALL[i] * 0.78 <= b.h + 0.6);
+    if (!kinds.length) continue;
+    const kind = pick(kinds), sx = 0.9 + r() * 0.14, w = K.HOUSES[kind].w * sx, deep = [2.2, 1.7, 1.35].find((d) => {
+      const x = b.x + sin(b.ry) * (d / 2 + 0.06), z = b.z + cos(b.ry) * (d / 2 + 0.06);
+      return fits(k, x, z, b.ry, w, d, 0.14) && abs(x) + w / 2 < limit(k, x) - 0.3 && STAIRS.every((_, i) => (abs(stairX(i, k + 1) - x) > w / 2 + 0.9 || z - d > front(k + 1, x) + 2.6) && (abs(stairX(i, k) - x) > w / 2 + 0.9 || z + d < front(k, x) - 0.9)) && taken.every((t) => t.k !== k || hypot(t.x - x, t.z - z) > (t.w + w) / 2 + 0.3);
+    });
+    if (!deep) continue;
+    const x = b.x + sin(b.ry) * (deep / 2 + 0.06), z = b.z + cos(b.ry) * (deep / 2 + 0.06);
+    claim(x, z, b.ry, w, deep);
+    const o = { x, y: b.y, z, ry: b.ry }, sy = min(0.82 + r() * 0.25, (b.h + 0.6) / K.TALL[kind]);
+    if (ruined) {
+      const h = floor(r() * hulks.length);
+      broken[h].push({ ...o, s: [w / hulks[h].w, 0.7 + r() * 0.3, deep / 2.3], tint: char() });
+    } else homes[kind].push({ ...o, s: [sx, sy, deep / 2.3], tint: tint(PAINT[floor(r() ** 1.25 * PAINT.length)], 0.16) });
+    next[q] = b.i + Math.ceil((w + 0.1 + (r() < 0.25 ? 1.2 : 0)) / ROAD_STEP);
+  }
   for (let k = 1; k <= TERRACES; k++) {
     let x = 0.5 - limit(k, -1) + r() * 0.8;
     while (x < limit(k, 1)) {
@@ -307,39 +415,43 @@ export function build(THREE, { look = 'dia' } = {}) {
       const z0 = back(k, x + 1.2, 2.2), y = levelOf(k);
       for (let t = 1.4; t < 6; t += 0.7) {
         const road = roadNear(x + 1.2, z0 - t);
-        if (road.d < 1.4) high = min(high, road.y + 0.7 - y);
+        if (road.d < 1.4) high = min(high, road.y + 0.55 - y);
       }
       const fits = K.HOUSES.map((_, i) => i).filter((i) => K.TALL[i] * 0.8 <= high);
       const kind = fits.length ? pick(fits) : 0, { w } = K.HOUSES[kind], sx = 0.88 + r() * 0.2, c = x + (w * sx) / 2;
-      if (!clear(k, c, w * sx)) {
+      // si de fondo no entra entera, prueba con una más angosta
+      const deep = clear(k, c, w * sx) ? 2.3 : w < 3 && clear(k, c, w * sx, 1.5) ? 1.5 : 0;
+      if (!deep) {
         // lo que queda libre junto a la Ralinsa se planta
         const gz = z0 + (r() - 0.5) * 1.6;
-        if (r() < 0.3 && abs(c) < limit(k, c) - 1 && roadNear(c, gz).d > ROAD_W / 2 + 1.5 && STAIRS.every((_, i) => abs(stairX(i, k + 1) - c) > 1.5 && abs(stairX(i, k) - c) > 1.2) && taken.every((t) => t.k !== k || abs(t.x - c) > t.w / 2 + 1)) gardens.push([c, y, gz, r() < 0.3 ? 1 : 0.5]);
+        if (r() < 0.3 && abs(c) < limit(k, c) - 1 && !used.has(spot(c, gz)) && !used.has(spot(c, gz + 0.6)) && !used.has(spot(c, gz - 0.6)) && roadNear(c, gz).d > ROAD_CUT + 0.9 && terraceAt(c, gz + 0.8) === k && STAIRS.every((_, i) => abs(stairX(i, k + 1) - c) > 1.5 && abs(stairX(i, k) - c) > 1.2) && taken.every((t) => t.k !== k || abs(t.x - c) > t.w / 2 + 1)) gardens.push([c, y, gz, r() < 0.3 ? 1 : 0.5]);
         x += 0.35;
         continue;
       }
-      const z = back(k, c, 2.3), ry = faces(k, c);
-      if (high < 1.9 || r() < 0.035) {
-        gardens.push([c, y, z]);
-        x += 1.6;
+      const z = back(k, c, deep), ry = faces(k, c);
+      if (high < 2 || r() < 0.03) {
+        if (high < 2 && r() < 0.6) yards.push({ x: c, y, z: z + 0.1, ry });
+        else gardens.push([c, y, z]);
+        x += 2.4;
         continue;
       }
+      covered[k].push([c - (w * sx) / 2, c + (w * sx) / 2]);
       const sy = min(0.86 + r() * 0.3, high / K.TALL[kind]);
       if (ruined) {
         if (r() < 0.24) heaps[floor(r() * 2)].push({ x: c, y, z, ry: r() * TAU, tint: char() });
         else {
           const q = floor(r() * hulks.length);
-          broken[q].push({ x: c, y, z, ry, s: [(w * sx) / hulks[q].w, 0.7 + r() * 0.45, 1], tint: char() });
+          broken[q].push({ x: c, y, z, ry, s: [(w * sx) / hulks[q].w, 0.7 + r() * 0.45, deep / 2.3], tint: char() });
         }
       } else {
-        homes[kind].push({ x: c, y, z, ry, s: [sx, sy, 1], tint: tint(PAINT[floor(r() ** 1.25 * PAINT.length)], 0.16) });
-        const out = (d) => [c + sin(ry) * d, z + cos(ry) * d];
+        homes[kind].push({ x: c, y, z, ry, s: [sx, sy, deep / 2.3], tint: tint(PAINT[floor(r() ** 1.25 * PAINT.length)], 0.16) });
+        const out = (d) => [c + sin(ry) * (d - 1.15 + deep / 2), z + cos(ry) * (d - 1.15 + deep / 2)];
         if (r() < 0.16) chimes.push({ x: c + (r() - 0.5) * 0.8, y: y + 2.55 * sy, z: z + 0.6, ry, s: 0.9, on: kind < 3 ? 1 : 0 });
-        if (r() < 0.3) {
-          const [ax, az] = out(1.16);
+        if (r() < 0.3 && kind !== 8) {
+          const [ax, az] = out(1.12);
           awnings.push({ x: ax, y, z: az, ry, s: 0.95, tint: tint(pick(PAINT), 0.2) });
         }
-        if (r() < 0.12) gardens.push([...((p) => [p[0], y, p[1]])(out(1.5)), 0.5]);
+        if (r() < 0.12) gardens.push([...((p) => [p[0], y, p[1]])(out(1.42)), 0.5]);
       }
       x = c + (w * sx) / 2 + 0.06 + (r() < 0.12 ? 0.5 : 0);
     }
@@ -357,18 +469,80 @@ export function build(THREE, { look = 'dia' } = {}) {
     spread(root, K.belfry(), towers.map((t) => ({ ...t, tint: tint(pick(['#f0dcae', '#e9c98a', '#e6b0a0', '#dfe6e6', '#efe0bc']), 0.06) })));
   }
 
+  // los muros que quedaron a la vista: depósitos, tiendas y ventanas cavados en la ladera, fuentes y contrafuertes
+  const nooks = K.NOOKS.map(() => []), vines = [];
+  const nook = (o) => {
+    const q = r(), i = q < 0.26 ? 0 : q < 0.5 ? 1 : q < 0.7 ? 2 : q < 0.92 ? 3 : 4;
+    if (ruined && (q < 0.5 || q > 0.92)) return;
+    nooks[i].push(o);
+    if (i === 1 && !ruined) awnings.push({ x: o.x + sin(o.ry) * 0.1, y: o.y + 0.72, z: o.z + cos(o.ry) * 0.1, ry: o.ry, s: 1.15, tint: tint(pick(PAINT), 0.2) });
+  };
+  for (let k = 0; k < TOP; k++) {
+    let x = 2 - min(limit(k, -1), limit(k + 1, -1));
+    while (x < min(limit(k, 1), limit(k + 1, 1)) - 2) {
+      const z = front(k + 1, x), ry = faces(k, x), px = x + sin(ry) * 0.5, pz = z + cos(ry) * 0.5;
+      const free = covered[k].every(([a, b]) => x + 1.1 < a || x - 1.1 > b) && STAIRS.every((_, i) => abs(stairX(i, k + 1) - x) > 1.9)
+        && [-1.1, 0, 1.1].every((d) => roadNear(x + d, z).d > ROAD_CUT + 0.4 && roadNear(px + d, pz + 0.3).d > ROAD_CUT + 0.2) && terraceAt(px, pz + 0.4) === k;
+      if (!free) {
+        x += 0.4;
+        continue;
+      }
+      if (r() < 0.62) nook({ x, y: levelOf(k), z: z + 0.02, ry });
+      else if (!ruined) vines.push([x, levelOf(k + 1) + 0.1, z + 0.06, ry]);
+      x += 2.3 + r() * 1.1;
+    }
+  }
+  // el muro que sostiene la Ralinsa, donde no se le apoya una casa
+  for (let j = 0, next = -9; j < below.length; j++) {
+    const b = below[j], at = (u, v) => [b.x + cos(b.ry) * u + sin(b.ry) * v, b.z - sin(b.ry) * u + cos(b.ry) * v];
+    if (b.i < next || b.h < 1.9 || ![-1, 0, 1].every((u) => !used.has(spot(...at(u, 0.4))) && terraceAt(...at(u, 0.9)) === terraceAt(...at(0, 0.3)))) continue;
+    if (r() < 0.75) nook({ x: b.x, y: b.y, z: b.z, ry: b.ry, s: [b.h > 2.9 ? 1.2 : 1, min(1.35, b.h / 2.15), 0.8] });
+    else if (!ruined) vines.push([b.x + sin(b.ry) * 0.06, b.y + b.h + 0.2, b.z + cos(b.ry) * 0.06, b.ry]);
+    next = b.i + 5 + floor(r() * 4);
+  }
+  // y los de la Ralinsa, del lado de la ladera
+  for (let j = 0, next = -9; j < uphill.length; j++) {
+    const u = uphill[j];
+    if (u.i < next || !uphill.some((v) => v.i === u.i + 2 && v.s === u.s && abs(v.ry - u.ry) < 0.12) || !uphill.some((v) => v.i === u.i - 2 && v.s === u.s && abs(v.ry - u.ry) < 0.12)) continue;
+    if (r() < 0.6) nooks[r() < 0.6 ? 0 : 2].push({ x: u.x, y: u.y - 0.12, z: u.z, ry: u.ry, s: [1, min(1, u.h / 2.1), 0.6] });
+    else if (!ruined) vines.push([u.x, u.y + u.h + 0.3, u.z, u.ry]);
+    next = u.i + 5 + floor(r() * 4);
+  }
+  spread(root, K.post(), ruined ? posts.filter(() => r() < 0.4) : posts);
+  if (ruined) {
+    // escombros caídos sobre la Ralinsa y al pie de los muros
+    const spill = [[], []];
+    for (let i = 14; i < ROAD.length - 14; i += 5 + floor(r() * 12)) {
+      const o = (r() - 0.5) * ROAD_W * 0.9, [x, y, z] = ROAD[i];
+      spill[i % 2].push({ x: x - ROAD_DIR[i][1] * o, y: y - 0.12, z: z + ROAD_DIR[i][0] * o, ry: r() * TAU, s: 0.28 + r() * 0.42, tint: char() });
+    }
+    for (const b of below) if (r() < 0.05) spill[b.i % 2].push({ x: b.x + sin(b.ry) * 0.7, y: b.y - 0.1, z: b.z + cos(b.ry) * 0.7, ry: r() * TAU, s: 0.5 + r() * 0.4, tint: char() });
+    spill.forEach((list, i) => spread(root, K.heap(i), list));
+  }
+  if (!ruined) spread(root, K.lantern(), lamps);
+  // la explanada del Cónclave
+  const square = levelOf(TOP), rowZ = front(TOP, 0) - 4.4;
+  if (!ruined) spread(root, K.basin(), [-9, 9].map((x) => ({ x, y: square, z: rowZ })));
+  const beds = [-14.5, -5, 5, 14.5].map((x) => ({ x, y: square, z: rowZ }));
+  spread(root, K.planter(), beds);
+  K.NOOKS.forEach((p, i) => nooks[i].length && spread(root, p, nooks[i]));
+  if (!ruined && yards.length) spread(root, K.stall(), yards.map((o) => ({ ...o, tint: tint(pick(PAINT), 0.2) })));
+
   // las escalinatas
   const flight = K.piece((p) => {
-    const steps = LITE ? 5 : 8;
-    for (let i = 0; i < steps; i++) p.box('piedra', 1.2, 1 - i / steps, 1 / steps, 0, 0, (i + 0.5) / steps);
-    for (const s of [-1, 1]) p.along('claro', [[0, 0], [1.02, 0], [1.02, 0.12], [0, 1.1]], s * 0.69 - 0.09, s * 0.69 + 0.09);
+    const steps = LITE ? 6 : 12;
+    for (let i = 0; i < steps; i++) p.box('piedra', 1.18, 1 - i / steps, 1 / steps, 0, 0, (i + 0.5) / steps);
+    for (const s of [-1, 1]) {
+      p.along('muro', [[0, 0], [1, 0], [0, 1]], s * 0.65 - 0.05, s * 0.65 + 0.05);
+      p.along('piedra', [[0, 1], [1, 0], [1.05, 0], [1.05, 0.11], [0, 1.12]], s * 0.65 - 0.09, s * 0.65 + 0.09);
+    }
   });
   const flights = [];
   for (let k = 1; k <= TOP; k++) for (let i = 0; i < STAIRS.length; i++) {
     const x = stairX(i, k), z = front(k, x), rise = levelOf(k) - levelOf(k - 1);
     if (k === TOP && abs(x) > halfWidth(TOP) - 2) continue;
-    if ([0, 1.2, 2.6].some((d) => roadNear(x, z + d).d < ROAD_W / 2 + 0.9)) continue;
-    flights.push({ x, y: levelOf(k - 1), z: z - 0.02, ry: faces(k - 1, x), s: [1, rise, 2.5] });
+    if ([0, 1.2, 2.6].some((d) => roadNear(x, z + d).d < ROAD_CUT + 0.8) || terraceAt(x, z + 2.7) !== k - 1) continue;
+    flights.push({ x, y: levelOf(k - 1), z: z - 0.02, ry: faces(k - 1, x), s: [1, rise - 0.015, 2.5] });
   }
   spread(root, flight, flights);
 
@@ -386,7 +560,7 @@ export function build(THREE, { look = 'dia' } = {}) {
     berths.push([x + 3.1, QUAY.front + l * 0.58, i], [x - 3.1, QUAY.front + l * 0.62, i + 3]);
   });
   // la boca de los depósitos, en arcos, bajo el muelle
-  for (let x = -62; x <= 62; x += 3.6) if (piers.every((p) => abs(p - x) > 1.9)) fixed.arch(x, -0.9, QUAY.front + 0.01, 0, 1.7, 1.85, { fill: 'vidrio', mullion: false, border: 0.2 });
+  for (let x = -62; x <= 62; x += 3.6) if (piers.every((p) => abs(p - x) > 1.9)) fixed.arch(x, -0.9, QUAY.front + 0.01, 0, 1.7, 1.85, { fill: 'hueco', mullion: false, border: 0.2 });
   fixed.box('claro', 134, 0.24, 0.5, 0, QUAY.y - 0.06, QUAY.front - 0.2);
   for (let x = -62; x <= 62; x += 3.6) fixed.lathe('oscuro', [[0.16, 0], [0.13, 0.3], [0.2, 0.36], [0.2, 0.46], [0, 0.5]], x + 1.8, QUAY.y + 0.18, QUAY.front - 0.3, 8);
   if (!ruined) {
@@ -430,18 +604,28 @@ export function build(THREE, { look = 'dia' } = {}) {
   const plants = Object.fromEntries(Object.keys(GREEN).map((k) => [k, []]));
   const green = ruined ? 0.45 : 1;
   const grow = (kind, x, y, z, s) => plants[kind].push({ x, y, z, ry: r() * TAU, s, tint: (kind === 'shalebark' ? tint(pick(['#d98a72', '#c49ac0', '#e2c08c', '#8fb0c8', '#d06a78']), 0.2) : tint(pick(['#ffffff', '#f0ecd0', '#e0f0d0', '#ffe9c0']), 0.25)).multiplyScalar(green) });
+  // nada se planta pasado el borde de su terraza ni sobre el camino
+  const firm = (x, y, z) => abs(levelOf(terraceAt(x, z)) - y) < 0.1 && roadNear(x, z).d > ROAD_CUT + 0.3 && terraceAt(x, z + 0.25) === terraceAt(x, z);
+  for (const b of beds) if (!ruined) grow('tree', b.x, b.y + 0.28, b.z, 2.1);
   for (const [x, y, z, s = 1] of gardens) {
+    if (!firm(x, y, z)) continue;
     if (s < 1) grow(pick(['budOpen', 'shalebark', 'shalebark']), x, y, z, 0.32 + r() * 0.12);
     else {
       if (!ruined) grow(r() < 0.6 ? 'tree' : 'treeBent', x, y, z, 1.5 + r() * 0.5);
-      for (let i = 0; i < 3; i++) grow(pick(['shalebark', 'budOpen', 'bud']), x + (r() - 0.5) * 1.6, y, z + 0.4 + r() * 0.8, 0.3 + r() * 0.2);
+      for (let i = 0; i < 3; i++) {
+        const px = x + (r() - 0.5) * 1.6, pz = z + 0.4 + r() * 0.8;
+        if (firm(px, y, pz)) grow(pick(['shalebark', 'budOpen', 'bud']), px, y, pz, 0.3 + r() * 0.2);
+      }
     }
   }
-  for (let i = 0; i < (LITE ? 1500 : 4200); i++) {
-    const x = (r() * 2 - 1) * 150, z = 52 - r() * 210, { d } = rockAt(x, z);
-    if (d < 1.5 || d > 60 || hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) < 9) continue;
-    const y = mountain(x, z), tilt = max(abs(mountain(x + 1, z) - y), abs(mountain(x, z + 1) - y));
-    if (tilt > 0.9 || y < 2) continue;
+  for (const [x, y, z, ry] of vines) plants.vine.push({ x, y, z, ry, s: 0.9 + r() * 0.35, tint: tint('#ffffff', 0.25).multiplyScalar(green) });
+  // las de la montaña nacen sobre la malla misma, donde la roca es bastante llana
+  for (let i = 0; i < (LITE ? 900 : 2400); i++) {
+    const t = floor((r() * slopes.idx.length) / 3) * 3, [A, B, C] = [0, 1, 2].map((q) => slopes.pos.slice(slopes.idx[t + q] * 3, slopes.idx[t + q] * 3 + 3));
+    const u = 0.15 + r() * 0.35, v = 0.15 + r() * 0.35, [x, y, z] = [0, 1, 2].map((q) => A[q] + (B[q] - A[q]) * u + (C[q] - A[q]) * v);
+    if (abs(x) > 150 || z < -160 || y < 2 || hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) < 9 || rockAt(x, z).d < 1) continue;
+    const e = B.map((q, j) => q - A[j]), f = C.map((q, j) => q - A[j]), nx = e[1] * f[2] - e[2] * f[1], ny = e[2] * f[0] - e[0] * f[2], nz = e[0] * f[1] - e[1] * f[0];
+    if (abs(ny) < 0.78 * hypot(nx, ny, nz)) continue;
     const q = r();
     grow(q < 0.27 ? 'bud' : q < 0.42 ? 'budOpen' : q < 0.58 ? 'shalebark' : q < 0.66 ? 'bramble' : q < 0.84 ? 'grass' : q < 0.94 ? 'treeBent' : 'tree', x, y - 0.12, z, (0.6 + r() * 0.8) * (q < 0.84 ? 1 : 2));
   }
@@ -468,26 +652,40 @@ export function build(THREE, { look = 'dia' } = {}) {
     const stand = (x, y, z, ry = r() * TAU) => folk.push({ x, y, z, ry, s: 1.15 + r() * 0.2, tint: dress() });
     for (let i = 0; i < (LITE ? 90 : 230); i++) stand((r() * 2 - 1) * 60, QUAY.y + 0.02, 2.9 + r() * 1.9);
     for (let i = 0; i < (LITE ? 130 : 380); i++) { // en las veredas de las terrazas
-      const k = 1 + floor(r() * TERRACES), x = (r() * 2 - 1) * (halfWidth(k) - 2), z = front(k, x) - 0.35 - r() * 0.8;
-      if (roadNear(x, z).d > ROAD_W / 2 + 0.9) stand(x, floorAt(x, z, k) + 0.02, z);
+      const k = 1 + floor(r() * TERRACES), x = (r() * 2 - 1) * (halfWidth(k) - 2), z = front(k, x) - 0.4 - r() * 0.8;
+      if (roadNear(x, z).d > ROAD_CUT + 0.4 && !used.has(spot(x, z)) && abs(x) < limit(k, x) - 1.5 && STAIRS.every((_, i) => abs(stairX(i, k + 1) - x) > 1)) stand(x, levelOf(k) + 0.02, z);
     }
-    for (let i = 0; i < 46; i++) stand((r() * 2 - 1) * 15, levelOf(TOP) + 0.02, front(TOP, 0) - 1.5 - r() * 5);
+    for (let i = 0; i < 60; i++) {
+      const x = (r() * 2 - 1) * 15, z = front(TOP, 0) - 1 - r() * 7;
+      if ([-9, 9].every((c) => hypot(x - c, z - rowZ) > 2.4) && beds.every((b) => hypot(x - b.x, z - b.z) > 1.4)) stand(x, square + 0.02, z);
+    }
     spread(root, person, folk);
     // los que suben y bajan por la Ralinsa
-    const crowd = Array.from({ length: LITE ? 70 : 170 }, () => ({ at: r() * (ROAD.length - 1), v: (0.55 + r() * 0.5) * (r() < 0.5 ? 1 : -1), lane: 0.3 + r() * 0.7, s: 1.15 + r() * 0.2, step: r() * 6, x: 0, z: 0, tint: dress() }));
+    const crowd = Array.from({ length: LITE ? 70 : 170 }, () => ({ at: r() * (ROAD.length - 1), v: (0.55 + r() * 0.5) * (r() < 0.5 ? 1 : -1), lane: 0.65 + r() * 0.4, s: 1.15 + r() * 0.2, step: r() * 6, x: 0, z: 0, tint: dress() }));
+    // los carritos van despacio por el medio, uno por mano, y adelante de cada uno va quien lo lleva
+    const carts = Array.from({ length: LITE ? 8 : 14 }, (_, i) => ({ at: (i + r() * 0.4) * (ROAD.length / (LITE ? 8 : 14)), v: i % 2 ? 0.5 : -0.5, lane: 0.33, s: 1, step: 0, x: 0, z: 0, tint: tint(pick(PAINT), 0.2) }));
+    for (const c of carts) crowd.push({ ...c, ahead: 1.35, s: 1.25, tint: dress() }, { ...c, ahead: -0.2, up: 0.3, s: 0.95, tint: dress() });
     const own = person.instances(mats, crowd).children[0], pose = new THREE.Object3D(), span = ROAD.length - 1;
-    own.frustumCulled = false;
-    walkers.push(own);
+    const wagons = K.cart().instances(mats, carts);
+    for (const m of [own, ...wagons.children]) {
+      if (m !== own && !['vela', 'revoque'].includes(m.material.name)) m.instanceColor = null;
+      m.frustumCulled = false;
+      walkers.push(m);
+    }
     stroll = (t) => {
-      crowd.forEach((c, i) => {
-        const u = (((c.at + t * c.v * 1.25) % span) + span) % span, j = min(span - 1, floor(u)), f = u - j, a = ROAD[j], b = ROAD[j + 1], [dx, dz] = roadDir[j], way = c.v > 0 ? 1 : -1, o = c.lane * way;
-        pose.position.set(lerp(a[0], b[0], f) - dz * o, lerp(a[1], b[1], f) + 0.05 + abs(sin(t * 5 + c.step)) * 0.03, lerp(a[2], b[2], f) + dx * o);
-        pose.rotation.y = atan2(-dz * way, dx * way);
-        pose.scale.setScalar(c.s * min(1, u / 2, (span - u) / 2) + 0.0001); // en las puntas entran y salen de a poco
+      const walk = (c, i, list, cart) => {
+        const way = c.v > 0 ? 1 : -1, base = (((c.at + t * c.v * 2) % span) + span) % span, u = max(0, min(span - 0.001, base + (way * (c.ahead ?? 0)) / ROAD_STEP));
+        const j = floor(u), f = u - j, a = ROAD[j], b = ROAD[j + 1], dx = lerp(ROAD_DIR[j][0], ROAD_DIR[j + 1][0], f), dz = lerp(ROAD_DIR[j][1], ROAD_DIR[j + 1][1], f), o = c.lane * way;
+        pose.position.set(lerp(a[0], b[0], f) - dz * o, lerp(a[1], b[1], f) + 0.03 + (c.up ?? 0) + (cart || c.up ? 0 : abs(sin(t * 5 + c.step)) * 0.03), lerp(a[2], b[2], f) + dx * o);
+        pose.rotation.set(0, atan2(-dz * way, dx * way), cart ? Math.atan((way * (b[1] - a[1])) / ROAD_STEP) : 0, 'YXZ');
+        pose.scale.setScalar(c.s * min(1, base / 4, (span - base) / 4) + 0.0001); // en las puntas entran y salen de a poco
         pose.updateMatrix();
-        own.setMatrixAt(i, pose.matrix);
-      });
-      own.instanceMatrix.needsUpdate = true;
+        for (const m of list) m.setMatrixAt(i, pose.matrix);
+      };
+      crowd.forEach((c, i) => walk(c, i, [own], false));
+      carts.forEach((c, i) => walk(c, i, wagons.children, true));
+      pose.rotation.set(0, 0, 0);
+      for (const m of [own, ...wagons.children]) m.instanceMatrix.needsUpdate = true;
     };
     stroll(0);
 
@@ -547,9 +745,9 @@ export function build(THREE, { look = 'dia' } = {}) {
   const at = (k, u, up) => [u * halfWidth(k), levelOf(k) + up, front(k, u * halfWidth(k))];
   const bell = towers[7] ?? { x: 0, y: 40, z: -50 };
   const labels = [
-    { at: [0, crown[1] + 48.5, crown[2]], text: 'Kharbranth', sub: ruined ? 'destruida por Odium' : 'la Ciudad de las Campanas', kind: 'title' },
-    { at: [0, crown[1] + 38, crown[2]], text: 'Cónclave', sub: ruined ? 'en ruinas' : 'palacio y biblioteca', kind: 'major' },
-    { at: at(9, 0.12, 5.5), text: 'La Ralinsa', sub: 'del puerto al Cónclave', kind: 'small' },
+    { at: [0, crown[1] + 45, crown[2]], text: 'Kharbranth', sub: ruined ? 'destruida por Odium' : 'la Ciudad de las Campanas', kind: 'title' },
+    { at: [0, crown[1] + 35, crown[2]], text: 'Cónclave', sub: ruined ? 'en ruinas' : 'palacio y biblioteca', kind: 'major' },
+    { at: ((p) => [p[0], p[1] + 2.4, p[2]])(ROAD[floor(ROAD.length * 0.19)]), text: 'La Ralinsa', sub: 'del puerto al Cónclave', kind: 'small' },
     { at: [LIGHTHOUSE.x, 50, LIGHTHOUSE.z], text: 'Faro', kind: 'small' },
     { at: [-28, 4.5, 20], text: 'Puerto', kind: 'major' },
     { at: [18, 2, 70], text: 'Mar de Tarat', kind: 'note' },
@@ -561,9 +759,9 @@ export function build(THREE, { look = 'dia' } = {}) {
 
   return {
     root,
-    target: new THREE.Vector3(2, 40, -46),
-    radius: 74,
-    view: [-0.2, 0.07, 1],
+    target: new THREE.Vector3(2, 43, -46),
+    radius: 79,
+    view: [-0.2, 0.2, 1],
     maxPolar: 1.5,
     stillShadows: true,
     toneMapping: THREE.NeutralToneMapping,

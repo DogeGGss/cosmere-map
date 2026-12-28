@@ -228,9 +228,11 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   textura separa hojas de flores para que el color de cada planta tiña sólo las flores.
 - `js/content/roshar/kharbranth-plano.js` es la planta de Kharbranth: las terrazas,
   la Ralinsa, las escalinatas y la montaña. Un lugar se nombra por su terraza
-  (`front(k, x)`, `levelOf(k)`), y `floorAt` da la altura del piso ya cortado por el
-  camino: lo que se apoye en la ciudad tiene que pedirla ahí. En `3d/kharbranth.js`
-  las casas se acomodan solas y dejan libres camino, escalinatas y campanarios;
+  (`front(k, x)`, `levelOf(k)`). Las terrazas son planas y se recortan a `ROAD_CUT` del
+  eje de la Ralinsa (`roadNear` da la distancia y la altura del camino); el camino trae
+  sus propios muros, que se abren donde queda a la altura de una calle. En
+  `3d/kharbranth.js` nada se apoya sin pasar por `fits` (casas) o `firm` (plantas):
+  así no queda nada en el aire ni pisando el camino, una escalinata o la roca;
   `3d/kharbranth-piezas.js` tiene las casas, el Cónclave, el puerto y los barcos, y
   también sus versiones destruidas (`look: 'ruina'`).
 - `js/art/agua3d.js` es el agua animada, que usan Elendel, la Corte y Kharbranth.
