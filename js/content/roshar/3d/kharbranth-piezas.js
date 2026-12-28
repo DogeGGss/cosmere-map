@@ -426,10 +426,19 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
     for (const z of [-1, 1]) {
       p.add('oscuro', new THREE.TorusGeometry(0.34, 0.045, 5, 14).translate(-0.1, 0.36, z * 0.4));
       for (let i = 0; i < 3; i++) p.beam('oscuro', [-0.1 + cos(i * 1.047) * 0.33, 0.36 + sin(i * 1.047) * 0.33, z * 0.4], [-0.1 - cos(i * 1.047) * 0.33, 0.36 - sin(i * 1.047) * 0.33, z * 0.4], 0.018);
-      p.beam('madera', [0.2, 0.45, z * 0.26], [1.35, 0.62, z * 0.22], 0.03);
+      p.beam('madera', [0.2, 0.44, z * 0.3], [0.6, 0.4, z * 0.24], 0.028).beam('madera', [0.6, 0.4, z * 0.24], [1.42, 0.27, z * 0.2], 0.026);
+      p.box('madera', 0.42, 0.05, 0.05, -0.24, 0.86, z * 0.33).box('oscuro', 0.04, 0.38, 0.04, -0.05, 0.49, z * 0.33); // el apoyabrazos
     }
-    p.box('madera', 0.8, 0.09, 0.66, -0.1, 0.42, 0).box('revoque', 0.26, 0.24, 0.6, -0.22, 0.51, 0).box('madera', 0.08, 0.62, 0.66, -0.46, 0.45, 0);
-    p.add('vela', new THREE.CylinderGeometry(0.52, 0.52, 0.72, 8, 1, true, 0, PI * 0.8).rotateX(PI / 2).rotateZ(PI * 0.62).translate(-0.1, 0.98, 0));
+    p.box('madera', 0.8, 0.09, 0.66, -0.1, 0.42, 0).box('revoque', 0.26, 0.24, 0.6, -0.22, 0.51, 0).box('madera', 0.08, 0.6, 0.66, -0.46, 0.45, 0).box('revoque', 0.05, 0.34, 0.56, -0.4, 0.72, 0);
+    // la capota: tres varillas que salen del respaldo y la tela tendida encima
+    const hood = (a, z) => [-0.2 + cos(a) * 0.52, 0.98 + sin(a) * 0.5, z], turnAt = (i) => PI * (1.04 - (i / 8) * 0.74), pos = [];
+    for (let i = 0; i < 8; i++) {
+      const [a, b] = [turnAt(i), turnAt(i + 1)];
+      pos.push(...hood(a, -0.36), ...hood(a, 0.36), ...hood(b, -0.36), ...hood(b, -0.36), ...hood(a, 0.36), ...hood(b, 0.36));
+      for (const z of [-0.35, 0.35]) p.beam('oscuro', hood(a, z), hood(b, z), 0.014);
+    }
+    p.add('vela', new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)));
+    for (const z of [-0.35, 0.35]) for (const i of [0, 4, 8]) p.beam('oscuro', [-0.4, 0.88, z], hood(turnAt(i), z), 0.013);
   });
 
   /** Hospital: una casa grande y clara, de tres cuerpos, con cúpula y campana. */

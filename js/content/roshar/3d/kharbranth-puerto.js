@@ -5,7 +5,7 @@
 import { LITE } from '../../../views/scene3d.js';
 import { oct, ngon } from '../../../art/piezas3d.js';
 import { rng } from '../../../art/random.js';
-import { Kit } from './llanuras-avios.js';
+import { Kit, kitMaterial } from './llanuras-avios.js';
 import { QUAY, ROAD_CUT, STAIRS, roadNear, stairX, terraceAt } from '../kharbranth-plano.js';
 
 const { sin, cos, PI, abs, min, max, floor, hypot, atan2 } = Math;
@@ -44,6 +44,15 @@ export function harborFolk(THREE, Pieza) {
       k.rod('tela', [0, 0.352, s * 0.078], el, 0.03, 0.024).rod('piel', el, [x, y, z], 0.022, 0.017);
     });
   };
+  /** Vestido largo, trenza, y la manga izquierda cerrada sobre la mano; `free`: adónde llega la derecha. */
+  const lady = (k, free) => {
+    k.put('tela', turn([[0.15, 0], [0.13, 0.08], [0.068, 0.235], [0.078, 0.335], [0.028, 0.388]], 8).scale(0.86, 1, 1)).put('ocre', turn([[0.07, 0.226], [0.072, 0.244]], 8).scale(0.87, 1, 1.02));
+    head(k, false);
+    k.blob('pelo', 0.034, -0.045, 0.45, 0).rod('pelo', [-0.045, 0.45, 0], [-0.075, 0.27, 0.01], 0.022, 0.01);
+    const el = [free[0] * 0.4, 0.285, free[2] * 0.4 + 0.062];
+    k.rod('tela', [0, 0.35, 0.075], el, 0.028, 0.026).rod('piel', el, free, 0.018, 0.014);
+    k.rod('tela', [0, 0.35, -0.075], [0.045, 0.25, -0.095], 0.03, 0.036).rod('tela', [0.045, 0.25, -0.095], [0.1, 0.17, -0.07], 0.036, 0.046);
+  };
   return {
     peon: make((k) => worker(k, [[0.05, 0.2, -0.1], [0.07, 0.21, 0.1]], { cap: true })),
     // con un cajón al hombro
@@ -57,12 +66,40 @@ export function harborFolk(THREE, Pieza) {
       k.blob('hueso', 0.1, -0.1, 0.39, 0, 0.85, 0.8, 1.25);
     }),
     // vestido largo, con la manga izquierda cerrada sobre la mano
-    dama: make((k) => {
-      k.put('tela', turn([[0.15, 0], [0.13, 0.08], [0.068, 0.235], [0.078, 0.335], [0.028, 0.388]], 8).scale(0.86, 1, 1)).put('ocre', turn([[0.07, 0.226], [0.072, 0.244]], 8).scale(0.87, 1, 1.02));
+    dama: make((k) => lady(k, [0.09, 0.24, 0.07])),
+    // de paseo: saco largo abierto sobre el pantalón, y botas
+    senor: make((k) => {
+      worker(k, [[0.03, 0.2, -0.105], [0.09, 0.27, 0.06]]);
+      k.put('tela', new THREE.CylinderGeometry(0.076, 0.108, 0.17, 8, 1, true, PI * 0.72, PI * 1.56).scale(0.86, 1, 1).translate(-0.004, 0.17, 0));
+      k.put('hueso', turn([[0.034, 0.378], [0.046, 0.395]], 6));
+    }),
+    // de las que llevan sombrilla
+    sombrilla: make((k) => {
+      lady(k, [0.055, 0.33, 0.075]);
+      k.rod('madera', [0.055, 0.3, 0.075], [0.0, 0.66, 0.05], 0.007, 0.007, 4).put('tela', turn([[0.25, 0.575], [0.19, 0.625], [0.09, 0.66], [0, 0.675]], 9).translate(0, 0, 0.05));
+      for (let i = 0; i < 9; i++) k.rod('hueso', [cos((i / 9) * TAU) * 0.25, 0.575, sin((i / 9) * TAU) * 0.25 + 0.05], [0, 0.677, 0.05], 0.004, 0.004, 3);
+    }),
+    // con la canasta de las compras en la cadera
+    cesta: make((k) => {
+      lady(k, [0.07, 0.24, 0.13]);
+      k.pot('madera', [[0.04, 0], [0.075, 0.05], [0.08, 0.062], [0.062, 0.056]], 0.02, 0.19, 0.155, 8);
+      for (const [x, z, c] of [[0, 0.14, 'oxido'], [0.045, 0.165, 'hoja'], [-0.005, 0.185, 'ocre']]) k.blob(c, 0.03, x + 0.01, 0.25, z);
+    }),
+    // un fervoroso: cabeza afeitada, túnica gris y un libro contra el pecho
+    ardiente: make((k) => {
+      k.put('acero', turn([[0.13, 0], [0.112, 0.08], [0.07, 0.235], [0.082, 0.335], [0.03, 0.385]], 8).scale(0.86, 1, 1)).put('cuero', turn([[0.073, 0.226], [0.076, 0.248]], 8).scale(0.88, 1, 1.02));
+      k.blob('piel', 0.049, 0.008, 0.428, 0, 1, 1.18, 0.95).blob('pelo', 0.026, 0.05, 0.398, 0, 0.7, 1.1, 0.8);
+      for (const s of [-1, 1]) k.rod('acero', [0, 0.348, s * 0.076], [0.035, 0.265, s * 0.092], 0.03, 0.034, 5).rod('acero', [0.035, 0.265, s * 0.092], [0.085, 0.285, s * 0.03], 0.034, 0.028, 5);
+      k.box('oxido', 0.022, 0.095, 0.07, 0.098, 0.255, 0, 0).box('hueso', 0.014, 0.085, 0.072, 0.098, 0.26, 0.003);
+    }),
+    // el que tira del carrito, con una vara en cada mano
+    porteador: make((k) => worker(k, [[-0.02, 0.235, -0.16], [-0.02, 0.235, 0.16]], { cap: true })),
+    // la que va sentada en él
+    sentada: make((k) => {
+      k.rod('tela', [-0.03, 0.225, 0], [0.16, 0.215, 0], 0.076, 0.082, 8).rod('tela', [0.15, 0.235, 0], [0.19, 0.03, 0], 0.08, 0.1, 8).blob('tela', 0.08, 0.158, 0.212, 0, 0.9, 0.8, 1);
+      k.put('tela', turn([[0.072, 0.2], [0.066, 0.24], [0.078, 0.335], [0.028, 0.388]], 8).scale(0.86, 1, 1));
       head(k, false);
-      k.blob('pelo', 0.034, -0.045, 0.45, 0).rod('pelo', [-0.045, 0.45, 0], [-0.075, 0.27, 0.01], 0.022, 0.01);
-      k.rod('tela', [0, 0.35, 0.075], [0.03, 0.26, 0.1], 0.028, 0.026).rod('piel', [0.03, 0.26, 0.1], [0.09, 0.24, 0.07], 0.018, 0.014);
-      k.rod('tela', [0, 0.35, -0.075], [0.045, 0.25, -0.095], 0.03, 0.036).rod('tela', [0.045, 0.25, -0.095], [0.1, 0.17, -0.07], 0.036, 0.046);
+      k.blob('pelo', 0.034, -0.045, 0.45, 0).rod('piel', [0.02, 0.33, 0.07], [0.1, 0.285, 0.03], 0.02, 0.015).rod('tela', [0.02, 0.33, -0.07], [0.1, 0.285, -0.03], 0.03, 0.036);
     }),
     // sentado en el borde, con la caña
     pescador: make((k) => {
@@ -326,6 +363,24 @@ export function harborKit(THREE, K, { ruined }) {
   return { CARGO, stall, pier, crane, barge, dinghy, smack, plank, fallenCrane, burntStall, wreckage, barrel };
 }
 
+/** El material de la gente que camina: las piernas dan pasos y los vestidos se mecen. */
+export function walkMaterial(THREE, still, time) {
+  const mat = kitMaterial(THREE), base = mat.onBeforeCompile;
+  mat.map.dispose();
+  mat.map = still.map;
+  mat.name = 'paso';
+  mat.onBeforeCompile = (s) => {
+    base(s);
+    s.uniforms.uT = time;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      float low = clamp((0.22 - position.y) / 0.22, 0.0, 1.0), leg = clamp(position.z * 26.0, -1.0, 1.0), go = uT * 8.0 + float(gl_InstanceID) * 1.9;
+      transformed.x += low * leg * sin(go) * 0.075;
+      transformed.y += low * max(0.0, leg * cos(go)) * 0.03;`);
+  };
+  mat.customProgramCacheKey = () => 'kh-paso';
+  return mat;
+}
+
 /* ---------- las anguilas del cielo ---------- */
 
 /** Planean en ronda sobre la bahía, ondulando. */
@@ -389,9 +444,10 @@ export function buildHarbor(THREE, { K, H, root, fixed, walkers, time, ruined, t
   const { spread, mats } = K, r = rng('kh-puerto'), front = QUAY.front;
   const pick = (list) => list[floor(r() * list.length)], taken = [];
   const busy = (x, z, gap = 0.3) => taken.some(([a, b, q]) => hypot(a - x, b - z) < q + gap);
-  const crew = { peon: [], dama: [], pescador: [], robed: [] };
+  const folk = { ...harborFolk(THREE, K.Pieza), robed: K.robed() }, crew = Object.fromEntries(Object.keys(folk).map((k) => [k, []]));
   const stand = (kind, x, y, z, ry = r() * TAU) => crew[kind].push({ x, y, z, ry, s: 1.12 + r() * 0.2, tint: dress() });
 
+  mats.paso = walkMaterial(THREE, mats.avios, time);
   PIERS.forEach((x, i) => fixed.absorb(H.pier(ruined ? 4 + (i % 3) * 3.4 : 15 + (i % 3) * 5), x, 0, front - 0.2));
   // la boca de los depósitos, en arcos, bajo la ribera
   for (let x = -62; x <= 62; x += 3.6) if (PIERS.every((p) => abs(p - x) > 1.9)) fixed.arch(x, -0.9, front + 0.01, 0, 1.7, 1.85, { fill: 'hueco', mullion: false, border: 0.2 });
@@ -430,7 +486,7 @@ export function buildHarbor(THREE, { K, H, root, fixed, walkers, time, ruined, t
       if (i % 4) fixed.box('madera', 0.7 + r() * 1.5, 0.07, 0.16 + r() * 0.12, x, -0.01, z, a);
       else H.barrel(fixed, x, -0.15, z, { lying: true, ry: a });
     }
-    return { busy, crew, update: () => {} };
+    return { busy, crew, folk, update: () => {} };
   }
 
   /* los barcos amarrados: planchada, sogas y gente a bordo */
@@ -482,7 +538,7 @@ export function buildHarbor(THREE, { K, H, root, fixed, walkers, time, ruined, t
     stalls[floor(r() * 3)].push({ x, y: QUAY.y, z, ry: (r() - 0.5) * 0.16, tint: tint(pick(paint), 0.2) });
     taken.push([x, z, 0.98]);
     stand(r() < 0.5 ? 'dama' : 'robed', x + (r() - 0.5) * 0.6, QUAY.y + 0.01, z - 0.22, -PI / 2); // quien atiende, del otro lado
-    for (let i = 0; i < 2; i++) if (r() < 0.6) stand(pick(['dama', 'robed', 'peon']), x - 0.4 + i * 0.8, QUAY.y + 0.01, z + 1.02, PI / 2 + (r() - 0.5));
+    for (let i = 0; i < 2; i++) if (r() < 0.6) stand(pick(['dama', 'cesta', 'senor', 'peon']), x - 0.4 + i * 0.8, QUAY.y + 0.01, z + 1.02, PI / 2 + (r() - 0.5));
   }
   stalls.forEach((list, i) => list.length && spread(root, H.stall(i), list));
   spread(root, K.lantern(), bollards.filter((_, i) => i % 3 === 1).map((x) => ({ x: x + 1.8, y: QUAY.y, z: front - 0.62 })).filter((o) => !busy(o.x, o.z, 0.15) && PIERS.every((p) => abs(p - o.x) > 1.6)));
@@ -491,7 +547,7 @@ export function buildHarbor(THREE, { K, H, root, fixed, walkers, time, ruined, t
   for (let i = 0; i < (LITE ? 110 : 260); i++) {
     const x = (r() * 2 - 1) * 60, z = -0.6 + r() * 6.6;
     if (terraceAt(x, z - 0.5) || busy(x, z, 0.24) || roadNear(x, z).d < ROAD_CUT + 0.4 || PIERS.some((p) => abs(p - x) < 1.5 && z > 2.2) || STAIRS.some((_, k) => abs(stairX(k, 1) - x) < 1.1 && z < 2.6)) continue;
-    stand(pick(['robed', 'robed', 'dama', 'dama', 'peon']), x, QUAY.y + 0.01, z);
+    stand(pick(['robed', 'senor', 'senor', 'dama', 'dama', 'cesta', 'cesta', 'sombrilla', 'peon', 'ardiente']), x, QUAY.y + 0.01, z);
     taken.push([x, z, 0.12]);
   }
   PIERS.forEach((px, i) => {
@@ -510,12 +566,16 @@ export function buildHarbor(THREE, { K, H, root, fixed, walkers, time, ruined, t
   }
   spread(root, H.dinghy(), boats);
   const rada = [[-58, 38, 0.4], [-41.5, 36, 2.8], [-7, 33, 0.9], [2, 39, 3.6], [20.5, 36, 5.6], [38, 37, 2.2], [57, 34, 1]];
-  const smack = spread(root, H.smack(), rada.map(([x, z, ry], i) => ({ x, y: 0, z, ry, tint: tint(sails[(i * 2 + 1) % sails.length], 0.1) })), { shadow: false });
-  walkers.push(...smack.children);
+  const smack = [...H.smack().instances(mats, rada.map(([x, z, ry], i) => ({ x, y: 0, z, ry, tint: tint(sails[(i * 2 + 1) % sails.length], 0.1) }))).children];
+  for (const m of smack) {
+    if (m.material.name !== 'vela') m.instanceColor = null;
+    m.frustumCulled = false;
+    walkers.push(m);
+  }
   const hands = new THREE.Object3D();
 
   /* los cargadores: del barco a la ribera con el bulto, y de vuelta con las manos vacías */
-  const folk = harborFolk(THREE, K.Pieza), gang = [], per = LITE ? 2 : 5;
+  const gang = [], per = LITE ? 2 : 5;
   for (const { px, s, z, x, rail, deck, edge } of routes) {
     const lane = px + s * 0.5, path = [[x - s * 0.62, deck + 0.05, z], [edge, rail + 0.05, z], [px + s * 1.05, DECK + 0.07, z], [lane, DECK + 0.02, z - 0.7], [lane, DECK + 0.03, front + 1.8], [lane, 1.66, front - 0.5], [lane, QUAY.y + 0.03, front - 1.1], [px + s * 1.05, QUAY.y + 0.02, 3.8]];
     const far = [0];
@@ -524,6 +584,7 @@ export function buildHarbor(THREE, { K, H, root, fixed, walkers, time, ruined, t
   }
   const loads = [folk.cargador, folk.bolsero, folk.peon].map((p) => p.instances(mats, gang.map((g) => ({ x: 0, z: 0, tint: g.tint }))).children[0]);
   for (const m of loads) {
+    m.material = mats.paso;
     m.frustumCulled = false;
     walkers.push(m);
   }
@@ -558,9 +619,9 @@ export function buildHarbor(THREE, { K, H, root, fixed, walkers, time, ruined, t
       hands.rotation.set(sin(t * 0.7 + i) * 0.05, ry + sin(t * 0.13 + i) * 0.12, sin(t * 0.8 + i * 3) * 0.03);
       hands.scale.setScalar(1);
       hands.updateMatrix();
-      for (const m of smack.children) m.setMatrixAt(i, hands.matrix);
+      for (const m of smack) m.setMatrixAt(i, hands.matrix);
     });
-    for (const m of smack.children) m.instanceMatrix.needsUpdate = true;
+    for (const m of smack) m.instanceMatrix.needsUpdate = true;
     eels(t);
   };
   update(0);

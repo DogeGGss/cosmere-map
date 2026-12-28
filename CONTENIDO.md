@@ -239,7 +239,12 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
 - `js/content/roshar/3d/kharbranth-puerto.js` es el puerto: muelles, grúas, carga (`CARGO`),
   puestos y la gente que trabaja ahí. Lo que ocupa lugar en la ribera pasa por `quayFree` y
   se anota en `taken`, y la gente lo esquiva; los cargadores van y vienen por el `path` de
-  cada barco amarrado (cubierta, planchada, muelle, rampa, ribera).
+  cada barco amarrado (cubierta, planchada, muelle, rampa, ribera). `harborFolk` tiene todas
+  las clases de personas de la ciudad (la lista `WHO` de `kharbranth.js` dice cuáles pasean);
+  las que caminan llevan `walkMaterial`, que les mueve las piernas.
+- `js/content/roshar/3d/kharbranth-laderas.js` son las laderas: `carve` da relieve a los
+  paredones sin tocar el borde de la ciudad, `shoreRocks` pone las piedras y farallones de la
+  costa (los barcos pasan por afuera) y `buildSlopes` elige dónde van piedras y plantas.
 - `js/art/agua3d.js` es el agua animada, que usan Elendel, la Corte y Kharbranth.
 - `rockMaterial` (en `piezas3d.js`) pinta roca según su lugar en el mundo, con
   vetas y nieve, sin estirarse en las paredes verticales. `skyDome` (en

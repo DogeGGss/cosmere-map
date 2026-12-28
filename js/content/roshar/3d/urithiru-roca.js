@@ -19,11 +19,12 @@ const MIST = [-40, -16];
  * @param snow altura desde la que se junta nieve (o null).
  * @param mist color del mar de nubes.
  * @param cover color de lo que se junta en las cornisas, si no es nieve: musgo, pasto.
+ * @param dry el otro tono de `cover`, donde está más seco: la cubierta queda rala, a manchas.
  * @param warp cuánto se corre el dibujo de una zona a otra, para que no se note que se repite; en piedras chicas, menos.
  * @param reach hasta dónde se ve lo chico: 1, una montaña; en una ciudad, menos.
  * @param beds las capas no son horizontales: las trae cada malla en su `uv` (v cruza las capas; u, de a diez, elige el tono).
  */
-export function towerRock(THREE, seed, { dark, light, tones, bands, layer, scale = 1, relief = 1, snow = null, mist, cover = null, beds = false, warp = 26, reach = 1, hold = null }) {
+export function towerRock(THREE, seed, { dark, light, tones, bands, layer, scale = 1, relief = 1, snow = null, mist, cover = null, beds = false, warp = 26, reach = 1, hold = null, dry = null }) {
   const mat = new THREE.MeshLambertMaterial();
   const { top, wall } = rockReliefs(THREE), veins = strata(THREE, `${seed}-vetas`, tones);
   mat.addEventListener('dispose', () => [top, wall, veins].forEach((t) => t.dispose()));
@@ -31,6 +32,7 @@ export function towerRock(THREE, seed, { dark, light, tones, bands, layer, scale
     Object.assign(s.uniforms, {
       rkTop: { value: top }, rkWall: { value: wall }, rkVeins: { value: veins }, rkDark: { value: new THREE.Color(dark) }, rkLight: { value: new THREE.Color(light) },
       rkBands: { value: bands }, rkLayer: { value: layer }, rkScale: { value: scale }, rkRelief: { value: relief }, rkWarp: { value: warp }, rkReach: { value: reach }, rkSnow: { value: snow ?? 1e6 }, rkMist: { value: new THREE.Color(mist) },
+      ...(dry ? { rkDry: { value: new THREE.Color(dry) } } : {}),
       rkCover: { value: cover ? new THREE.Color(cover) : new THREE.Color(0.86, 0.905, 0.965) },
     });
     s.vertexShader = s.vertexShader
@@ -44,6 +46,7 @@ export function towerRock(THREE, seed, { dark, light, tones, bands, layer, scale
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 rkPos, rkNor; varying vec2 rkBed;
+        ${dry ? 'uniform vec3 rkDry;' : ''}
         uniform sampler2D rkTop, rkWall, rkVeins; uniform vec3 rkDark, rkLight, rkMist, rkCover; uniform float rkBands, rkLayer, rkScale, rkSnow, rkRelief, rkWarp, rkReach;
         vec4 rkRead(sampler2D t, vec2 p, vec2 x, vec2 y, float s) { return textureGrad(t, p / s, x / s, y / s) - 0.5; }`)
       .replace('#include <color_fragment>', `
@@ -92,13 +95,15 @@ export function towerRock(THREE, seed, { dark, light, tones, bands, layer, scale
         rock = mix(rock, vein * (0.7 + tono * 0.55), rkBands * (1.0 - 0.35 * rkW.y)) * clamp(0.42 + hueco, 0.45, 1.2);
         // la nieve se apoya en las cornisas y en lo que no es tan empinado
         float snowy = smoothstep(rkSnow - 14.0, rkSnow + 26.0, rkPos.y + mancha.b * 46.0 + (gA.b * 46.0 + gB.b * 16.0) * rkW.y) * smoothstep(${hold ? hold.map((v) => v.toFixed(2)).join(', ') : '0.27, 0.56'}, rkTilt.y * 0.42 + rkN.y * 0.58 + mancha.b * 0.6 + gA.b * 0.25);
-        diffuseColor.rgb = mix(rock, rkCover * (1.0 + pB.a * 0.25 + gA.a * 0.3), snowy);`)
+        ${dry ? `snowy *= 0.3 + 0.62 * smoothstep(-0.16, 0.2, gA.b * 0.9 + gB.b * 0.8 + mancha.b * 0.9 + (rkN.y - 0.84));
+        vec3 rkTurf = mix(rkCover, rkDry, smoothstep(-0.2, 0.24, gB.b * 0.8 + mancha.a * 0.9 + gA.a * 0.5)) * (0.9 + gA.a * 0.9 + gB.a * 0.9);` : 'vec3 rkTurf = rkCover * (1.0 + pB.a * 0.25 + gA.a * 0.3);'}
+        diffuseColor.rgb = mix(rock, rkTurf, snowy);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize((viewMatrix * vec4(normalize(mix(rkTilt, rkN, snowy * 0.55)), 0.0)).xyz);`)
       .replace('#include <tonemapping_fragment>', `
         gl_FragColor.rgb = mix(rkMist, gl_FragColor.rgb, smoothstep(${MIST[0].toFixed(1)}, ${MIST[1].toFixed(1)}, rkPos.y + mancha.b * 22.0 - 2.0));
         #include <tonemapping_fragment>`);
   };
-  mat.customProgramCacheKey = () => `urithiru-roca${beds ? '-capas' : ''}${reach === 1 ? '' : '-chica'}${hold ? `-${hold.join('-')}` : ''}`;
+  mat.customProgramCacheKey = () => `urithiru-roca${beds ? '-capas' : ''}${reach === 1 ? '' : '-chica'}${hold ? `-${hold.join('-')}` : ''}${dry ? '-pasto' : ''}`;
   return mat;
 }

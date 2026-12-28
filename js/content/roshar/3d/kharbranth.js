@@ -17,6 +17,7 @@ import { PLANTS, Sprout, leafMaterial } from './llanuras-plantas.js';
 import {
   TERRACES, TOP, QUAY, BACK, ROAD, ROAD_W, ROAD_CUT, ROAD_STEP, ROAD_DIR, STAIRS, LIGHTHOUSE, levelOf, halfWidth, limit, front, terraceAt, roadNear, stairX, rockAt, mountain,
 } from '../kharbranth-plano.js';
+import { carve, shoreRocks, buildSlopes } from './kharbranth-laderas.js';
 import { kharbranthKit } from './kharbranth-piezas.js';
 import { harborKit, buildHarbor } from './kharbranth-puerto.js';
 
@@ -29,14 +30,14 @@ const LOOKS = {
     sky: ['#2d6cb4', '#7fb2dc', '#dbe6ea'], fog: '#cbdbe3', disc: null,
     sun: 3.3, sunColor: '#ffedc8', hemi: ['#d9ebff', '#94836c', 1.55], fill: ['#ffe9cc', 0.55],
     water: ['#0c4a60', '#c3d8e0', '#6ea8cf', '#fff3d2'], shoal: '#3c9aa0',
-    rock: { dark: '#54483e', light: '#c4b196', tones: [[122, 102, 84], [158, 136, 112], [138, 118, 98], [182, 160, 132], [110, 92, 78], [168, 142, 114], [146, 122, 104], [190, 170, 144]], cover: '#86854f' },
+    rock: { dark: '#54483e', light: '#c4b196', tones: [[122, 102, 84], [158, 136, 112], [138, 118, 98], [182, 160, 132], [110, 92, 78], [168, 142, 114], [146, 122, 104], [190, 170, 144]], cover: '#86854f', dry: '#a8966a' },
     puffs: ['255,255,255', '226,236,246'], exposure: 1,
   },
   ruina: {
     sky: ['#3a3440', '#7a5a58', '#d08a62'], fog: '#8a6c66', disc: null,
     sun: 2.5, sunColor: '#ffc79c', hemi: ['#c4bcc8', '#5c4c46', 1.7], fill: ['#ffb088', 0.6],
     water: ['#262c38', '#a88478', '#6a5a62', '#ffc08a'], shoal: '#5a5a62',
-    rock: { dark: '#3c3432', light: '#94847a', tones: [[96, 84, 78], [120, 104, 94], [106, 90, 84], [134, 118, 106], [88, 76, 72], [124, 106, 94], [110, 94, 86], [140, 124, 112]], cover: '#5c5848' },
+    rock: { dark: '#3c3432', light: '#94847a', tones: [[96, 84, 78], [120, 104, 94], [106, 90, 84], [134, 118, 106], [88, 76, 72], [124, 106, 94], [110, 94, 86], [140, 124, 112]], cover: '#5c5a42', dry: '#73604c' },
     puffs: ['128,100,98', '74,60,68'], exposure: 1.5,
   },
 };
@@ -147,7 +148,8 @@ export function build(THREE, { look = 'dia' } = {}) {
     for (let v = from - near, s = near; v > a; s *= 1.28, v -= s) list.unshift(v);
     return list;
   };
-  const fine = LITE ? 2.4 : 1.45, slopes = { pos: null, idx: null };
+  const fine = LITE ? 2.4 : 1.45, slopes = { pos: null, idx: null }, shore = shoreRocks();
+  let rock;
   {
     const X = ticks(-124, 124, fine, -620, 620), Zs = ticks(-150, 54, fine, -560, 56), pos = [], open = [], idx = [], nz = Zs.length;
     for (const x of X) for (const z of Zs) {
@@ -161,9 +163,9 @@ export function build(THREE, { look = 'dia' } = {}) {
       if (!(open[a] && open[b] && open[c])) idx.push(a, b, c);
       if (!(open[b] && open[c] && open[d])) idx.push(b, d, c);
     }
-    Object.assign(slopes, { pos, idx });
-    const rock = towerRock(THREE, 'kh-roca', { ...L.rock, bands: 0.24, layer: 24, scale: 0.62, relief: 0.8, snow: -30, mist: L.fog, hold: [0.58, 0.86], reach: 0.9, warp: 7 });
-    lay(mesh(pos, pos.flatMap((v, i) => (i % 3 === 1 ? [] : [v])), idx), rock, { cast: true });
+    Object.assign(slopes, carve({ pos, idx }, n));
+    rock = towerRock(THREE, 'kh-roca', { ...L.rock, bands: 0.24, layer: 24, scale: 0.62, relief: 0.8, snow: -30, mist: L.fog, hold: [0.58, 0.86], reach: 0.9, warp: 7, dry: L.rock.dry });
+    lay(mesh(slopes.pos, slopes.pos.flatMap((v, i) => (i % 3 === 1 ? [] : [v])), slopes.idx), rock, { cast: true });
   }
   // bloques invisibles para saber qué nombres tapa la montaña
   const shade = (x, y, z, w, h, d) => {
@@ -185,7 +187,9 @@ export function build(THREE, { look = 'dia' } = {}) {
     const data = new Uint8Array(cells * cells * 4);
     for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) {
       const x = box[0] + ((i + 0.5) / cells) * box[2], z = box[1] + ((j + 0.5) / cells) * box[3];
-      const off = max(-10, min(10, max(rockAt(x, z).d, abs(x) < 66 ? QUAY.front - z : -99)));
+      let off = max(rockAt(x, z).d, abs(x) < 66 ? QUAY.front - z : -99);
+      if (off < 0 && abs(x) > 66) for (const [a, b, s] of shore) off = max(off, s * 0.9 - hypot(a - x, b - z)); // la espuma rodea también a las piedras
+      off = max(-10, min(10, off));
       data.fill(Math.round((0.5 + off / 20) * 255), (j * cells + i) * 4, (j * cells + i) * 4 + 4);
     }
     return data;
@@ -616,17 +620,17 @@ export function build(THREE, { look = 'dia' } = {}) {
     }
   }
   for (const [x, y, z, ry] of vines) plants.vine.push({ x, y, z, ry, s: 0.9 + r() * 0.35, tint: tint('#ffffff', 0.25).multiplyScalar(green) });
-  // las de la montaña nacen sobre la malla misma, donde la roca es bastante llana
-  for (let i = 0; i < (LITE ? 900 : 2400); i++) {
-    const t = floor((r() * slopes.idx.length) / 3) * 3, [A, B, C] = [0, 1, 2].map((q) => slopes.pos.slice(slopes.idx[t + q] * 3, slopes.idx[t + q] * 3 + 3));
-    const u = 0.15 + r() * 0.35, v = 0.15 + r() * 0.35, [x, y, z] = [0, 1, 2].map((q) => A[q] + (B[q] - A[q]) * u + (C[q] - A[q]) * v);
-    if (abs(x) > 150 || z < -160 || y < 2 || hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) < 9 || rockAt(x, z).d < 1) continue;
-    const e = B.map((q, j) => q - A[j]), f = C.map((q, j) => q - A[j]), nx = e[1] * f[2] - e[2] * f[1], ny = e[2] * f[0] - e[0] * f[2], nz = e[0] * f[1] - e[1] * f[0];
-    if (abs(ny) < 0.78 * hypot(nx, ny, nz)) continue;
-    const q = r();
-    if (q < 0.66 && abs(ny) < 0.9 * hypot(nx, ny, nz)) continue; // las anchas, sólo en lo más llano
-    grow(q < 0.27 ? 'bud' : q < 0.42 ? 'budOpen' : q < 0.58 ? 'shalebark' : q < 0.66 ? 'bramble' : q < 0.84 ? 'grass' : q < 0.94 ? 'treeBent' : 'tree', x, y - 0.12, z, (0.6 + r() * 0.8) * (q < 0.84 ? 1 : 2));
+  // las de la montaña nacen sobre la malla misma, en manchones
+  const { spots, walls } = buildSlopes(THREE, { root, slopes, rock, shore, place: K.place, noise: n });
+  for (const { x, y, z, flat, thick } of spots) {
+    const q = r(), core = thick > 0.56;
+    if (flat > 0.9 && q < (core ? 0.15 : 0.04)) grow(r() < 0.55 ? 'tree' : 'treeBent', x, y - 0.12, z, 1.1 + r() * 1.3);
+    else if (flat > 0.9 && q < 0.26) grow(r() < 0.45 ? 'budOpen' : 'bramble', x, y - 0.1, z, 0.5 + r() * 0.6);
+    else if (q < 0.4) grow('bud', x, y - 0.1, z, 0.35 + r() * 0.75);
+    else if (q < 0.5) grow('shalebark', x, y - 0.1, z, 0.45 + r() * 0.8);
+    else grow('grass', x, y - 0.04, z, 0.7 + r() * 0.9);
   }
+  for (const w of walls) plants.vine.push({ ...w, s: 0.9 + r() * 1.1, tint: tint('#b9ad80', 0.25).multiplyScalar(green) });
   const leaves = [leafMaterial(THREE, time, 0.004), leafMaterial(THREE, time, 0.02)];
   for (const [kind, list] of Object.entries(plants)) {
     if (!list.length) continue;
@@ -643,30 +647,47 @@ export function build(THREE, { look = 'dia' } = {}) {
 
   /* ---------- la gente ---------- */
 
-  const person = K.robed();
   let stroll = () => {}, ring = () => {};
   if (!ruined) {
-    const folk = harbor.crew.robed;
-    const stand = (x, y, z, ry = r() * TAU) => folk.push({ x, y, z, ry, s: 1.15 + r() * 0.2, tint: dress() });
-    for (let i = 0; i < (LITE ? 130 : 380); i++) { // en las veredas de las terrazas
+    const { folk, crew } = harbor, WHO = ['dama', 'dama', 'senor', 'senor', 'robed', 'cesta', 'sombrilla', 'peon', 'ardiente'];
+    const stand = (kind, x, y, z, ry, s = 1.15 + r() * 0.2) => crew[kind].push({ x, y, z, ry, s, tint: dress() });
+    /** Uno solo, dos que charlan o una ronda de tres; a veces, con un chico. `free`: si ahí se puede parar alguien. */
+    const gather = (x, y, z, free, who = WHO) => {
+      const many = r() < 0.3 ? 1 : r() < 0.8 ? 2 : 3, turn = r() * TAU, R = many === 1 ? 0 : 0.2 + many * 0.035;
+      for (let i = 0; i < many; i++) {
+        const a = turn + (i / many) * TAU, px = x + cos(a) * R, pz = z + sin(a) * R;
+        if (!free(px, pz)) continue;
+        const kind = pick(who);
+        stand(kind, px, y, pz, many === 1 ? r() * TAU : PI - a + (r() - 0.5) * 0.4);
+        const qx = px + cos(a + 1.1) * 0.24, qz = pz + sin(a + 1.1) * 0.24;
+        if (['dama', 'cesta'].includes(kind) && r() < 0.3 && free(qx, qz)) stand(r() < 0.5 ? 'dama' : 'peon', qx, y, qz, r() * TAU, 0.74 + r() * 0.16);
+      }
+    };
+    for (let i = 0; i < (LITE ? 80 : 230); i++) { // en las veredas de las terrazas
       const k = 1 + floor(r() * TERRACES), x = (r() * 2 - 1) * (halfWidth(k) - 2), z = front(k, x) - 0.4 - r() * 0.8;
-      if (roadNear(x, z).d > ROAD_CUT + 0.4 && !used.has(spot(x, z)) && abs(x) < limit(k, x) - 1.5 && STAIRS.every((_, i) => abs(stairX(i, k + 1) - x) > 1)) stand(x, levelOf(k) + 0.02, z);
+      gather(x, levelOf(k) + 0.012, z, (a, b) => terraceAt(a, b - 0.12) === k && terraceAt(a, b + 0.42) === k && roadNear(a, b).d > ROAD_CUT + 0.4 && !used.has(spot(a, b)) && abs(a) < limit(k, a) - 1.5 && STAIRS.every((_, j) => abs(stairX(j, k + 1) - a) > 1));
     }
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 34; i++) {
       const x = (r() * 2 - 1) * 15, z = front(TOP, 0) - 1 - r() * 7;
-      if ([-9, 9].every((c) => hypot(x - c, z - rowZ) > 2.4) && beds.every((b) => hypot(x - b.x, z - b.z) > 1.4)) stand(x, square + 0.02, z);
+      gather(x, square + 0.012, z, (a, c) => [-9, 9].every((o) => hypot(a - o, c - rowZ) > 2.4) && beds.every((b) => hypot(a - b.x, c - b.z) > 1.4), [...WHO, 'ardiente', 'ardiente', 'ardiente']);
     }
-    spread(root, person, folk);
-    for (const kind of ['peon', 'dama', 'pescador']) spread(root, harbor.folk[kind], harbor.crew[kind]);
+    for (const kind of Object.keys(crew)) if (crew[kind].length) spread(root, folk[kind], crew[kind]);
     // los que suben y bajan por la Ralinsa
-    const crowd = Array.from({ length: LITE ? 70 : 170 }, () => ({ at: r() * (ROAD.length - 1), v: (0.55 + r() * 0.5) * (r() < 0.5 ? 1 : -1), lane: 0.65 + r() * 0.4, s: 1.15 + r() * 0.2, step: r() * 6, x: 0, z: 0, tint: dress() }));
+    const crowd = Array.from({ length: LITE ? 70 : 170 }, () => ({ kind: pick(WHO), at: r() * (ROAD.length - 1), v: (0.55 + r() * 0.5) * (r() < 0.5 ? 1 : -1), lane: 0.65 + r() * 0.4, s: 1.15 + r() * 0.2, step: r() * 6, x: 0, z: 0, tint: dress() }));
     // los carritos van despacio por el medio, uno por mano, y adelante de cada uno va quien lo lleva
     const carts = Array.from({ length: LITE ? 8 : 14 }, (_, i) => ({ at: (i + r() * 0.4) * (ROAD.length / (LITE ? 8 : 14)), v: i % 2 ? 0.5 : -0.5, lane: 0.33, s: 1, step: 0, x: 0, z: 0, tint: tint(pick(PAINT), 0.2) }));
-    for (const c of carts) crowd.push({ ...c, ahead: 1.35, s: 1.25, tint: dress() }, { ...c, ahead: -0.2, up: 0.3, s: 0.95, tint: dress() });
-    const own = person.instances(mats, crowd).children[0], pose = new THREE.Object3D(), span = ROAD.length - 1;
-    const wagons = K.cart().instances(mats, carts);
-    for (const m of [own, ...wagons.children]) {
-      if (m !== own && !['vela', 'revoque'].includes(m.material.name)) m.instanceColor = null;
+    for (const c of crowd) c.s *= c.kind === 'peon' && r() < 0.4 ? 0.7 : 1; // algún chico
+    for (const c of carts) crowd.push({ ...c, kind: 'porteador', ahead: 1.4, s: 1.22, tint: dress() }, { ...c, kind: 'sentada', ahead: -0.14, up: 0.575, s: 1.28, tint: new THREE.Color(pick(['#efe4cc', '#4a3a6a', '#dfe6e2', '#2f4a62'])) });
+    // cada clase de persona es una malla; los que caminan mueven las piernas
+    const troops = [...new Set(crowd.map((c) => c.kind))].map((kind) => {
+      const list = crowd.filter((c) => c.kind === kind), m = folk[kind].instances(mats, list).children[0];
+      if (kind !== 'sentada') m.material = mats.paso;
+      return { list, m };
+    });
+    const pose = new THREE.Object3D(), span = ROAD.length - 1;
+    const wagons = [...K.cart().instances(mats, carts).children]; // la lista aparte: al sumarlas a la escena salen de su grupo
+    for (const m of [...troops.map((q) => q.m), ...wagons]) {
+      if (wagons.includes(m) && !['vela', 'revoque'].includes(m.material.name)) m.instanceColor = null;
       m.frustumCulled = false;
       walkers.push(m);
     }
@@ -680,17 +701,17 @@ export function build(THREE, { look = 'dia' } = {}) {
         pose.updateMatrix();
         for (const m of list) m.setMatrixAt(i, pose.matrix);
       };
-      crowd.forEach((c, i) => walk(c, i, [own], false));
-      carts.forEach((c, i) => walk(c, i, wagons.children, true));
+      for (const { list, m } of troops) list.forEach((c, i) => walk(c, i, [m], false));
+      carts.forEach((c, i) => walk(c, i, wagons, true));
       pose.rotation.set(0, 0, 0);
-      for (const m of [own, ...wagons.children]) m.instanceMatrix.needsUpdate = true;
+      for (const m of [...troops.map((q) => q.m), ...wagons]) m.instanceMatrix.needsUpdate = true;
     };
     stroll(0);
 
     // las campanas: cada tanto se mecen, primero unas y después otras
     const bells = [...towers.map((t) => ({ x: t.x, y: t.y + K.BELL_AT, z: t.z, ry: t.ry, s: 1 })), ...[-16.9, 16.9].map((x) => ({ x: crown[0] + x, y: crown[1] + 16.1, z: crown[2] - 1, ry: 0, s: 2.6 }))];
-    const swing = K.bell().instances(mats, bells);
-    for (const m of swing.children) walkers.push(m);
+    const swing = [...K.bell().instances(mats, bells).children];
+    for (const m of swing) walkers.push(m);
     ring = (t) => {
       bells.forEach((b, i) => {
         const on = max(0, sin(t * 0.21 - i * 0.55)) ** 2;
@@ -698,10 +719,10 @@ export function build(THREE, { look = 'dia' } = {}) {
         pose.rotation.set(0, b.ry, sin(t * (b.s > 2 ? 2.1 : 3.2) + i) * 0.55 * on, 'YXZ');
         pose.scale.setScalar(b.s);
         pose.updateMatrix();
-        for (const m of swing.children) m.setMatrixAt(i, pose.matrix);
+        for (const m of swing) m.setMatrixAt(i, pose.matrix);
       });
       pose.rotation.set(0, 0, 0);
-      for (const m of swing.children) m.instanceMatrix.needsUpdate = true;
+      for (const m of swing) m.instanceMatrix.needsUpdate = true;
     };
     ring(0);
   }
