@@ -21,7 +21,7 @@ const COLS = 8, ROWS = 4, S = 128;
  * (marcos, postigos, puertas, vidrios) queda como está. Abajo, las puertas;
  * arriba, tres pisos de ventanas.
  */
-function facades(THREE) {
+function facades(THREE, ruined) {
   const t = canvasTexture(THREE, COLS * S, ROWS * S, (g, w, h) => {
     const r = rng('kh-fachadas'), grey = (v, a = 1) => `rgba(${v},${v},${v},${a})`;
     g.fillStyle = grey(236);
@@ -32,8 +32,10 @@ function facades(THREE) {
       g.fillStyle = grey(r() < 0.45 ? 255 : 176, 0.05 + r() * 0.07);
       for (const dx of [0, -w]) for (const dy of [0, -h]) g.fillRect(x + dx, y + dy, a, b);
     }
-    const FRAME = '#e9d9b4', DARK = '#26333f', WOOD = ['#6d4428', '#805634', '#4f6b70', '#7a3a2c', '#5d6b3c'];
+    const FRAME = ruined ? '#a8977a' : '#e9d9b4', DARK = ruined ? '#0b0706' : '#26333f', WOOD = ruined ? ['#2e1f16', '#3a281b', '#241812'] : ['#6d4428', '#805634', '#4f6b70', '#7a3a2c', '#5d6b3c'];
+    if (ruined) for (let i = 0; i < 26; i++) bricks(g, r, r() * w, r() * h, 30 + r() * 60);
     const pane = (x, y, a, b, arch) => {
+      if (ruined) plume(g, x + a / 2, y + 6, a * 0.75, 40 + r() * 46);
       const path = (k) => {
         g.beginPath();
         if (arch) g.arc(x + a / 2, y + a / 2, a / 2 + k, PI, 0);
@@ -46,12 +48,13 @@ function facades(THREE) {
       path(6);
       g.fill();
       const gr = g.createLinearGradient(0, y, 0, y + b);
-      gr.addColorStop(0, '#141c26');
+      gr.addColorStop(0, ruined ? '#080504' : '#141c26');
       gr.addColorStop(0.75, DARK);
-      gr.addColorStop(1, '#42586a');
+      gr.addColorStop(1, ruined ? '#2a1610' : '#42586a');
       g.fillStyle = gr;
       path(0);
       g.fill();
+      if (ruined) return;
       g.fillStyle = FRAME;
       g.fillRect(x + a / 2 - 1.5, y + 2, 3, b - 2);
       if (!arch) g.fillRect(x, y + b * 0.45, a, 3);
@@ -123,8 +126,19 @@ function facades(THREE) {
           pane(x + 90, y + 44, 24, 34);
         } else if (kind === 1) {
           // una tienda abierta a la calle, con toldo a rayas
-          g.fillStyle = '#1d1a1c';
+          if (ruined) plume(g, x + 64, y + 46, 60, 44);
+          g.fillStyle = ruined ? '#0b0706' : '#1d1a1c';
           g.fillRect(x + 10, y + 44, 108, 84);
+          if (ruined) {
+            g.fillStyle = '#33231a';
+            g.fillRect(x + 6, y + 40, 116, 7);
+            g.save();
+            g.translate(x + 20, y + 50);
+            g.rotate(0.62);
+            g.fillRect(0, 0, 96, 6);
+            g.restore();
+            continue;
+          }
           g.fillStyle = '#8a6238';
           g.fillRect(x + 10, y + 92, 74, 36);
           for (let k = 0; k < 9; k++) {
@@ -145,6 +159,54 @@ function facades(THREE) {
     }
   }, { repeat: [1, 1] });
   t.repeat.set(1 / (COLS * STOREY), 1 / (ROWS * STOREY));
+  return t;
+}
+
+/** Humo pegado a la pared, por encima de un vano. */
+function plume(g, x, y, half, tall) {
+  for (let k = 0; k < 5; k++) {
+    const gr = g.createLinearGradient(0, y, 0, y - tall * (1 - k * 0.13));
+    gr.addColorStop(0, 'rgba(22,20,20,0.34)');
+    gr.addColorStop(1, 'rgba(22,20,20,0)');
+    g.fillStyle = gr;
+    g.beginPath();
+    g.moveTo(x - half * (1 - k * 0.16), y);
+    g.quadraticCurveTo(x - half * (1.25 - k * 0.2), y - tall * 0.5, x - half * 0.5, y - tall);
+    g.lineTo(x + half * 0.6, y - tall);
+    g.quadraticCurveTo(x + half * (1.2 - k * 0.2), y - tall * 0.5, x + half * (1 - k * 0.16), y);
+    g.fill();
+  }
+}
+/** Revoque caído: asoman las hiladas de piedra. */
+function bricks(g, r, x, y, s) {
+  for (let j = 0; j < s / 9; j++) for (let i = 0; i < s / 16; i++) {
+    const u = (i * 16) / s - 0.5, v = (j * 9) / s - 0.5;
+    if (u * u + v * v > 0.16 + r() * 0.09) continue;
+    const q = 92 + r() * 40;
+    g.fillStyle = `rgb(${q | 0},${(q * 0.8) | 0},${(q * 0.64) | 0})`;
+    g.fillRect(x + i * 16 + (j % 2) * 8, y + j * 9, 15, 8);
+  }
+}
+/** Pared vaciada por el fuego: en cada paño, el hollín que salió por el vano del medio. */
+function charred(THREE) {
+  const N = 4, t = canvasTexture(THREE, N * S, N * S, (g, w, h) => {
+    const r = rng('kh-quemada');
+    g.fillStyle = '#dedede';
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 700; i++) {
+      const q = r() < 0.4 ? 250 : 120;
+      g.fillStyle = `rgba(${q},${q},${q},${0.05 + r() * 0.1})`;
+      g.fillRect(r() * w, r() * h, 10 + r() * 60, 5 + r() * 36);
+    }
+    for (let i = 0; i < 20; i++) bricks(g, r, r() * w, r() * h, 36 + r() * 60);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = (i + 0.5) * S, y = (N - j) * S;
+      if (r() < 0.8) plume(g, x, y - 80, 30 + r() * 14, 46 + r() * 50);
+      g.fillStyle = 'rgba(90,84,80,0.4)'; // la línea del piso
+      g.fillRect(i * S, y - 4, S, 4);
+    }
+  }, { repeat: [1, 1] });
+  t.repeat.set(1 / (N * STOREY), 1 / (N * STOREY));
   return t;
 }
 
@@ -208,7 +270,17 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
   }, { repeat: [1, 1] });
 
   const mats = {
-    fachada: painted(THREE, facades(THREE), { shift: COLS, fade: ruined ? 0 : 0.2, soot: ruined }),
+    fachada: painted(THREE, facades(THREE, ruined), { shift: COLS, fade: ruined ? 0 : 0.2, soot: ruined }),
+    ...(ruined ? {
+      quemada: painted(THREE, charred(THREE), { shift: 4, soot: true }),
+      ahumada: painted(THREE, (() => { // la piedra del Cónclave, con hollín
+        const t = blocks(THREE, soot('#b9a583'), 'kb-ahumada', { rows: 16, cols: 8, vary: 0.12, size: 512 }), c = t.image.getContext('2d'), q = rng('kb-hollin');
+        c.globalAlpha = 0.45;
+        for (let i = 0; i < 16; i++) for (const [x, y, s] of [[q() * 512, q() * 512, 24 + q() * 60]]) for (const dx of [-512, 0, 512]) for (const dy of [0, 512]) plume(c, x + dx, y + dy, s, s * (1.6 + q()));
+        t.needsUpdate = true;
+        return scaled(t, 8);
+      })()),
+    } : {}),
     azotea: painted(THREE, scaled(blocks(THREE, '#e2e2e2', 'kh-azotea', { rows: 9, cols: 9, vary: 0.07, gap: 2, size: 256 }), 2.6), { fade: ruined ? 0 : 0.62 }),
     piedra: stone(soot('#b9a583'), 'kb-piedra', 3.2, { vary: 0.09 }),
     claro: stone(soot('#eadfc3', 0.68), 'kb-claro', 3.4, { rows: 3, cols: 2, vary: 0.04, gap: 2 }),
@@ -233,7 +305,7 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
     avios: kitMaterial(THREE),
   };
   for (const [name, m] of Object.entries(mats)) m.name = name;
-  const UNTINTED = new Set(['claro', 'piedra', 'muro', 'bronce', 'vidrio', 'madera', 'oscuro', 'casco', 'teja', 'pizarra', 'calle', 'agua', 'hueco']);
+  const UNTINTED = new Set(['ahumada', 'claro', 'piedra', 'muro', 'bronce', 'vidrio', 'madera', 'oscuro', 'casco', 'teja', 'pizarra', 'calle', 'agua', 'hueco']);
 
   const piece = (fn) => {
     const p = new Pieza();
@@ -374,9 +446,9 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
 
   /* ---------- campanas ---------- */
 
-  const BELL = [[0, 0.62], [0.1, 0.6], [0.2, 0.5], [0.24, 0.3], [0.3, 0.12], [0.4, 0], [0.36, 0]];
+  const BELL = [[0.4, 0], [0.3, 0.12], [0.24, 0.3], [0.2, 0.5], [0.1, 0.6], [0, 0.62]], HOLLOW = [[0, 0.56], [0.17, 0.48], [0.21, 0.28], [0.27, 0.12], [0.36, 0], [0.4, 0]];
   /** Una campana colgada: el eje está en y = 0. */
-  const bell = (s = 1) => piece((p) => p.lathe('bronce', BELL.map(([a, b]) => [a * s, (b - 0.7) * s]), 0, 0, 0, 12).lathe('oscuro', [[0, -0.85 * s], [0.07 * s, -0.78 * s], [0.03 * s, -0.66 * s], [0.02 * s, -0.3 * s]], 0, 0, 0, 6));
+  const bell = (s = 1) => piece((p) => p.lathe('bronce', BELL.map(([a, b]) => [a * s, (b - 0.7) * s]), 0, 0, 0, 12).lathe('bronce', HOLLOW.map(([a, b]) => [a * s, (b - 0.7) * s]), 0, 0, 0, 12).lathe('oscuro', [[0, -0.85 * s], [0.07 * s, -0.78 * s], [0.03 * s, -0.66 * s], [0.02 * s, -0.3 * s]], 0, 0, 0, 6));
   /** Campanario: torre fina, con la campana a la vista. Devuelve dónde cuelga. */
   const BELL_AT = 5.72;
   const belfry = () => piece((p) => {
@@ -398,58 +470,151 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
 
   /* ---------- el Cónclave ---------- */
 
-  /** Una fila de columnas con su techo, delante de una pared oscura. */
-  const colonnade = (p, n, w, h, x, y, z, r = 0.3) => {
-    for (let i = 0; i < n; i++) p.column(x + (i / (n - 1) - 0.5) * w, y, z, h, r, { cap: 'claro' });
-    return p.box('claro', w + r * 4, h * 0.13, r * 4, x, y + h, z);
+  /** Columna acanalada, con basa redonda y capitel. */
+  const pillar = (p, x, y, z, h, r, flutes = LITE ? 8 : 12) => {
+    const shaft = new THREE.CylinderGeometry(r * 0.84, r, h * 0.84, flutes * 2, 1, true).translate(0, h * 0.5, 0), q = shaft.attributes.position;
+    for (let i = 0; i < q.count; i++) if ((i % (flutes * 2 + 1)) % 2) q.setXYZ(i, q.getX(i) * 0.88, q.getY(i), q.getZ(i) * 0.88);
+    shaft.deleteAttribute('normal');
+    p.add('claro', shaft, place(x, y, z));
+    p.box('claro', r * 2.6, h * 0.035, r * 2.6, x, y, z);
+    p.lathe('claro', [[1.24, 0.035], [1.28, 0.05], [1.1, 0.068], [1.02, 0.085]].map(([a, b]) => [a * r, b * h]), x, y, z, 16);
+    p.lathe('claro', [[0.84, 0.915], [0.96, 0.925], [0.88, 0.935], [1.2, 0.962]].map(([a, b]) => [a * r, b * h]), x, y, z, 16);
+    return p.box('claro', r * 2.7, h * 0.04, r * 2.7, x, y + h * 0.96, z);
   };
-  /** Tallado contra la roca: cuerpo central con frontón y cúpula dorada, dos alas y dos torres con campanas. */
+  /** Piezas iguales en fila, sobre una pared que mira a +z. */
+  const row = (p, mat, n, span, w, h, d, x, y, z) => {
+    for (let i = 0; i < n; i++) p.box(mat, w, h, d, x + (i / (n - 1) - 0.5) * span, y, z);
+    return p;
+  };
+  /** Balaustrada de (ax, az) a (bx, bz). */
+  const railing = (p, [ax, az], [bx, bz], y, h = 0.72) => {
+    const len = Math.hypot(bx - ax, bz - az), ry = Math.atan2(az - bz, bx - ax), cx = (ax + bx) / 2, cz = (az + bz) / 2, n = max(2, Math.round(len / (LITE ? 0.8 : 0.42)));
+    p.box('claro', len - 0.3, 0.12, 0.26, cx, y, cz, ry).box('claro', len - 0.3, 0.12, 0.3, cx, y + h - 0.12, cz, ry);
+    for (let i = 1; i < n; i++) p.lathe('claro', [[0.05, 0.12], [0.1, 0.24], [0.045, h - 0.24], [0.08, h - 0.12]], ax + ((bx - ax) * i) / n, y, az + ((bz - az) * i) / n, LITE ? 4 : 6);
+    return p;
+  };
+  /** El pilar de la esquina de una baranda. */
+  const stud = (p, x, y, z, h = 0.95) => p.box('claro', 0.4, h - 0.12, 0.4, x, y, z).box('claro', 0.52, 0.13, 0.52, x, y + h - 0.12, z);
+  /** Ventana con alféizar, clave y una reja de bronce. */
+  const window = (p, x, y, z, w, h, { key = true, bars = LITE ? 1 : 2 } = {}) => {
+    p.arch(x, y, z, 0, w, h, { mullion: true, border: 0.13 });
+    for (let i = 1; i <= bars; i++) p.box('bronce', w, 0.05, 0.05, x, y + ((h - w / 2) * i) / bars - 0.025, z + 0.18);
+    p.box('claro', w + 0.5, 0.13, 0.3, x, y - 0.13, z + 0.15);
+    return key ? p.box('claro', 0.2, 0.36, 0.24, x, y + h - 0.02, z + 0.12) : p;
+  };
+  /** Alguien de piedra, envuelto en su túnica, sobre un pedestal. */
+  const statue = (p, x, y, z, s = 1, arm = 1) => {
+    const q = new Pieza();
+    q.box('claro', 0.62, 0.34, 0.62).box('claro', 0.74, 0.09, 0.74, 0, 0.34);
+    q.add('claro', new THREE.LatheGeometry([[0.27, 0.43], [0.23, 0.8], [0.17, 1.18], [0.23, 1.5], [0.2, 1.62], [0.07, 1.7], [0.065, 1.76]].map(([a, b]) => new THREE.Vector2(a, b)), 9).scale(1, 1, 0.78));
+    q.add('claro', new THREE.SphereGeometry(0.125, 9, 7).scale(0.9, 1.15, 1).translate(0, 1.87, 0.01));
+    q.beam('claro', [arm * 0.2, 1.56, 0], [arm * 0.3, 1.24, 0.12], 0.062).beam('claro', [arm * 0.3, 1.24, 0.12], [arm * 0.12, 1.34, 0.28], 0.052);
+    q.beam('claro', [arm * -0.2, 1.56, 0], [arm * -0.27, 1.08, 0.06], 0.06).box('claro', 0.22, 0.28, 0.07, arm * 0.06, 1.24, 0.31);
+    return p.absorb(q, x, y, z, 0, s);
+  };
+  /** Tallado contra la roca: cuerpo central con frontón y cúpula, dos alas de galerías y dos torres con campanas. */
   const conclave = () => piece((p) => {
     // la explanada y la escalinata del centro
-    p.box('claro', 33, 1.2, 9, 0, 0, 0);
-    p.stairs(8, 1.2, 2.6, 8, 0, 0, 4.5);
-    // las alas: dos pisos de galerías
+    p.box('claro', 33, 1.02, 9, 0, 0, 0).box('claro', 33.3, 0.18, 9.3, 0, 1.02, 0);
+    p.box('piedra', 33.24, 0.24, 9.24, 0, 0, 0);
+    p.stairs(8, 1.2, 2.6, 8, 0, 0, 4.65);
+    for (const s of [-1, 1]) for (const x of [5.6, 16.1]) statue(p, s * x, 1.2, 4.05, 1.25, s);
+    // las alas: dos pisos de galerías, cada uno con su friso
     for (const s of [-1, 1]) {
       const x = s * 10.4;
       p.box('piedra', 9.4, 9.2, 5, x, 1.2, -1.6);
+      p.box('claro', 9.44, 0.5, 5.08, x, 1.2, -1.6); // el zócalo
       for (const y of [1.2, 5.3]) {
-        colonnade(p, 7, 8.6, 3.3, x, y, 1.7, 0.24);
-        p.arches(6, 7.2, x, y + 0.05, 0.92, 0, 0.8, 2.5, { mullion: false, border: 0.12 });
-        p.box('claro', 9.8, 0.22, 3, x, y + 3.72, 0.9);
+        for (let i = 0; i < 7; i++) pillar(p, x + (i / 6 - 0.5) * 8.5, y, 1.75, 3.3, 0.23, LITE ? 5 : 8);
+        p.box('claro', 9.3, 0.3, 0.78, x, y + 3.3, 1.75).box('claro', 9.6, 0.2, 3.3, x, y + 3.78, 0.85);
+        row(p, 'claro', LITE ? 13 : 31, 9, 0.13, 0.18, 0.66, x, y + 3.6, 1.75);
+        for (let i = 0; i < 6; i++) window(p, x + (i / 5 - 0.5) * 7.1, y + (y < 2 ? 0.62 : 0.2), 0.9, 0.82, y < 2 ? 2.1 : 2.3, { key: false });
       }
+      // baranda de la galería de arriba
+      for (let i = 0; i < 6; i++) railing(p, [x + (i / 6 - 0.5) * 8.5 + 0.2, 1.95], [x + ((i + 1) / 6 - 0.5) * 8.5 - 0.2, 1.95], 5.3, 0.62);
+      row(p, 'claro', 7, 8.5, 0.5, 0.95, 0.12, x, 9.36, 0.96); // pilastras del ático
       p.cornice(9.6, 5.2, 0, 10.4, 0.5, 0.3, x, -1.6);
-      p.rim('claro', oct(9.8, 5.6), oct(9.3, 5.1), 10.9, 0.5, x, -1.6);
-      // la torre de la punta
+      const [x0, x1] = [x - 4.7, x + 4.7];
+      for (let i = 0; i < 3; i++) railing(p, [lerp(x0, x1, i / 3), 0.95], [lerp(x0, x1, (i + 1) / 3), 0.95], 10.9);
+      for (let i = 0; i <= 3; i++) stud(p, lerp(x0, x1, i / 3), 10.9, 0.95);
+      for (const i of [1, 2]) statue(p, lerp(x0, x1, i / 3), 11.85, 0.95, 0.72, i === 1 ? 1 : -1);
+      // la torre de la punta, con esquinas de sillares y un balcón
       const t = s * 16.9;
-      p.box('piedra', 3.4, 13, 3.4, t, 0, -1).cornice(3.4, 3.4, 0, 13, 0.5, 0.25, t, -1);
-      for (const y of [3, 6.4, 9.8]) p.arch(t, y, 0.7, 0, 0.8, 2, { mullion: false });
-      for (const a of [-1, 1]) for (const b of [-1, 1]) p.box('claro', 0.55, 3, 0.55, t + a * 1.3, 13.5, -1 + b * 1.3);
-      p.box('oscuro', 2.5, 0.18, 0.18, t, 16.1, -1).cornice(3.2, 3.2, 0, 16.5, 0.45, 0.25, t, -1);
+      p.box('piedra', 3.4, 13, 3.4, t, 0, -1).box('claro', 3.6, 1.5, 3.6, t, 0, -1);
+      for (const y of [4.9, 8.9]) p.box('claro', 3.62, 0.24, 3.62, t, y, -1);
+      for (let i = 0; i < (LITE ? 0 : 14); i++) for (const a of [-1, 1]) p.box('claro', i % 2 ? 0.62 : 0.42, 0.5, 0.1, t + a * (i % 2 ? 1.41 : 1.51), 1.75 + i * 0.8, 0.74);
+      for (const [y, h] of [[2, 2.2], [5.9, 2.3], [9.8, 2.2]]) window(p, t, y, 0.7, 0.95, h);
+      p.box('claro', 2.1, 0.18, 0.85, t, 5.5, 1.1);
+      for (const a of [-0.7, 0.7]) p.along('claro', [[0, 0], [0.7, 0], [0, -0.55]], a - 0.1, a + 0.1, t, 5.5, 0.7);
+      railing(p, [t - 0.95, 1.42], [t + 0.95, 1.42], 5.68, 0.55);
+      row(p, 'claro', 9, 3.2, 0.16, 0.22, 0.2, t, 12.75, 0.78);
+      p.cornice(3.4, 3.4, 0, 13, 0.5, 0.25, t, -1);
+      for (const a of [-1, 1]) for (const b of [-1, 1]) {
+        p.box('claro', 0.55, 3, 0.55, t + a * 1.3, 13.5, -1 + b * 1.3).box('claro', 0.7, 0.16, 0.7, t + a * 1.3, 15.5, -1 + b * 1.3);
+        p.finial(t + a * 1.6, 16.95, -1 + b * 1.6, 0.3);
+      }
+      for (const b of [-1, 1]) p.box('claro', 2.05, 0.4, 0.42, t, 16.1, -1 + b * 1.3).box('claro', 0.42, 0.4, 2.05, t + b * 1.3, 16.1, -1);
+      p.box('oscuro', 2.5, 0.18, 0.18, t, 16.14, -1).cornice(3.2, 3.2, 0, 16.5, 0.45, 0.25, t, -1);
       p.dome('teja', 1.55, 16.95, 1.1, t, -1, { ribs: 8, ribMat: 'bronce' }).finial(t, 18.55, -1, 0.7);
     }
-    // el cuerpo central: tres pisos que se van achicando
-    p.box('piedra', 13, 11.4, 7, 0, 1.2, -0.8);
-    for (const x of [-5.2, 5.2]) p.arch(x, 1.2, 2.72, 0, 1.3, 4.2, { mullion: false }).arch(x, 6.8, 2.72, 0, 1.1, 3, { mullion: false });
-    p.arch(0, 1.2, 2.72, 0, 2.8, 6.6, { fill: 'oscuro', border: 0.35 });
-    for (const x of [-3, 3]) p.arch(x, 1.2, 2.72, 0, 1.3, 4.6, { mullion: false });
-    colonnade(p, 8, 12, 9.2, 0, 1.2, 4, 0.46);
-    // la terraza sobre el pórtico, con su baranda y sus fuegos
-    p.box('claro', 14.2, 0.6, 9, 0, 11.6, 0.6).rim('claro', oct(14.2, 9), oct(13.7, 8.5), 12.2, 0.55, 0, 0.6);
-    for (const x of [-6.7, -2.3, 2.3, 6.7]) p.lathe('bronce', [[0.12, 12.7], [0.2, 12.9], [0.5, 13.3], [0.56, 13.5], [0, 13.45]], x, 0, 4.7, 10);
+    // el cuerpo central y su pórtico
+    p.box('piedra', 13, 10.4, 7, 0, 1.2, -0.8).box('claro', 13.1, 0.7, 7.1, 0, 1.2, -0.8);
+    for (const x of [-5.1, 5.1]) window(p, x, 2.4, 2.72, 1.15, 3.1), window(p, x, 6.9, 2.72, 1.05, 2.8);
+    for (const x of [-3.1, 3.1]) window(p, x, 2.4, 2.72, 1.05, 3.4), window(p, x, 7.1, 2.72, 0.9, 2.4);
+    // el portón: dos hojas con tableros y clavos
+    p.arch(0, 1.2, 2.72, 0, 2.9, 6.7, { fill: 'oscuro', border: 0.36, mullion: false }).box('claro', 0.5, 0.7, 0.32, 0, 7.8, 2.86);
+    p.box('hueco', 0.08, 5.1, 0.03, 0, 1.22, 2.9);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 4; i++) p.box('madera', 0.98, 0.96, 0.06, s * 0.72, 1.45 + i * 1.2, 2.89).box('bronce', 1.3, 0.08, 0.05, s * 0.72, 2.47 + i * 1.2, 2.9);
+      p.lathe('bronce', [[0.12, 0], [0.16, 0.05], [0.12, 0.1]], s * 0.2, 3.5, 3, 8);
+    }
+    for (let i = 0; i < 8; i++) pillar(p, (i / 7 - 0.5) * 12, 1.2, 3.8, 9.2, 0.46);
+    // arquitrabe, friso y cornisa
+    p.box('claro', 13.2, 0.55, 1.3, 0, 10.4, 3.8).box('piedra', 13.1, 0.6, 1.2, 0, 10.95, 3.8);
+    row(p, 'claro', 15, 12.6, 0.36, 0.6, 0.16, 0, 10.95, 4.42);
+    if (!LITE) row(p, 'claro', 45, 13, 0.14, 0.2, 0.3, 0, 11.55, 4.5);
+    p.box('claro', 13.3, 0.2, 6.6, 0, 11.55, 1).box('claro', 14.2, 0.45, 9, 0, 11.75, 0.6);
+    // el frontón, con su escudo y dos figuras recostadas
+    p.along('piedra', [[4.7, 0], [4.7, 0.001], [2.9, 0.001], [2.9, 0]], -6.6, 6.6, 0, 12.2);
+    const gable = (mat, hw, h, d, z, y = 12.2) => p.add(mat, new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-hw, 0), new THREE.Vector2(hw, 0), new THREE.Vector2(0, h)]), { depth: d, bevelEnabled: false }).translate(0, y, z));
+    gable('piedra', 6.5, 2.35, 1.7, 2.95);
+    for (const s of [-1, 1]) {
+      const a = Math.atan2(2.45, 6.9), len = Math.hypot(6.9, 2.45);
+      p.add('claro', new THREE.BoxGeometry(len, 0.3, 2.3).rotateZ(-s * a).translate(s * 3.45, 13.5, 3.85));
+      for (let i = 1; i < (LITE ? 0 : 15); i++) p.add('claro', new THREE.BoxGeometry(0.16, 0.18, 0.22).rotateZ(-s * a).translate(s * 6.9 * (1 - i / 15), 12 + 2.45 * (i / 15) + 0.02, 4.78));
+      // campanas talladas, cada vez más chicas hacia la punta
+      for (const [x, k] of [[1.5, 1.5], [2.65, 1.1], [3.55, 0.75]]) p.add('claro', new THREE.LatheGeometry(BELL.map(([u, v]) => new THREE.Vector2(u * k, v * k)), 12).scale(1, 1, 0.45).translate(s * x, 12.42, 4.66));
+    }
+    p.add('oscuro', new THREE.CylinderGeometry(0.72, 0.72, 0.1, 24).rotateX(PI / 2).translate(0, 13.15, 4.67)).add('claro', new THREE.TorusGeometry(0.76, 0.1, 6, 24).translate(0, 13.15, 4.7));
+    p.add('bronce', new THREE.LatheGeometry(BELL.map(([u, v]) => new THREE.Vector2(u * 1.5, v * 1.5)), 14).scale(1, 1, 0.45).translate(0, 12.72, 4.74));
+    statue(p, 0, 14.72, 3.9, 0.85);
+    // la terraza de atrás, con su baranda y sus fuegos
+    for (const s of [-1, 1]) {
+      railing(p, [s * 6.95, 4.6], [s * 6.95, 0.6], 12.2).box('claro', 0.3, 0.72, 4.2, s * 6.95, 12.2, -1.7);
+      stud(p, s * 6.95, 12.2, 4.8).box('claro', 0.42, 0.85, 0.42, s * 6.95, 12.2, 0.4);
+      p.lathe('bronce', [[0.12, 13.15], [0.2, 13.3], [0.46, 13.65], [0.52, 13.85], [0, 13.8]], s * 6.95, 0, 4.8, 10);
+    }
     // segundo piso, una galería de arcos
-    p.prism('piedra', oct(12, 6.4, 1.1), 12.2, 5, 0, -1.8).cornice(12, 6.4, 1.1, 17.2, 0.55, 0.35, 0, -1.8);
-    p.arches(7, 9.2, 0, 12.7, 1.42, 0, 0.95, 3.2, { mullion: false, border: 0.14 });
-    for (let i = 0; i <= 7; i++) p.column((i / 7 - 0.5) * 9.3, 12.2, 1.72, 4.5, 0.17, { cap: 'claro' });
-    p.rim('claro', oct(12.4, 6.8, 1.2), oct(11.9, 6.3, 1.1), 17.75, 0.45, 0, -1.8);
-    for (const x of [-4.9, 4.9]) p.dome('teja', 1.05, 17.8, 1.05, x, -1.6, { ribs: 6, ribMat: 'bronce' }).finial(x, 18.8, -1.6, 0.5);
+    p.prism('piedra', oct(12, 6.4, 1.1), 12.2, 5, 0, -1.8);
+    row(p, 'claro', LITE ? 15 : 33, 9.6, 0.15, 0.22, 0.24, 0, 16.98, 1.46);
+    p.cornice(12, 6.4, 1.1, 17.2, 0.55, 0.35, 0, -1.8);
+    for (let i = 0; i < 7; i++) window(p, (i / 6 - 0.5) * 8, 13, 1.42, 0.86, 2.9);
+    for (let i = 0; i <= 7; i++) pillar(p, (i / 7 - 0.5) * 9.3, 12.2, 1.72, 4.6, 0.17, 6);
+    p.box('claro', 9.8, 0.2, 0.55, 0, 16.8, 1.7);
+    for (let i = 0; i < 4; i++) railing(p, [(i / 4 - 0.5) * 10, 1.35], [((i + 1) / 4 - 0.5) * 10, 1.35], 17.75, 0.6);
+    for (let i = 0; i <= 4; i++) stud(p, (i / 4 - 0.5) * 10, 17.75, 1.35, 0.8);
+    for (const s of [-1, 1]) {
+      p.prism('claro', ngon(1.2, 8), 17.75, 0.5, s * 4.9, -1.9).dome('teja', 1.08, 18.25, 1.05, s * 4.9, -1.9, { ribs: 6, ribMat: 'bronce' }).finial(s * 4.9, 19.3, -1.9, 0.5);
+    }
     // y arriba, el templete de la campana mayor
     p.prism('claro', ngon(3.7, 8), 17.75, 0.7, 0, -1.8);
     for (let i = 0; i < 8; i++) {
       const a = ((i + 0.5) / 8) * TAU;
-      p.column(sin(a) * 2.95, 18.4, -1.8 + cos(a) * 2.95, 3.6, 0.26, { cap: 'claro' });
+      pillar(p, sin(a) * 2.95, 18.45, -1.8 + cos(a) * 2.95, 3.55, 0.27, 8);
     }
-    p.lathe('claro', [[3.5, 22], [3.7, 22.2], [3.7, 22.8], [3.1, 22.8]], 0, 0, -1.8, 24).lathe('claro', [[0, 22], [3.5, 22]], 0, 0, -1.8, 24);
-    p.dome('teja', 3.15, 22.8, 1.1, 0, -1.8, { ribs: 8, ribMat: 'bronce' });
+    p.lathe('claro', [[3.5, 22], [3.55, 22.35], [3.85, 22.55], [3.85, 22.8], [3.1, 22.8]], 0, 0, -1.8, 32).lathe('claro', [[0, 22], [3.5, 22]], 0, 0, -1.8, 24);
+    for (let i = 0; i < (LITE ? 0 : 32); i++) p.box('claro', 0.18, 0.2, 0.2, sin((i / 32) * TAU) * 3.62, 22.34, -1.8 + cos((i / 32) * TAU) * 3.62, (i / 32) * TAU);
+    p.dome('teja', 3.15, 22.8, 1.1, 0, -1.8, { ribs: 12, ribMat: 'bronce' });
     p.lathe('bronce', [[0.5, 26.1], [0.62, 26.4], [0.2, 26.9], [0.08, 28.2], [0, 28.6]], 0, 0, -1.8, 12);
   });
 
@@ -567,67 +732,202 @@ export function kharbranthKit(THREE, { ruined = false } = {}) {
 
   /* ---------- lo que queda después ---------- */
 
-  /** Una pared rota: el borde de arriba, quebrado. Con huecos donde estaban las ventanas. */
-  const brokenWall = (p, r, w, h, x, z, ry, mat = 'fachada') => {
-    const n = 6, s = new THREE.Shape([new THREE.Vector2(w / 2, 0)]);
-    for (let i = 0; i <= n; i++) s.lineTo(w / 2 - (w * i) / n, h * (0.45 + r() * 0.55));
-    s.lineTo(-w / 2, 0);
-    p.add(mat, new THREE.ExtrudeGeometry(s, { depth: 0.18, bevelEnabled: false }).translate(0, 0, -0.09), place(x, 0, z, ry));
+  /**
+   * Una pared rota, de sillares: el borde sigue `edge(u)` (u va de 0 a 1, de
+   * izquierda a derecha) en escalones. `holes`: vanos `[x, y, ancho, alto, arco]`
+   * abiertos de verdad; si el borde los alcanza, se rompe hasta el alféizar.
+   */
+  const shard = (p, r, w, edge, { mat = 'quemada', t = 0.18, step = LITE ? 0.42 : 0.27, jag = 0.22, x = 0, y = 0, z = 0, ry = 0, holes = [], trim = 0.05, frame = 'piedra' } = {}) => {
+    const n = max(3, Math.round(w / step)), dx = w / n, top = [], open = [];
+    for (let i = 0; i < n; i++) top.push(max(0.12, edge((i + 0.5) / n) + (r() - 0.5) * jag * 2));
+    for (const o of holes) {
+      const over = top.map((_, i) => i).filter((i) => (i + 1) * dx - w / 2 > o[0] - o[2] / 2 - 0.05 && i * dx - w / 2 < o[0] + o[2] / 2 + 0.05);
+      if (over.every((i) => top[i] > o[1] + o[3] + 0.14)) open.push(o);
+      else for (const i of over) top[i] = min(top[i], max(0.1, o[1]));
+    }
+    // lo que quedó demasiado finito se cae: sin esto parecen almenas
+    const held = (i) => open.some((o) => (i + 1) * dx - w / 2 > o[0] - o[2] / 2 - 0.05 && i * dx - w / 2 < o[0] + o[2] / 2 + 0.05);
+    for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) if (!held(i)) top[i] = min(top[i], max(top[i - 1] ?? 0, top[i + 1] ?? 0) + jag * (1.2 + r()));
+    const s = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0)]);
+    for (let i = n - 1; i >= 0; i--) {
+      const lean = min(top[i] * 0.3, jag * 0.25) * r();
+      s.lineTo((i + 1) * dx - w / 2, top[i] - lean);
+      s.lineTo(i * dx - w / 2 + 0.004, top[i]);
+    }
+    const q = new Pieza();
+    for (const [hx, hy, a, b, arch] of open) {
+      const h = new THREE.Path(), l = hx - a / 2, k = hx + a / 2, y0 = max(0.03, hy);
+      h.moveTo(l, y0);
+      if (arch) h.lineTo(l, hy + b - a / 2), h.absarc(hx, hy + b - a / 2, a / 2, PI, 0, true);
+      else h.lineTo(l, hy + b), h.lineTo(k, hy + b);
+      h.lineTo(k, y0);
+      s.holes.push(h);
+      if (!trim) continue;
+      const d = t + max(0.13, t * 0.14), lap = trim * 0.35; // montados sobre el borde del vano, nunca al ras
+      if (hy > 0.1) q.box(frame, a + trim * 4, trim, d + 0.05, hx, hy - trim + lap, 0);
+      if (!arch) q.box(frame, a + trim * 3, trim * 1.3, d, hx, hy + b - lap, 0);
+      else for (let i = 0; i < 5; i++) {
+        const c = ((i + 0.5) / 5) * PI;
+        q.add(frame, new THREE.BoxGeometry(trim * 1.3, a * 0.33, d).rotateZ(c).translate(hx + cos(c) * (a / 2 + trim * 0.3), hy + b - a / 2 + sin(c) * (a / 2 + trim * 0.3), 0));
+      }
+    }
+    q.add(mat, new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, -t / 2));
+    return p.absorb(q, x, y, z, ry);
   };
   const rubble = (p, r, n, w, d) => {
     for (let i = 0; i < n; i++) {
-      const s = 0.14 + r() * 0.34;
-      p.box(r() < 0.6 ? 'piedra' : 'azotea', s * 2, s * 1.2, s * 1.5, (r() - 0.5) * w, -0.08, (r() - 0.5) * d, r() * 3);
+      const s = 0.12 + r() * r() * 0.42;
+      p.add(r() < 0.45 ? 'piedra' : r() < 0.6 ? 'azotea' : 'oscuro', new THREE.BoxGeometry(s * 2, s * 1.1, s * 1.5).rotateZ((r() - 0.5) * 0.7).rotateY(r() * 3).translate((r() - 0.5) * w, s * 0.35, (r() - 0.5) * d));
     }
   };
-  const wrecks = () => [[2.5, 2.9], [2.5, 1.7], [3.75, 3.4], [3.75, 1.9], [2.5, 3.8]].map(([w, h], i) => ({ w, piece: piece((p) => {
-    const r = rng(`kh-ruina-${i}`);
-    brokenWall(p, r, w, h, 0, 1.05, 0);
-    brokenWall(p, r, w, h * 1.1, 0, -1.05, PI);
-    brokenWall(p, r, 2.1, h, w / 2 - 0.09, 0, PI / 2);
-    brokenWall(p, r, 2.1, h, 0.09 - w / 2, 0, -PI / 2);
-    rubble(p, r, 11, w * 0.9, 2);
-    rubble(p, r, 5, w * 1.15, 3);
-    if (i % 2) p.beam('oscuro', [-w * 0.35, 0.1, 0.6], [w * 0.3, h * 0.85, -0.6], 0.08).beam('oscuro', [w * 0.1, 0.1, 0.7], [w * 0.32, h * 0.7, -0.8], 0.07);
-  }) }));
-  const heap = (i) => piece((p) => rubble(p, rng(`kh-monton-${i}`), 14, 2.6, 2));
+  /** Las cuatro paredes de una casa quemada; `high`: lo que queda en cada esquina, desde el frente a la izquierda. */
+  const shell = (p, r, w, [a, b, c, d], { mat = 'quemada', jag = 0.22, holes = mat === 'quemada', sag = 0 } = {}) => {
+    const wins = (span, door) => {
+      const list = [], n = Math.round(span / STOREY);
+      if (holes) for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) list.push(door && !j && i === door - 1 ? [(i + 0.5) * STOREY - span / 2, 0, 0.54, 0.98, true] : [(i + 0.5) * STOREY - span / 2, j * STOREY + 0.42, 0.46, 0.56, (i + j) % 2 === 1]);
+      return list;
+    };
+    const side = (e, f) => (u) => lerp(e, f, u) - sag * sin(u * PI);
+    shard(p, r, w, side(a, b), { mat, jag, z: 1.05, holes: wins(w, 1 + floor(r() * 2)) });
+    shard(p, r, w, side(c, d), { mat, jag, z: -1.05, ry: PI });
+    shard(p, r, 1.92, side(b, c), { mat, jag, x: w / 2 - 0.09, ry: PI / 2, holes: wins(2.5).map(([x, ...o]) => [x * 0.8, ...o]) });
+    shard(p, r, 1.92, side(d, a), { mat, jag, x: 0.09 - w / 2, ry: -PI / 2, holes: wins(2.5).map(([x, ...o]) => [x * 0.8, ...o]) });
+  };
+  /** Un paño de techo o de piso, caído a medias. */
+  const slab = (p, w, d, x, y, z, rz, rx = 0) => p.add('azotea', new THREE.BoxGeometry(w, 0.12, d).rotateX(rx).rotateZ(rz).translate(x, y, z));
+  /** Vigas de piso que cruzan de pared a pared; las que faltan cayeron. */
+  const joists = (p, r, w, y) => {
+    for (let i = 0; i < 5; i++) {
+      const x = ((i + 0.5) / 5 - 0.5) * (w - 0.3), q = r();
+      if (q < 0.55) p.beam('oscuro', [x, y, -1], [x, y, 1], 0.055);
+      else if (q < 0.85) p.beam('oscuro', [x, y, -1], [x + 0.2, 0.15, 0.4 + r() * 0.4], 0.055);
+    }
+  };
+  /** Casas quemadas: cada una cayó a su manera. */
+  const WRECKS = [
+    // vaciada por el fuego: paredes en pie, sin pisos ni techo
+    [2.5, (p, r, w) => (shell(p, r, w, [2.9, 2.6, 2.7, 3]), joists(p, r, w, 1.25), rubble(p, r, 8, 2, 1.6))],
+    // sólo los cimientos y lo que se vino abajo
+    [2.5, (p, r, w) => {
+      shell(p, r, w, [0.95, 0.45, 0.8, 1.35]);
+      rubble(p, r, 16, 2.1, 1.7);
+      p.beam('oscuro', [-0.9, 0.1, 0.7], [0.7, 1.1, -0.8], 0.07).beam('oscuro', [0.2, 0.1, 0.8], [1, 0.7, -0.6], 0.06).beam('oscuro', [-1, 0.5, -0.5], [0.4, 0.2, 0.5], 0.06);
+    }],
+    // una mitad en pie y la otra en el suelo, con el techo colgando
+    [3.75, (p, r, w) => {
+      shell(p, r, w, [3.7, 0.7, 1.1, 3.9], { mat: 'fachada' });
+      slab(p, 1.9, 1.8, -0.75, 1.75, 0, -0.62);
+      slab(p, 1.5, 1.7, 0.75, 0.55, 0.1, -0.3, 0.15);
+      rubble(p, r, 12, 3.2, 1.8);
+    }],
+    // ancha, con las vigas del techo al aire
+    [3.75, (p, r, w) => {
+      shell(p, r, w, [2.6, 2.5, 2.65, 2.7], { jag: 0.12 });
+      for (let i = 0; i < 7; i++) {
+        const x = ((i + 0.5) / 7 - 0.5) * (w - 0.4);
+        if (i === 4) continue;
+        p.beam('oscuro', [x, 2.45, 1], [x, 3.35, 0], 0.05);
+        if (i !== 2) p.beam('oscuro', [x, 2.45, -1], [x, 3.35, 0], 0.05);
+      }
+      p.beam('oscuro', [-w / 2 + 0.3, 3.35, 0], [w * 0.12, 3.35, 0], 0.06);
+      rubble(p, r, 10, 3.2, 1.7);
+    }],
+    // queda la fachada, sola
+    [2.5, (p, r, w) => (shell(p, r, w, [3.7, 3.4, 0.6, 1]), rubble(p, r, 14, 2.1, 1.8), slab(p, 1.4, 1.3, 0.2, 0.5, -0.3, 0.35, 0.2))],
+    // de afuera casi entera: el techo se hundió en el medio
+    [2.5, (p, r, w) => {
+      shell(p, r, w, [2.65, 2.6, 2.6, 2.65], { mat: 'fachada', jag: 0.07 });
+      slab(p, 1.15, 1.86, -0.72, 2.15, 0, -0.42);
+      slab(p, 1.1, 1.86, 0.76, 1.95, 0, 0.6);
+    }],
+    // un rincón alto
+    [2.5, (p, r, w) => (shell(p, r, w, [1.5, 3.9, 3.6, 2.4], { mat: 'fachada' }), joists(p, r, w, 1.25), rubble(p, r, 9, 2, 1.7))],
+    [3.75, (p, r, w) => {
+      shell(p, r, w, [0.5, 1.2, 3.5, 2.3]);
+      slab(p, 1.7, 1.2, 0.8, 1.3, -0.35, 0.12);
+      rubble(p, r, 16, 3.2, 1.9);
+      p.beam('oscuro', [-1.3, 0.1, 0.8], [0.1, 1.9, -0.8], 0.07);
+    }],
+    // el frente partido por el medio
+    [3.75, (p, r, w) => (shell(p, r, w, [3.6, 3.5, 2.9, 3.1], { sag: 1.9 }), joists(p, r, w, 1.25), rubble(p, r, 14, 2.2, 2), slab(p, 1.6, 1.4, 0.1, 0.45, 0.5, 0.2, 0.3))],
+  ];
+  const wrecks = () => WRECKS.map(([w, build], i) => ({ w, piece: piece((p) => build(p, rng(`kh-ruina-${i}`), w)) }));
+  const heap = (i) => piece((p) => rubble(p, rng(`kh-monton-${i}`), 16, 2.5, 1.9));
   /** Lo que queda de un campanario: el tocón de la torre y la campana en el piso. */
   const fallenBell = () => piece((p) => {
     const r = rng('kh-campana-caida');
-    for (const [x, z, a] of [[0, 0.6, 0], [0, -0.6, PI], [0.6, 0, PI / 2], [-0.6, 0, -PI / 2]]) brokenWall(p, r, 1.38, 1.9, x, z, a);
+    for (const [x, z, a, h] of [[0, 0.6, 0, 1.5], [0, -0.6, PI, 2.3], [0.6, 0, PI / 2, 1.9], [-0.6, 0, -PI / 2, 1.8]]) shard(p, r, a % PI ? 1.02 : 1.38, (u) => h + (a === 0 ? u * 0.5 : 0), { x, z, ry: a, mat: 'fachada' });
     rubble(p, r, 16, 2.4, 2.6);
-    p.add('bronce', new THREE.LatheGeometry(BELL.map(([a, b]) => new THREE.Vector2(a * 1.1, b * 1.1)), 12).rotateZ(1.75).translate(0.75, 0.36, 1.15));
+    for (const half of [BELL, HOLLOW]) p.add('bronce', new THREE.LatheGeometry(half.map(([a, b]) => new THREE.Vector2(a * 1.1, b * 1.1)), 12).rotateZ(1.75).translate(0.75, 0.36, 1.15));
   });
-  /** El Cónclave partido: queda la pared del fondo, columnas quebradas y medio frontón en el piso. */
+  /** El Cónclave partido: muros con sus ventanas vacías, columnas quebradas, un tramo del pórtico en pie y la cúpula en el piso. */
   const brokenConclave = () => piece((p) => {
-    const r = rng('kh-conclave-roto');
-    p.box('claro', 33, 1.2, 9, 0, 0, 0).stairs(8, 1.2, 2.6, 6, 0, 0, 4.5);
-    const wall = (w, h, x, z, ry = 0) => {
-      const q = new Pieza();
-      brokenWall(q, r, w, h, 0, 0, 0, 'piedra');
-      p.absorb(q, x, 1.2, z, ry, [1, 1, 5]);
-    };
-    // las paredes de los costados, que le dan cuerpo
-    for (const [x, h, w] of [[-6.1, 10, 6], [6.1, 7, 6], [-15.2, 9, 4], [-18.6, 11, 3.4], [15.2, 4, 4], [18.6, 5, 3.4]]) wall(w, h, x, -0.4 - w / 2 + 1.6, PI / 2);
-    for (const x of [-12.6, -10.6, -8.6]) p.arch(x, 2, -0.1, 0, 1, 2.6, { mullion: false, border: 0.14 });
-    for (const x of [8.4, 12.4]) p.arch(x, 1.6, -0.1, 0, 1, 1.5, { mullion: false, border: 0.14 });
-    wall(12.6, 12, 0, 0.2);
-    wall(9, 8, -10.6, -0.6);
-    wall(9, 5.5, 10.6, -0.6);
-    wall(3.4, 13, -16.9, -1);
-    wall(3.4, 6, 16.9, -1);
-    p.arch(0, 1.2, 0.68, 0, 2.8, 5.2, { fill: 'oscuro', border: 0.35 });
+    const r = rng('kh-conclave-roto'), o = { mat: 'ahumada', t: 0.8, step: 0.62, jag: 0.5, y: 1.2, trim: 0.14, frame: 'claro' };
+    p.box('claro', 33, 1.02, 9, 0, 0, 0).box('claro', 33.3, 0.18, 9.3, 0, 1.02, 0).stairs(8, 1.2, 2.6, 8, 0, 0, 4.65);
+    const bay = (n, span, w, h, ys) => ys.flatMap((y) => Array.from({ length: n }, (_, i) => [(i / (n - 1) - 0.5) * span, y, w, h, true]));
+    // las alas: la izquierda aguantó mejor
+    shard(p, r, 9.3, (u) => 8.6 - u * 3 + sin(u * 9) * 0.7, { ...o, x: -10.4, z: 0.5, holes: bay(6, 7.1, 0.82, 2.1, [0.62, 4.9]) });
+    shard(p, r, 9.3, (u) => 3.2 + sin(u * 8) * 1.3 + u * 1.2, { ...o, x: 10.4, z: 0.5, holes: bay(6, 7.1, 0.82, 2.1, [0.62]) });
+    shard(p, r, 9.3, () => 7.6, { ...o, x: -10.4, z: -3.7 });
+    shard(p, r, 9.3, (u) => 5.6 - u * 2, { ...o, x: 10.4, z: -3.7 });
+    // el cuerpo central, abierto en dos
+    shard(p, r, 13, (u) => 10.8 - 5.2 * Math.exp(-(((u - 0.68) / 0.13) ** 2)) - u * 1.4, { ...o, z: 2.3, holes: [[0, 0, 2.9, 6.7, true], ...[-5.1, 5.1, -3.1, 3.1].flatMap((x) => [[x, 1.2, 1.1, 3.2, true], [x, 5.8, 1, 2.6, true]])] });
+    shard(p, r, 13, (u) => 13 - abs(u - 0.4) * 9, { ...o, z: -3.9, holes: bay(5, 8, 0.9, 2.6, [7.4]) });
+    for (const [x, h, f] of [[-6.1, 10, 9], [6.1, 7, 8]]) shard(p, r, 5.4, (u) => lerp(h, f, u), { ...o, x, z: -0.8, ry: PI / 2 });
+    // las torres: una quebrada a media altura, la otra es un tocón
+    for (const [t, h] of [[-16.9, 11], [16.9, 4.4]]) for (const [x, z, a, w, e] of [[0, 1.3, 0, 3.4, 0], [0, -1.3, PI, 3.4, 1.6], [1.4, 0, PI / 2, 2, 0.6], [-1.4, 0, -PI / 2, 2, 0.9]]) {
+      shard(p, r, w, (u) => h + e - (a === 0 ? (1 - u) * 1.8 : 0), { ...o, t: 0.6, y: 0, x: t + x, z: z - 1, ry: a, holes: a === 0 ? [[0, 2, 0.95, 2.2, true], [0, 5.9, 0.95, 2.3, true]] : [] });
+    }
+    // las columnas del pórtico: dos todavía sostienen un pedazo de arquitrabe
     for (let i = 0; i < 8; i++) {
-      const h = 1.6 + r() * r() * 8, x = (i / 7 - 0.5) * 12;
-      p.add('claro', new THREE.CylinderGeometry(0.42, 0.46, h, 12).translate(x, 1.2 + h / 2, 4)).box('claro', 1.24, 0.5, 1.24, x, 1.2, 4);
+      const x = (i / 7 - 0.5) * 12, h = [9.2, 9.2, 5.4, 1.4, 2.6, 0.9, 6.6, 3.1][i];
+      if (i < 2) pillar(p, x, 1.2, 3.8, h, 0.46);
+      else {
+        const shaft = new THREE.CylinderGeometry(0.42, 0.46, h, 24, 4), q = shaft.attributes.position;
+        for (let j = 0; j < q.count; j++) if (q.getY(j) > h / 2 - 0.01) q.setY(j, h / 2 + sin(j * 1.7) * 0.22 + q.getX(j) * 0.7);
+        shaft.deleteAttribute('normal');
+        p.add('claro', shaft.translate(x, 1.35 + h / 2, 3.8)).box('claro', 1.2, 0.32, 1.2, x, 1.2, 3.8);
+      }
     }
-    for (let i = 0; i < 7; i++) p.add('claro', new THREE.CylinderGeometry(0.42, 0.46, 1.4 + r() * 2.4, 12).rotateZ(PI / 2).rotateY(r() * 3).translate((r() - 0.5) * 24, 1.65, 1.5 + r() * 2.6));
-    for (let i = 0; i < 90; i++) {
-      const s = 0.25 + r() * 0.8;
-      p.box(r() < 0.6 ? 'piedra' : 'claro', s * 1.7, s, s * 1.2, (r() - 0.5) * 33, r() < 0.7 ? 1.1 : -0.1, r() < 0.7 ? (r() - 0.35) * 6 : 5 + r() * 6, r() * 3);
+    p.box('claro', 3, 0.55, 1.3, -5.2, 10.4, 3.8).box('piedra', 2.3, 0.6, 1.2, -5.5, 10.95, 3.8);
+    // tambores de columna por el piso, tumbados sobre la explanada
+    for (const [x, z, a, l] of [[-9, 2.6, 0.3, 2.6], [-2.4, 6.9, 1.2, 1.7], [3.4, 1.4, 0.5, 2.8], [8.6, 3, 2.6, 3.1], [12.8, 2.4, 0.9, 1.6], [7.4, 6.6, 0.2, 2.2], [-7.6, 7, 2.2, 1.3]]) {
+      const shaft = new THREE.CylinderGeometry(0.42, 0.46, l, 24);
+      p.add('claro', shaft.rotateZ(PI / 2).rotateY(a).translate(x, (z > 4.6 ? 0 : 1.2) + 0.42, z));
     }
-    // un gajo de la cúpula, caído
-    p.add('bronce', new THREE.SphereGeometry(4.4, 14, 6, 0.4, 2, 0.5, 0.9).rotateX(0.9).translate(-3, -0.6, -1.5));
+    const debris = (n, w, d, x, z, y, big) => {
+      for (let i = 0; i < n; i++) {
+        const s = 0.18 + r() * r() * big, u = (r() + r() - 1) * w, v = (r() + r() - 1) * d;
+        p.add(r() < 0.6 ? 'piedra' : r() < 0.7 ? 'claro' : 'oscuro', new THREE.BoxGeometry(s * 1.8, s, s * 1.2).rotateZ((r() - 0.5) * 0.8).rotateX((r() - 0.5) * 0.5).rotateY(r() * 3).translate(x + u, y + s * 0.32, z + v));
+      }
+    };
+    // los montones: adentro, al pie de la grieta y delante de las alas
+    debris(60, 5.5, 2.4, 0, -0.8, 1.2, 1.3);
+    debris(34, 4, 2.4, -10.4, -1.6, 1.2, 1);
+    debris(46, 4.4, 2.4, 10.4, -1.4, 1.2, 1.2);
+    debris(26, 3, 1, 4, 3.2, 1.2, 0.9);
+    debris(34, 5, 1.6, 10, 6.4, 0, 1);
+    debris(20, 4, 1.4, -10, 6.2, 0, 0.8);
+    for (const [a, b] of [[[-4, 1.4, 1], [-1, 6.4, -3.2]], [[1, 1.4, 1.2], [3.6, 5.2, -3]], [[-12, 1.4, 0], [-9, 5.8, -3.3]], [[9, 1.4, -0.4], [12.4, 3.6, -3.2]]]) p.beam('oscuro', a, b, 0.2);
+    // un gajo de la cúpula, caído sobre la escalinata, con sus nervios
+    // con el borde roto y lo de adentro a la vista; el resto, en pedazos alrededor
+    const cap = new Pieza(), N = 24, M = 7, at = (i, j, k) => {
+      const a = (i / N) * TAU, b = (j / M) * PI * 0.5;
+      return [sin(a) * cos(b) * k, sin(b) * k, cos(a) * cos(b) * k];
+    }, whole = Array.from({ length: N }, (_, i) => max(1, Math.round(6.4 - 5.6 * max(0, cos((i / N) * TAU - 0.5)) + (r() - 0.5) * 1.8)));
+    for (const [mat, k, flip] of [['teja', 3.15, 0], ['oscuro', 2.95, 1]]) {
+      const pos = [];
+      for (let i = 0; i < N; i++) for (let j = 0; j < whole[i]; j++) {
+        const [a, b, c, d] = [at(i, j, k), at(i + 1, j, k), at(i + 1, j + 1, k), at(i, j + 1, k)];
+        pos.push(...(flip ? [...a, ...c, ...b, ...a, ...d, ...c] : [...a, ...b, ...c, ...a, ...c, ...d]));
+      }
+      cap.add(mat, new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)));
+    }
+    for (let i = 0; i < N; i += 3) for (let j = 0; j < min(M, whole[i] + 1); j++) cap.beam('bronce', at(i, j, 3.17), at(i, j + 1, 3.17), 0.07);
+    cap.rim('claro', ngon(3.5, 24), ngon(3, 24), -0.45, 0.5);
+    for (const list of Object.values(cap.parts)) for (const geo of list) geo.rotateX(0.24).rotateZ(-0.12);
+    p.absorb(cap, 9.6, 0.1, 9.4, 0.2);
+    debris(26, 2.4, 1.6, 9.2, 11.4, 0, 0.7);
   });
   const brokenLighthouse = () => piece((p) => {
     const r = rng('kh-faro-roto');

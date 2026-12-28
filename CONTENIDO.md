@@ -231,10 +231,11 @@ map: { …, scene: scene({ look: 'inhabited', links: GATE_LINKS }) }
   (`front(k, x)`, `levelOf(k)`). Las terrazas son planas y se recortan a `ROAD_CUT` del
   eje de la Ralinsa (`roadNear` da la distancia y la altura del camino); el camino trae
   sus propios muros, que se abren donde queda a la altura de una calle. En
-  `3d/kharbranth.js` nada se apoya sin pasar por `fits` (casas) o `firm` (plantas):
+  `3d/kharbranth.js` nada se apoya sin pasar por `fits` (casas), `firm` (plantas) o `pile` (escombros):
   así no queda nada en el aire ni pisando el camino, una escalinata o la roca;
   `3d/kharbranth-piezas.js` tiene las casas, el Cónclave, el puerto y los barcos, y
-  también sus versiones destruidas (`look: 'ruina'`).
+  también sus versiones destruidas (`look: 'ruina'`): `shard` arma un muro roto con
+  ventanas huecas de verdad, y `WRECKS` son las casas quemadas, cada una de otra forma.
 - `js/art/agua3d.js` es el agua animada, que usan Elendel, la Corte y Kharbranth.
 - `rockMaterial` (en `piezas3d.js`) pinta roca según su lugar en el mundo, con
   vetas y nieve, sin estirarse en las paredes verticales. `skyDome` (en

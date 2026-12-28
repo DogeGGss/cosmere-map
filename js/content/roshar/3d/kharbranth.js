@@ -92,7 +92,7 @@ export function build(THREE, { look = 'dia' } = {}) {
   const r = rng('kharbranth-3d'), n = makeNoise3('kharbranth-3d');
   const pick = (list) => list[floor(r() * list.length)];
   const tint = (hex, k = 0.12) => new THREE.Color(hex).multiplyScalar(1 - k / 2 + r() * k);
-  const char = () => new THREE.Color(pick(['#8a7d74', '#6b6260', '#59545a', '#978474', '#7c5e50', '#a08a70'])).multiplyScalar(0.75 + r() * 0.5);
+  const char = () => new THREE.Color(pick(['#8a7d74', '#6b625c', '#5a5450', '#978474', '#7c5e50', '#a08a70'])).multiplyScalar(0.75 + r() * 0.5);
   const sunAt = [-0.55, 1];
   skyAndSun(THREE, root, { dir: sunAt, span: 84, target: [0, 34, -46], look: L });
   const lay = (geo, mat, { cast = false, order = 0 } = {}) => {
@@ -160,7 +160,7 @@ export function build(THREE, { look = 'dia' } = {}) {
       if (!(open[b] && open[c] && open[d])) idx.push(b, d, c);
     }
     Object.assign(slopes, { pos, idx });
-    const rock = towerRock(THREE, 'kh-roca', { ...L.rock, bands: 0.24, layer: 24, scale: 0.62, relief: 0.8, snow: -30, mist: L.fog, hold: [0.58, 0.86], reach: 0.9 });
+    const rock = towerRock(THREE, 'kh-roca', { ...L.rock, bands: 0.24, layer: 24, scale: 0.62, relief: 0.8, snow: -30, mist: L.fog, hold: [0.58, 0.86], reach: 0.9, warp: 7 });
     lay(mesh(pos, pos.flatMap((v, i) => (i % 3 === 1 ? [] : [v])), idx), rock, { cast: true });
   }
   // bloques invisibles para saber qué nombres tapa la montaña
@@ -332,7 +332,8 @@ export function build(THREE, { look = 'dia' } = {}) {
         else if (i % 26 === (s < 0 ? 4 : 17) && !open) lamps.push({ x: px, y: t0, z: pz });
         was0[q] = open;
         if (hi - y > 1.9 && lo === hi) uphill.push({ i, s, x: a[0], y: min(y0, y1), z: a[1], ry: atan2(ROAD_DIR[i][1] * s, -ROAD_DIR[i][0] * s), h: hi - y });
-        if (y - lo > 1 && lo === hi) below.push({ i, s, x: c[0], y: lo, z: c[1], ry: atan2(-ROAD_DIR[i][1] * s, ROAD_DIR[i][0] * s), h: min(y0, y1) - lo });
+        const foot = terraceAt(...side(i, s * (out + 0.3))); // sólo donde el pie del muro da a una sola terraza
+        if (y - lo > 1 && lo === hi && levelOf(foot) === lo && terraceAt(...side(i, s * (out + 0.9))) === foot) below.push({ i, s, x: c[0], y: lo, z: c[1], ry: atan2(-ROAD_DIR[i][1] * s, ROAD_DIR[i][0] * s), h: min(y0, y1) - lo });
       }
     }
     for (const [mat, [pos, uv]] of Object.entries(bank)) lay(mesh(pos, uv), mats[mat], { cast: true });
@@ -386,11 +387,25 @@ export function build(THREE, { look = 'dia' } = {}) {
   for (const { k, x, w } of taken) covered[k].push([x - w / 2, x + w / 2]);
   const yards = []; // rincones bajos junto a la Ralinsa, para puestos
   const homes = K.HOUSES.map(() => []), hulks = ruined ? K.wrecks() : [], broken = hulks.map(() => []), heaps = [[], []];
+  /** Un montón de escombros, tan grande como entre apoyado del todo; si no entra, no va. */
+  const pile = (list, x, y, z, big = 1) => {
+    const k = terraceAt(x, z), s = [1, 0.75, 0.5, 0.3].map((q) => q * big).find((q) => [0, 1, 2, 3, 4, 5, 6, 7].every((i) => {
+      const px = x + sin((i / 8) * TAU) * q * 1.6, pz = z + cos((i / 8) * TAU) * q * 1.6;
+      return terraceAt(px, pz) === k && roadNear(px, pz).d > ROAD_CUT + 0.1 && abs(px) < limit(k, px);
+    }));
+    if (s && abs(levelOf(k) - y) < 0.05) list.push({ x, y, z, ry: r() * TAU, s, tint: char() });
+  };
   const chimes = [], awnings = [], gardens = [];
+  // cuál de las casas quemadas va: nunca igual a la de al lado
+  let last = -1;
+  const hulk = (w) => { // y de un ancho parecido, así las ventanas no salen estiradas
+    const list = hulks.map((_, i) => i).filter((i) => i !== last && w / hulks[i].w > 0.66 && w / hulks[i].w < 1.5);
+    return (last = pick(list));
+  };
   // primero las que se apoyan contra el muro de la Ralinsa, de espaldas al camino
   for (let j = 0, next = [-9, -9]; j < below.length; j++) {
     const b = below[j], q = b.s < 0 ? 0 : 1, k = terraceAt(b.x + sin(b.ry) * 0.3, b.z + cos(b.ry) * 0.3);
-    if (b.i < next[q] || k < 1 || k > TERRACES) continue;
+    if (b.i < next[q] || k < 1 || k > TERRACES || abs(levelOf(k) - b.y) > 0.05) continue; // al pie del muro cambia la terraza: ahí no se apoya nada
     const kinds = K.HOUSES.map((_, i) => i).filter((i) => K.HOUSES[i].w < 3 && K.TALL[i] * 0.78 <= b.h + 0.6);
     if (!kinds.length) continue;
     const kind = pick(kinds), sx = 0.9 + r() * 0.14, w = K.HOUSES[kind].w * sx, deep = [2.2, 1.7, 1.35].find((d) => {
@@ -402,7 +417,7 @@ export function build(THREE, { look = 'dia' } = {}) {
     claim(x, z, b.ry, w, deep);
     const o = { x, y: b.y, z, ry: b.ry }, sy = min(0.82 + r() * 0.25, (b.h + 0.6) / K.TALL[kind]);
     if (ruined) {
-      const h = floor(r() * hulks.length);
+      const h = hulk(w);
       broken[h].push({ ...o, s: [w / hulks[h].w, 0.7 + r() * 0.3, deep / 2.3], tint: char() });
     } else homes[kind].push({ ...o, s: [sx, sy, deep / 2.3], tint: tint(PAINT[floor(r() ** 1.25 * PAINT.length)], 0.16) });
     next[q] = b.i + Math.ceil((w + 0.1 + (r() < 0.25 ? 1.2 : 0)) / ROAD_STEP);
@@ -438,9 +453,9 @@ export function build(THREE, { look = 'dia' } = {}) {
       covered[k].push([c - (w * sx) / 2, c + (w * sx) / 2]);
       const sy = min(0.86 + r() * 0.3, high / K.TALL[kind]);
       if (ruined) {
-        if (r() < 0.24) heaps[floor(r() * 2)].push({ x: c, y, z, ry: r() * TAU, tint: char() });
+        if (r() < 0.24) pile(heaps[floor(r() * 2)], c, y, z);
         else {
-          const q = floor(r() * hulks.length);
+          const q = hulk(w * sx);
           broken[q].push({ x: c, y, z, ry, s: [(w * sx) / hulks[q].w, 0.7 + r() * 0.45, deep / 2.3], tint: char() });
         }
       } else {
@@ -460,7 +475,9 @@ export function build(THREE, { look = 'dia' } = {}) {
     hulks.forEach((h, i) => spread(root, h.piece, broken[i]));
     heaps.forEach((list, i) => spread(root, K.heap(i), list));
     spread(root, K.fallenBell(), towers.map((t) => ({ ...t, tint: char() })));
-    spread(root, K.heap(3), wards.flatMap((w) => [-2.4, 0, 2.4].map((d) => ({ ...w, x: w.x + d, s: 1.3, tint: char() }))));
+    const fallen = [];
+    for (const w of wards) for (const d of [-2.6, -0.9, 0.9, 2.6]) pile(fallen, w.x + d * cos(w.ry), w.y, w.z - d * sin(w.ry), 1.2);
+    spread(root, K.heap(3), fallen);
   } else {
     K.HOUSES.forEach((h, i) => spread(root, h.piece, homes[i]));
     spread(root, K.chime(), chimes.filter((c) => c.on));
@@ -513,10 +530,10 @@ export function build(THREE, { look = 'dia' } = {}) {
     // escombros caídos sobre la Ralinsa y al pie de los muros
     const spill = [[], []];
     for (let i = 14; i < ROAD.length - 14; i += 5 + floor(r() * 12)) {
-      const o = (r() - 0.5) * ROAD_W * 0.9, [x, y, z] = ROAD[i];
-      spill[i % 2].push({ x: x - ROAD_DIR[i][1] * o, y: y - 0.12, z: z + ROAD_DIR[i][0] * o, ry: r() * TAU, s: 0.28 + r() * 0.42, tint: char() });
+      const o = (r() - 0.5) * ROAD_W * 0.42, [x, y, z] = ROAD[i];
+      spill[i % 2].push({ x: x - ROAD_DIR[i][1] * o, y: y - 0.12, z: z + ROAD_DIR[i][0] * o, ry: r() * TAU, s: 0.26 + r() * 0.24, tint: char() });
     }
-    for (const b of below) if (r() < 0.05) spill[b.i % 2].push({ x: b.x + sin(b.ry) * 0.7, y: b.y - 0.1, z: b.z + cos(b.ry) * 0.7, ry: r() * TAU, s: 0.5 + r() * 0.4, tint: char() });
+    for (const b of below) if (r() < 0.06) pile(spill[b.i % 2], b.x + sin(b.ry) * 0.75, b.y, b.z + cos(b.ry) * 0.75, 0.45);
     spill.forEach((list, i) => spread(root, K.heap(i), list));
   }
   if (!ruined) spread(root, K.lantern(), lamps);
@@ -608,7 +625,7 @@ export function build(THREE, { look = 'dia' } = {}) {
   const firm = (x, y, z) => abs(levelOf(terraceAt(x, z)) - y) < 0.1 && roadNear(x, z).d > ROAD_CUT + 0.3 && terraceAt(x, z + 0.25) === terraceAt(x, z);
   for (const b of beds) if (!ruined) grow('tree', b.x, b.y + 0.28, b.z, 2.1);
   for (const [x, y, z, s = 1] of gardens) {
-    if (!firm(x, y, z)) continue;
+    if (!firm(x, y, z) || (ruined && r() < 0.75)) continue;
     if (s < 1) grow(pick(['budOpen', 'shalebark', 'shalebark']), x, y, z, 0.32 + r() * 0.12);
     else {
       if (!ruined) grow(r() < 0.6 ? 'tree' : 'treeBent', x, y, z, 1.5 + r() * 0.5);
@@ -627,6 +644,7 @@ export function build(THREE, { look = 'dia' } = {}) {
     const e = B.map((q, j) => q - A[j]), f = C.map((q, j) => q - A[j]), nx = e[1] * f[2] - e[2] * f[1], ny = e[2] * f[0] - e[0] * f[2], nz = e[0] * f[1] - e[1] * f[0];
     if (abs(ny) < 0.78 * hypot(nx, ny, nz)) continue;
     const q = r();
+    if (q < 0.66 && abs(ny) < 0.9 * hypot(nx, ny, nz)) continue; // las anchas, sólo en lo más llano
     grow(q < 0.27 ? 'bud' : q < 0.42 ? 'budOpen' : q < 0.58 ? 'shalebark' : q < 0.66 ? 'bramble' : q < 0.84 ? 'grass' : q < 0.94 ? 'treeBent' : 'tree', x, y - 0.12, z, (0.6 + r() * 0.8) * (q < 0.84 ? 1 : 2));
   }
   const leaves = [leafMaterial(THREE, time, 0.004), leafMaterial(THREE, time, 0.02)];
@@ -726,8 +744,15 @@ export function build(THREE, { look = 'dia' } = {}) {
       g.fillStyle = gr;
       g.fillRect(0, 0, 64, 64);
     });
+    const warmth = new THREE.SpriteMaterial({ map: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 });
+    // se compara un poco más cerca de lo que está: así el piso y los muros no lo cortan en seco
+    warmth.onBeforeCompile = (s) => (s.vertexShader = s.vertexShader.replace('#include <logdepthbuf_vertex>', `
+      vec4 kbAhead = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + 4.0, 1.0);
+      if (kbAhead.w > 1.0) gl_Position.z = kbAhead.z / kbAhead.w * gl_Position.w;
+      #include <logdepthbuf_vertex>`));
     for (const [x, y, z, s] of spots) {
-      const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 }));
+      const p = new THREE.Sprite(warmth.clone());
+      p.material.onBeforeCompile = warmth.onBeforeCompile;
       p.position.set(x, y - 0.2, z + 1.3);
       p.scale.setScalar(s * 1.5);
       p.renderOrder = 3;
